@@ -74,6 +74,75 @@ const Audio0 = {
   win() { const n = [523, 659, 784, 1046]; n.forEach((f, i) => this.tone(f, 0.4, "triangle", 0.15, null, i * 0.12)); },
   lose() { const n = [392, 330, 262, 196]; n.forEach((f, i) => this.tone(f, 0.45, "sine", 0.16, null, i * 0.16)); },
   gong() { this.tone(98, 1.4, "sine", 0.22, 70); this.tone(196, 1.0, "sine", 0.1); },
+
+  /* ---- looping background music: hirajoshi koto + taiko ---- */
+  music: {
+    on: false, gain: null, timer: null, ahead: 0.14,
+    step: 0, nextTime: 0, intensity: 0,
+    root: 146.83,                                   // D3
+    // 16 eighth-notes; null = rest. A contemplative hirajoshi line.
+    mel: [0, null, 7, 8, null, 7, 3, null, 12, null, 8, 7, 3, null, 2, 0],
+    bass: [1, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 1, 0, 1, 0],
+    tempo() { return 82 + this.intensity * 9; },    // escalates per enemy
+    start() {
+      const ac = Audio0.ctx; if (!ac || this.on) return;
+      if (!this.gain) { this.gain = ac.createGain(); this.gain.gain.value = Audio0.muted ? 0 : 0.85; this.gain.connect(ac.destination); }
+      this.on = true; this.step = 0; this.nextTime = ac.currentTime + 0.12;
+      this.timer = setInterval(() => this.tick(), 25);
+    },
+    stop() { if (this.timer) clearInterval(this.timer); this.timer = null; this.on = false; },
+    setIntensity(n) { this.intensity = n; },
+    setMuted(m) { if (this.gain && Audio0.ctx) this.gain.gain.setTargetAtTime(m ? 0 : 0.85, Audio0.ctx.currentTime, 0.05); },
+    tick() {
+      const ac = Audio0.ctx; if (!ac || !this.on) return;
+      while (this.nextTime < ac.currentTime + this.ahead) {
+        this.schedule(this.step, this.nextTime);
+        this.nextTime += (60 / this.tempo()) / 2;     // eighth note
+        this.step = (this.step + 1) % 16;
+      }
+    },
+    schedule(i, t) {
+      if (Audio0.muted) { if (i === 0) {/* keep phase */ } return; }
+      if (i === 0) this.drone(t);
+      const n = this.mel[i];
+      if (n !== null) this.pluck(this.root * Math.pow(2, n / 12), t, 0.55, 0.14);
+      if (this.bass[i]) this.taiko(t, 0.55);
+      if (this.intensity >= 1 && i % 2 === 1) this.taiko(t, 0.18);                 // off-beat drum
+      if (this.intensity >= 2 && n !== null) this.pluck(this.root * 2 * Math.pow(2, n / 12), t, 0.22, 0.05, "sawtooth"); // shamisen octave
+    },
+    pluck(freq, t, dur, gain, type = "triangle") {
+      const ac = Audio0.ctx;
+      const o = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain(), f = ac.createBiquadFilter();
+      o.type = type; o2.type = type; o.frequency.value = freq; o2.frequency.value = freq * 1.006;
+      f.type = "lowpass"; f.frequency.value = Math.min(freq * 5, 5200);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); o2.connect(g); g.connect(f); f.connect(this.gain);
+      o.start(t); o2.start(t); o.stop(t + dur + 0.05); o2.stop(t + dur + 0.05);
+    },
+    taiko(t, gain) {
+      const ac = Audio0.ctx;
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = "sine"; o.frequency.setValueAtTime(124, t); o.frequency.exponentialRampToValueAtTime(46, t + 0.18);
+      g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.26);
+      o.connect(g).connect(this.gain); o.start(t); o.stop(t + 0.3);
+      const len = (ac.sampleRate * 0.05) | 0, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+      for (let k = 0; k < len; k++) d[k] = (Math.random() * 2 - 1) * (1 - k / len);
+      const src = ac.createBufferSource(); src.buffer = buf;
+      const ng = ac.createGain(); ng.gain.value = gain * 0.45;
+      src.connect(ng).connect(this.gain); src.start(t);
+    },
+    drone(t) {
+      const ac = Audio0.ctx, len = (60 / this.tempo()) * 4;
+      [this.root / 2, (this.root / 2) * Math.pow(2, 7 / 12)].forEach((fr) => {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = "sine"; o.frequency.value = fr;
+        g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.045, t + 0.5);
+        g.gain.linearRampToValueAtTime(0.0001, t + len);
+        o.connect(g).connect(this.gain); o.start(t); o.stop(t + len + 0.1);
+      });
+    },
+  },
 };
 
 /* ---------------- Sakura petals ---------------- */
@@ -202,6 +271,8 @@ class Fighter {
     this.scale = 1;
     this.palette = { robe: "#2a3f6e", trim: "#dcc9a0", skin: "#e8c39a", helm: "#1a2440", crest: "#d9b25a" };
     this.ornament = "none";
+    this.body = "samurai";            // "samurai" | "oni" | "dragon"
+    this.headgear = "kabuto";         // "kabuto" | "amigasa"
     // animation
     this.state = "idle";
     this.t = 0; this.dur = 1;
@@ -270,107 +341,281 @@ class Fighter {
     ctx.beginPath(); ctx.ellipse(0, 0, 46 * s, 12 * s, 0, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
 
-    // ---- legs / hakama ----
+    // ---- body (varies by combatant) ----
+    if (this.body === "oni") this.drawOni(ctx, P, U, r);
+    else if (this.body === "dragon") this.drawDragon(ctx, P, U, r);
+    else this.drawSamurai(ctx, P, U, r);
+
+    // hit flash overlay
+    if (this.flash > 0) {
+      ctx.globalCompositeOperation = "source-atop";
+      ctx.globalAlpha = this.flash * 0.85;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(-90, -U * 1.25, 180, U * 1.35);
+      ctx.globalCompositeOperation = "source-over";
+    }
+    ctx.restore();
+  }
+
+  /* shared katana, swung by r.sword from a shoulder pivot */
+  drawKatana(ctx, P, r, shx, shy, c1, c2, glow) {
+    ctx.save();
+    ctx.translate(shx, shy);
+    ctx.rotate(r.sword);
+    // forearm
+    ctx.strokeStyle = P.skin; ctx.lineWidth = 11; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(20, 6); ctx.stroke();
+    ctx.translate(20, 6);
+    // grip (tsuka)
+    ctx.fillStyle = "#1a1410"; ctx.fillRect(-3, -4, 16, 8);
+    // guard (tsuba)
+    ctx.fillStyle = P.crest; ctx.beginPath(); ctx.arc(13, 0, 5, 0, Math.PI * 2); ctx.fill();
+    if (glow) { ctx.shadowColor = glow; ctx.shadowBlur = 14; }
+    // blade
+    const bg = ctx.createLinearGradient(13, -3, 95, 3);
+    bg.addColorStop(0, c1); bg.addColorStop(1, c2);
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.moveTo(15, -3.4); ctx.quadraticCurveTo(60, -7, 96, -2);
+    ctx.lineTo(98, 1); ctx.quadraticCurveTo(60, 0, 15, 3.4); ctx.closePath(); ctx.fill();
+    ctx.shadowBlur = 0;
+    // blade glint
+    ctx.strokeStyle = "rgba(255,255,255,0.7)"; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(18, -1.6); ctx.quadraticCurveTo(60, -4.5, 94, -1); ctx.stroke();
+    ctx.restore();
+  }
+
+  /* ===== Player & Rōnin: kimono + hakama, kabuto or straw hat ===== */
+  drawSamurai(ctx, P, U, r) {
+    const ronin = this.headgear === "amigasa";
+
+    // legs / hakama
     ctx.fillStyle = P.robe;
     ctx.beginPath();
     ctx.moveTo(-26, 0); ctx.lineTo(-16, -U * 0.42);
     ctx.lineTo(16, -U * 0.42); ctx.lineTo(26, 0);
     ctx.lineTo(8, 0); ctx.lineTo(0, -U * 0.16); ctx.lineTo(-8, 0);
     ctx.closePath(); ctx.fill();
-    // hakama pleat lines
+    if (ronin) { // tattered hem
+      for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(i * 9 - 4, 0); ctx.lineTo(i * 9, 9); ctx.lineTo(i * 9 + 4, 0); ctx.closePath(); ctx.fill(); }
+    }
     ctx.strokeStyle = "rgba(0,0,0,0.22)"; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(-9, -U * 0.40); ctx.lineTo(-12, 0); ctx.moveTo(9, -U * 0.40); ctx.lineTo(12, 0); ctx.stroke();
 
-    // ---- torso (kimono) ----
+    // torso (kimono)
     ctx.fillStyle = P.robe;
     ctx.beginPath();
-    ctx.moveTo(-18, -U * 0.40);
-    ctx.lineTo(-22, -U * 0.74);
-    ctx.lineTo(22, -U * 0.74);
-    ctx.lineTo(18, -U * 0.40);
-    ctx.closePath(); ctx.fill();
-    // chest wrap (V collar)
+    ctx.moveTo(-18, -U * 0.40); ctx.lineTo(-22, -U * 0.74);
+    ctx.lineTo(22, -U * 0.74); ctx.lineTo(18, -U * 0.40); ctx.closePath(); ctx.fill();
+    // V collar
     ctx.fillStyle = P.trim;
     ctx.beginPath();
     ctx.moveTo(-22, -U * 0.74); ctx.lineTo(0, -U * 0.60);
     ctx.lineTo(22, -U * 0.74); ctx.lineTo(16, -U * 0.66);
     ctx.lineTo(0, -U * 0.55); ctx.lineTo(-16, -U * 0.66); ctx.closePath(); ctx.fill();
     // obi sash
-    ctx.fillStyle = P.crest;
-    ctx.fillRect(-19, -U * 0.46, 38, 8);
+    ctx.fillStyle = P.crest; ctx.fillRect(-19, -U * 0.46, 38, 8);
+    // ronin's sheathed wakizashi at the hip
+    if (ronin) {
+      ctx.save(); ctx.translate(-18, -U * 0.45); ctx.rotate(-0.4);
+      ctx.fillStyle = "#202d40"; ctx.fillRect(-2, -2, 30, 5);
+      ctx.fillStyle = P.crest; ctx.fillRect(26, -3, 3, 7); ctx.restore();
+    }
 
-    // ---- back shoulder/arm ----
+    // back arm
     ctx.strokeStyle = P.robe; ctx.lineCap = "round"; ctx.lineWidth = 13;
     ctx.beginPath(); ctx.moveTo(-6, -U * 0.70); ctx.lineTo(-20, -U * 0.50); ctx.stroke();
 
-    // ---- head + helmet ----
+    // head
     ctx.save();
     ctx.translate(2, -U * 0.84);
-    // neck
     ctx.fillStyle = P.skin; ctx.fillRect(-6, -2, 12, 12);
-    // face
     ctx.beginPath(); ctx.arc(0, -8, 15, 0, Math.PI * 2); ctx.fill();
-    // helmet dome (kabuto)
-    ctx.fillStyle = P.helm;
-    ctx.beginPath(); ctx.arc(0, -10, 17, Math.PI * 1.02, Math.PI * 2.0, false);
-    ctx.lineTo(17, -6); ctx.lineTo(-17, -6); ctx.closePath(); ctx.fill();
-    // neck guard (shikoro)
-    ctx.beginPath(); ctx.moveTo(-17, -6); ctx.quadraticCurveTo(-22, 4, -14, 8); ctx.lineTo(-10, -2); ctx.closePath(); ctx.fill();
-    // golden crest (maedate)
-    ctx.fillStyle = P.crest;
-    if (this.ornament === "oni") {
-      // two horns
-      ctx.beginPath(); ctx.moveTo(-9, -22); ctx.quadraticCurveTo(-20, -40, -13, -42); ctx.quadraticCurveTo(-8, -34, -4, -24); ctx.closePath(); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(9, -22); ctx.quadraticCurveTo(20, -40, 13, -42); ctx.quadraticCurveTo(8, -34, 4, -24); ctx.closePath(); ctx.fill();
-    } else if (this.ornament === "dragon") {
-      // flame/antler crest
-      ctx.beginPath();
-      ctx.moveTo(0, -22); ctx.lineTo(-8, -44); ctx.lineTo(-2, -36);
-      ctx.lineTo(0, -52); ctx.lineTo(2, -36); ctx.lineTo(8, -44); ctx.closePath(); ctx.fill();
+    if (ronin) {
+      // topknot
+      ctx.fillStyle = "#241a14"; ctx.beginPath(); ctx.arc(-3, -17, 5, 0, Math.PI * 2); ctx.fill();
+      // conical straw hat (amigasa)
+      ctx.fillStyle = P.trim;
+      ctx.beginPath(); ctx.moveTo(0, -32); ctx.lineTo(26, -5); ctx.quadraticCurveTo(0, 0, -26, -5); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = "rgba(60,40,20,0.5)"; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(0, -32); ctx.lineTo(-15, -7); ctx.moveTo(0, -32); ctx.lineTo(15, -7); ctx.moveTo(0, -32); ctx.lineTo(0, -3); ctx.stroke();
+      // shadow under the brim, with a glint of the eye
+      ctx.fillStyle = "rgba(0,0,0,0.4)"; ctx.fillRect(-11, -9, 22, 7);
+      ctx.fillStyle = "rgba(210,60,50,0.95)"; ctx.fillRect(3, -8, 5, 2.4);
     } else {
-      // crescent moon maedate
+      // kabuto helmet
+      ctx.fillStyle = P.helm;
+      ctx.beginPath(); ctx.arc(0, -10, 17, Math.PI * 1.02, Math.PI * 2.0, false);
+      ctx.lineTo(17, -6); ctx.lineTo(-17, -6); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-17, -6); ctx.quadraticCurveTo(-22, 4, -14, 8); ctx.lineTo(-10, -2); ctx.closePath(); ctx.fill();
+      // crescent maedate
+      ctx.fillStyle = P.crest;
       ctx.beginPath(); ctx.arc(0, -30, 11, Math.PI * 0.15, Math.PI * 0.85, false);
       ctx.arc(2, -30, 8, Math.PI * 0.9, Math.PI * 0.1, true); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "rgba(20,10,8,0.9)"; ctx.fillRect(4, -12, 6, 3);
     }
-    // eye glint (facing forward = +x)
-    ctx.fillStyle = "rgba(20,10,8,0.9)";
-    ctx.fillRect(4, -12, 6, 3);
     ctx.restore();
 
-    // ---- front arm + katana ----
-    const shx = 10, shy = -U * 0.70;
-    ctx.save();
-    ctx.translate(shx, shy);
-    ctx.rotate(r.sword);
-    // arm
-    ctx.strokeStyle = P.skin; ctx.lineWidth = 11; ctx.lineCap = "round";
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(20, 6); ctx.stroke();
-    // hands / tsuka
-    ctx.translate(20, 6);
-    ctx.fillStyle = "#1a1410"; ctx.fillRect(-3, -4, 16, 8);
-    // guard (tsuba)
-    ctx.fillStyle = P.crest; ctx.beginPath(); ctx.arc(13, 0, 5, 0, Math.PI * 2); ctx.fill();
-    // blade
-    const bg = ctx.createLinearGradient(13, -3, 95, 3);
-    bg.addColorStop(0, "#e9eef5"); bg.addColorStop(1, "#aab6c6");
-    ctx.fillStyle = bg;
+    // front arm + katana
+    this.drawKatana(ctx, P, r, 10, -U * 0.70, "#e9eef5", "#aab6c6", null);
+  }
+
+  /* ===== Oni: red-skinned, horned ogre with an iron kanabō club ===== */
+  drawOni(ctx, P, U, r) {
+    const skin = P.skin, dark = "rgba(0,0,0,0.18)";
+    // thick splayed legs
+    ctx.strokeStyle = skin; ctx.lineCap = "round"; ctx.lineWidth = 22;
+    ctx.beginPath(); ctx.moveTo(-10, -U * 0.40); ctx.lineTo(-24, 0); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(10, -U * 0.40); ctx.lineTo(24, 0); ctx.stroke();
+    // tiger-hide loincloth
+    ctx.fillStyle = P.trim;
     ctx.beginPath();
-    ctx.moveTo(15, -3.4); ctx.quadraticCurveTo(60, -7, 96, -2);
-    ctx.lineTo(98, 1); ctx.quadraticCurveTo(60, 0, 15, 3.4); ctx.closePath(); ctx.fill();
-    // blade glint
-    ctx.strokeStyle = "rgba(255,255,255,0.7)"; ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.moveTo(18, -1.6); ctx.quadraticCurveTo(60, -4.5, 94, -1); ctx.stroke();
+    ctx.moveTo(-24, -U * 0.46); ctx.lineTo(24, -U * 0.46);
+    ctx.lineTo(20, -U * 0.18); ctx.lineTo(0, -U * 0.30); ctx.lineTo(-20, -U * 0.18); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(40,25,10,0.7)"; ctx.lineWidth = 3;
+    for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(i * 9, -U * 0.45); ctx.lineTo(i * 9 + 3, -U * 0.24); ctx.stroke(); }
+
+    // huge muscular torso (bare red chest)
+    ctx.fillStyle = skin;
+    ctx.beginPath();
+    ctx.moveTo(-26, -U * 0.44);
+    ctx.quadraticCurveTo(-40, -U * 0.66, -30, -U * 0.82);
+    ctx.quadraticCurveTo(0, -U * 0.94, 30, -U * 0.82);
+    ctx.quadraticCurveTo(40, -U * 0.66, 26, -U * 0.44);
+    ctx.quadraticCurveTo(0, -U * 0.36, -26, -U * 0.44); ctx.closePath(); ctx.fill();
+    // pec / ab shading
+    ctx.fillStyle = dark;
+    ctx.beginPath(); ctx.ellipse(-11, -U * 0.62, 9, 7, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(11, -U * 0.62, 9, 7, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillRect(-2, -U * 0.58, 4, U * 0.16);
+
+    // back arm (thick)
+    ctx.strokeStyle = skin; ctx.lineWidth = 18; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(-18, -U * 0.78); ctx.lineTo(-34, -U * 0.52); ctx.stroke();
+
+    // head
+    ctx.save();
+    ctx.translate(3, -U * 0.86);
+    // wild black mane
+    ctx.fillStyle = "#160d08";
+    ctx.beginPath(); ctx.arc(0, -10, 23, Math.PI, Math.PI * 2.05, false);
+    for (let a = 0; a <= 10; a++) { const ang = Math.PI + (a / 10) * Math.PI; ctx.lineTo(Math.cos(ang) * 27, Math.sin(ang) * 27 - 10 + (a % 2 ? 6 : 0)); }
+    ctx.closePath(); ctx.fill();
+    // red face
+    ctx.fillStyle = skin; ctx.beginPath(); ctx.arc(0, -6, 19, 0, Math.PI * 2); ctx.fill();
+    // ivory horns
+    const horn = ctx.createLinearGradient(0, -45, 0, -20); horn.addColorStop(0, "#fff7e2"); horn.addColorStop(1, "#c9a86a");
+    ctx.fillStyle = horn;
+    ctx.beginPath(); ctx.moveTo(-12, -20); ctx.quadraticCurveTo(-26, -42, -16, -50); ctx.quadraticCurveTo(-11, -38, -5, -23); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(12, -20); ctx.quadraticCurveTo(26, -42, 16, -50); ctx.quadraticCurveTo(11, -38, 5, -23); ctx.closePath(); ctx.fill();
+    // angry brow + glaring eyes
+    ctx.strokeStyle = "#160d08"; ctx.lineWidth = 4; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(-14, -12); ctx.lineTo(-3, -8); ctx.moveTo(14, -12); ctx.lineTo(3, -8); ctx.stroke();
+    ctx.fillStyle = "#f5d33a";
+    ctx.beginPath(); ctx.arc(-7, -6, 3.4, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(8, -6, 3.4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#160d08";
+    ctx.beginPath(); ctx.arc(-6, -6, 1.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(9, -6, 1.5, 0, Math.PI * 2); ctx.fill();
+    // snarling mouth with tusks
+    ctx.fillStyle = "#3a0f0c"; ctx.beginPath(); ctx.moveTo(-9, 4); ctx.quadraticCurveTo(2, 12, 11, 3); ctx.quadraticCurveTo(2, 7, -9, 4); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#fff7e2";
+    ctx.beginPath(); ctx.moveTo(-7, 4); ctx.lineTo(-5, -3); ctx.lineTo(-3, 4); ctx.closePath(); ctx.fill();   // upward tusk L
+    ctx.beginPath(); ctx.moveTo(7, 3); ctx.lineTo(5, -4); ctx.lineTo(3, 3); ctx.closePath(); ctx.fill();        // upward tusk R
     ctx.restore();
 
-    // hit flash overlay
-    if (this.flash > 0) {
-      ctx.globalCompositeOperation = "source-atop";
-      ctx.globalAlpha = this.flash * 0.8;
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(-60, -U * 1.1, 120, U * 1.2);
-      ctx.globalCompositeOperation = "source-over";
+    // front arm + iron kanabō club
+    ctx.save();
+    ctx.translate(16, -U * 0.78);
+    ctx.rotate(r.sword * 0.85 - 0.15);
+    ctx.strokeStyle = skin; ctx.lineWidth = 17; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(20, 8); ctx.stroke();
+    ctx.translate(20, 8);
+    // club shaft, tapering wider toward the tip
+    const iron = ctx.createLinearGradient(0, -14, 0, 14); iron.addColorStop(0, "#5a5a66"); iron.addColorStop(0.5, "#33333c"); iron.addColorStop(1, "#1c1c22");
+    ctx.fillStyle = iron;
+    ctx.beginPath();
+    ctx.moveTo(0, -6); ctx.lineTo(78, -15);
+    ctx.quadraticCurveTo(92, 0, 78, 15); ctx.lineTo(0, 6); ctx.closePath(); ctx.fill();
+    // golden studs
+    ctx.fillStyle = P.crest;
+    for (let i = 0; i < 4; i++) for (let j = -1; j <= 1; j++) {
+      ctx.beginPath(); ctx.arc(20 + i * 18, j * 7, 2.6, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
+  }
+
+  /* ===== Dragon Lord: black-and-gold armour, dragon helm, glowing blade ===== */
+  drawDragon(ctx, P, U, r) {
+    const plate = P.robe, gold = P.crest;
+
+    // flowing cape behind
+    ctx.fillStyle = "rgba(20,14,30,0.92)";
+    ctx.beginPath();
+    ctx.moveTo(-14, -U * 0.78);
+    ctx.quadraticCurveTo(-46, -U * 0.5, -38 + Math.sin(performance.now() * 0.003) * 6, -2);
+    ctx.lineTo(-6, -U * 0.2); ctx.lineTo(-6, -U * 0.78); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = gold; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-14, -U * 0.78); ctx.quadraticCurveTo(-46, -U * 0.5, -38, -2); ctx.stroke();
+
+    // armoured legs (suneate)
+    ctx.fillStyle = plate;
+    ctx.beginPath();
+    ctx.moveTo(-24, 0); ctx.lineTo(-15, -U * 0.44); ctx.lineTo(15, -U * 0.44);
+    ctx.lineTo(24, 0); ctx.lineTo(7, 0); ctx.lineTo(0, -U * 0.16); ctx.lineTo(-7, 0); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = gold; ctx.lineWidth = 1.6;
+    for (let i = 1; i <= 3; i++) { ctx.beginPath(); ctx.moveTo(-18, -U * 0.10 * i - U * 0.05); ctx.lineTo(18, -U * 0.10 * i - U * 0.05); ctx.stroke(); }
+
+    // lamellar torso (dō)
+    ctx.fillStyle = plate;
+    ctx.beginPath();
+    ctx.moveTo(-20, -U * 0.42); ctx.lineTo(-24, -U * 0.76);
+    ctx.lineTo(24, -U * 0.76); ctx.lineTo(20, -U * 0.42); ctx.closePath(); ctx.fill();
+    // gold lamellar rows
+    ctx.strokeStyle = gold; ctx.lineWidth = 1.6;
+    for (let i = 0; i < 4; i++) { const y = -U * 0.48 - i * U * 0.07; ctx.beginPath(); ctx.moveTo(-22 + i, y); ctx.lineTo(22 - i, y); ctx.stroke(); }
+    // central dragon-scale plackart
+    ctx.fillStyle = gold;
+    ctx.beginPath(); ctx.moveTo(0, -U * 0.74); ctx.lineTo(7, -U * 0.6); ctx.lineTo(0, -U * 0.46); ctx.lineTo(-7, -U * 0.6); ctx.closePath(); ctx.fill();
+    // obi
+    ctx.fillStyle = "#1a1322"; ctx.fillRect(-20, -U * 0.46, 40, 7);
+
+    // broad shoulder guard (sode) on back side
+    ctx.fillStyle = plate; ctx.strokeStyle = gold; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(-12, -U * 0.78); ctx.lineTo(-30, -U * 0.74); ctx.lineTo(-28, -U * 0.6); ctx.lineTo(-12, -U * 0.64); ctx.closePath(); ctx.fill(); ctx.stroke();
+    // back arm
+    ctx.strokeStyle = plate; ctx.lineCap = "round"; ctx.lineWidth = 14;
+    ctx.beginPath(); ctx.moveTo(-8, -U * 0.72); ctx.lineTo(-22, -U * 0.5); ctx.stroke();
+
+    // head: dragon-horned kabuto + menacing mempo
+    ctx.save();
+    ctx.translate(2, -U * 0.86);
+    // helmet dome
+    ctx.fillStyle = P.helm;
+    ctx.beginPath(); ctx.arc(0, -8, 17, Math.PI * 0.98, Math.PI * 2.02, false); ctx.lineTo(16, -2); ctx.lineTo(-16, -2); ctx.closePath(); ctx.fill();
+    // golden mempo (face mask) lower half with fangs
+    ctx.fillStyle = gold;
+    ctx.beginPath(); ctx.moveTo(-14, -4); ctx.quadraticCurveTo(0, 4, 14, -4); ctx.quadraticCurveTo(10, 12, 0, 13); ctx.quadraticCurveTo(-10, 12, -14, -4); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#1a1322";
+    ctx.beginPath(); ctx.moveTo(-7, 6); ctx.lineTo(-5, 11); ctx.lineTo(-3, 6); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(7, 6); ctx.lineTo(5, 11); ctx.lineTo(3, 6); ctx.closePath(); ctx.fill();
+    // glowing eyes
+    ctx.shadowColor = "#ffcf4d"; ctx.shadowBlur = 12; ctx.fillStyle = "#ffe9a8";
+    ctx.beginPath(); ctx.moveTo(-11, -6); ctx.lineTo(-3, -4); ctx.lineTo(-10, -2); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(11, -6); ctx.lineTo(3, -4); ctx.lineTo(10, -2); ctx.closePath(); ctx.fill();
+    ctx.shadowBlur = 0;
+    // great swept dragon horns
+    const hg = ctx.createLinearGradient(0, -52, 0, -14); hg.addColorStop(0, "#f3d27a"); hg.addColorStop(1, gold);
+    ctx.fillStyle = hg;
+    ctx.beginPath(); ctx.moveTo(-10, -18); ctx.quadraticCurveTo(-34, -30, -40, -54); ctx.quadraticCurveTo(-22, -40, -4, -22); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(10, -18); ctx.quadraticCurveTo(34, -30, 40, -54); ctx.quadraticCurveTo(22, -40, 4, -22); ctx.closePath(); ctx.fill();
+    // small front prongs
+    ctx.beginPath(); ctx.moveTo(-6, -22); ctx.lineTo(-12, -40); ctx.lineTo(-2, -26); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(6, -22); ctx.lineTo(12, -40); ctx.lineTo(2, -26); ctx.closePath(); ctx.fill();
+    ctx.restore();
+
+    // front arm + glowing ornate katana
+    this.drawKatana(ctx, P, r, 8, -U * 0.72, "#fff3d6", "#e0a93a", "rgba(255,200,80,0.9)");
   }
 }
 
@@ -378,21 +623,22 @@ class Fighter {
 const ENEMIES = [
   {
     name: "鬼", sub: "ONI · THE OGRE", stamp: "第一の敵",
-    hits: 3, dmg: 18, timer: 9.0, levels: ["n5"], ornament: "oni",
-    palette: { robe: "#7d2b2b", trim: "#f0d9a0", skin: "#d99a78", helm: "#3a1414", crest: "#d9b25a" },
-    intro: "A red-skinned ogre blocks the mountain pass, club of words in hand. Its kanji are simple — but it does not forgive hesitation.",
+    hits: 3, dmg: 18, timer: 9.0, levels: ["n5"], body: "oni",
+    // skin = ogre red, trim = tiger-hide loincloth, crest = club studs
+    palette: { robe: "#5a3a1a", trim: "#d6a838", skin: "#c0392b", helm: "#160d08", crest: "#d9b25a" },
+    intro: "A red-skinned ogre blocks the mountain pass, swinging a studded iron club. Its kanji are simple — but it does not forgive hesitation.",
   },
   {
     name: "牢人", sub: "RŌNIN · THE WANDERER", stamp: "第二の敵",
-    hits: 4, dmg: 24, timer: 7.5, levels: ["n5", "n4"], ornament: "moon",
-    palette: { robe: "#27406b", trim: "#dcd2bf", skin: "#e8c39a", helm: "#16233f", crest: "#cfd6e0" },
-    intro: "A masterless swordsman bars the bridge. Quicker, sharper — his strikes mix the familiar with the new.",
+    hits: 4, dmg: 24, timer: 7.5, levels: ["n5", "n4"], body: "samurai", headgear: "amigasa",
+    palette: { robe: "#27406b", trim: "#cdbb93", skin: "#e8c39a", helm: "#16233f", crest: "#cfd6e0" },
+    intro: "A masterless swordsman bars the bridge, face hidden beneath a tattered straw hat. Quicker, sharper — his strikes mix the familiar with the new.",
   },
   {
     name: "龍王", sub: "RYŪ-Ō · THE DRAGON LORD", stamp: "最後の敵",
-    hits: 5, dmg: 32, timer: 6.0, levels: ["n4"], ornament: "dragon",
+    hits: 5, dmg: 32, timer: 6.0, levels: ["n4"], body: "dragon",
     palette: { robe: "#241a33", trim: "#d9b25a", skin: "#cf9a6a", helm: "#0d0a16", crest: "#e0a93a" },
-    intro: "At the summit waits the Dragon Lord, clad in black and gold. Only the hardest kanji fall from his blade. Strike true, or fall.",
+    intro: "At the summit waits the Dragon Lord, clad in black-and-gold armour beneath a dragon-horned helm. Only the hardest kanji fall from his glowing blade. Strike true, or fall.",
   },
 ];
 
@@ -475,6 +721,7 @@ function buildAnswers(target) {
 /* ---------------- Flow ---------------- */
 function startGame() {
   Audio0.init();
+  Audio0.music.start();
   G.playerHp = G.playerMaxHp;
   G.enemyIndex = 0;
   G.streak = 0;
@@ -493,8 +740,10 @@ function beginEnemy(i) {
   // build fighter
   enemy = new Fighter("R");
   enemy.palette = cfg.palette;
-  enemy.ornament = cfg.ornament;
-  enemy.scale = [0.96, 1.04, 1.16][i];
+  enemy.body = cfg.body || "samurai";
+  enemy.headgear = cfg.headgear || "kabuto";
+  enemy.scale = [0.98, 1.06, 1.2][i];
+  Audio0.music.setIntensity(i);     // music escalates with each foe
   D.enemyLabel.innerHTML = `${cfg.name} · ${cfg.sub.split(" · ")[0]}`;
   updateHpBars();
   D.roundBanner.innerHTML = `<div>${["其ノ一", "其ノ二", "其ノ三"][i]}</div><div class="big">${cfg.name}</div>`;
@@ -659,11 +908,13 @@ function gameOver() {
 document.getElementById("startBtn").addEventListener("click", startGame);
 D.msgBtn.addEventListener("click", () => {
   Audio0.init();
+  Audio0.music.start();
   if (G.scene === "intro") startRound();
   else { /* victory or gameover */ D.msg.classList.add("hidden"); startGame(); }
 });
 document.getElementById("muteBtn").addEventListener("click", (e) => {
   Audio0.muted = !Audio0.muted;
+  Audio0.music.setMuted(Audio0.muted);
   e.currentTarget.textContent = Audio0.muted ? "♪̸" : "♪";
   e.currentTarget.style.opacity = Audio0.muted ? 0.5 : 1;
 });
@@ -711,7 +962,9 @@ function loop(now) {
 /* ---------------- Boot ---------------- */
 resize();
 initPetals();
-// give player & first enemy sensible look on the title screen
+// give player & first enemy (the ogre) sensible looks on the title screen
 enemy.palette = ENEMIES[0].palette;
-enemy.ornament = ENEMIES[0].ornament;
+enemy.body = ENEMIES[0].body;
+enemy.headgear = ENEMIES[0].headgear || "kabuto";
+enemy.scale = 0.98;
 requestAnimationFrame((t) => { last = t; loop(t); });

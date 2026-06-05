@@ -10,7 +10,16 @@ Just open `index.html` in a browser. No build step, no dependencies.
 
 - Optimised for **Safari on iPad in landscape**. (A gentle "please rotate" prompt appears in portrait.)
 - Tap an answer to strike. A timer ring around the kanji adds pressure.
-- Tap the ♪ button (bottom-right) to mute.
+- **Background music** (a looping hirajoshi-scale koto line over a taiko pulse) is synthesised live in the browser — no audio files — and intensifies with each enemy. Tap the ♪ button (bottom-right) to mute everything.
+
+## The combatants
+
+Each fighter is drawn procedurally on the canvas, so they match their descriptions:
+
+- **You** — a blue-clad samurai in a horned kabuto with a crescent crest.
+- **鬼 Oni** — a red-skinned, horned ogre with wild hair and fangs, swinging a studded iron *kanabō* club.
+- **牢人 Rōnin** — a masterless swordsman under a conical straw hat, in a tattered indigo kimono.
+- **龍王 Dragon Lord** — black-and-gold lamellar armour, a dragon-horned helm with glowing eyes, a flowing cape and a glowing katana.
 
 ## The three foes
 
@@ -28,6 +37,7 @@ You start with 100 vigor and recover +20 between victories. Your best correct-st
 - `kanji.js` — the JLPT N5 & N4 kanji dataset (meaning + reading + level).
 - `game.js` — canvas rendering (fighters, Mt. Fuji, torii, sakura, rising sun), animation, audio, and game flow.
 - `test_harness.js` — a headless Node smoke test that stubs the DOM/canvas and drives the full flow (`node test_harness.js`).
+- `render_preview.js` — renders the player + three enemies to `preview_fighters.png` using the real `Fighter` draw code (`npm i canvas && node render_preview.js`). Dev-only; `canvas` is not a runtime dependency.
 
 ## Extending
 

@@ -83,6 +83,8 @@ for (let e = 0; e < 3; e++) {
   api.D.msgBtn._handlers.click();   // FACE HIM -> startRound
   ok(api.G.scene === "duel", `enemy ${e}: duel started`);
   ok(api.D.answers.children.length === 3, `enemy ${e}: 3 answers rendered`);
+  global._raf(16);  // exercise this enemy's body-draw method
+  ok(api.enemy.body, `enemy ${e}: rendered body "${api.enemy.body}" without throwing`);
   const need = api.ENEMIES[e].hits;
   for (let h = 0; h < need; h++) {
     ok(api.G.current && api.G.current.k, `enemy ${e} hit ${h}: kanji present (${api.G.current.k})`);

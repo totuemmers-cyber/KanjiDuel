@@ -1,0 +1,7 @@
+# dev tooling only — the game itself has zero runtime dependencies
+node_modules/
+package.json
+package-lock.json
+
+# generated preview render (run: npm i canvas && node render_preview.js)
+preview_fighters.png
