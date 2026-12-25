@@ -11,22 +11,25 @@
      kun, on   "生 い.きる う.まれる, 千 -": readings to show (at most two, "-" = none) where the
                first two in the source are not the ones to learn first
      words     { 今: [["今週", "こんしゅう", "this week"]] }: example words that replace the source's
+     own       { 貰: { kun, on, parts, words } }: everything about a kanji the source does not have
+     parts     { 寅: "宀" }: components that replace the source's
      close     "思考心 早急": kanji too close in meaning to be offered against each other
    Kanji whose button texts share a meaning ("think" / "think / consider") are kept apart anyway.
-   All common-use (Jōyō) kanji of the five levels are in; rarer ones are left out.
+   All common-use (Jōyō) kanji are in, and in n1d.js and n1e.js others that everyday words need; rarer ones are left out.
    The game itself needs none of this: kanji.js is checked in. */
 "use strict";
 const fs = require("fs"), path = require("path");
 const root = path.join(__dirname, ".."), args = process.argv.slice(2);
 const opt = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : null);
 const source = path.resolve(opt("--from") || path.join(root, "..", "Nihongo-Explorer")), only = opt("--check");
-const FILES = ["n5-n4", "n3", "n2", "n1a", "n1b", "n1c"], LEVELS = ["n5", "n4", "n3", "n2", "n1"];
+const FILES = ["n5-n4", "n3", "n2", "n1a", "n1b", "n1c", "n1d", "n1e"], LEVELS = ["n5", "n4", "n3", "n2", "n1"];
 const LONGEST = 22;                 // characters that fit on an answer button
 
 const window = {};
 for (const f of ["kanji-data.js", "kanji-n1.js"]) new Function("window", fs.readFileSync(path.join(source, "en", f), "utf8"))(window);
 const ref = new Map([...window.KANJI_DATA, ...window.KANJI_N1_DATA].map((x) => [x.kanji, x]));
 const joyo = new Set(JSON.stringify(JSON.parse(fs.readFileSync(path.join(source, "scripts", "joyo-kanji.json"), "utf8"))).match(/[\u4e00-\u9fff]/g));
+for (const k of "頬剥叱") joyo.add(k);      // the forms people write and type; the official 頰剝𠮟 are not in the source
 
 const problems = [], parts = [];
 for (const f of only ? [only] : FILES) parts.push(...[].concat(require(path.join(__dirname, "kanji", f + ".js"))).map((p) => ({ ...p, file: f })));
@@ -50,10 +53,16 @@ function readings(k, list, chosen) {
   return want;
 }
 
-const out = [], seen = new Set(), chosen = { kun: new Map(), on: new Map() }, words = {}, close = [];
+for (const p of parts) for (const [k, o] of Object.entries(p.own || {})) {
+  if (ref.has(k)) problems.push(`${k}: the source has it now, remove it from "own"`);
+  const list = (s) => (s === "-" ? [] : s.split(" ")).map((kana) => ({ kana }));
+  ref.set(k, { kanji: k, jlpt: p.level, kun: list(o.kun), on: list(o.on), components: Array.from(o.parts, (radical) => ({ radical })), examples: o.words.map(([word, reading, meaning]) => ({ word, reading, meaning })) });
+}
+
+const out = [], seen = new Set(), chosen = { kun: new Map(), on: new Map() }, words = {}, components = {}, close = [];
 for (const p of parts) {
   for (const t of ["kun", "on"]) for (const [k, v] of table(p[t], p.file)) chosen[t].set(k, v);
-  Object.assign(words, p.words); close.push(...(p.close || "").split(/\s+/).filter(Boolean));
+  Object.assign(words, p.words); Object.assign(components, p.parts); close.push(...(p.close || "").split(/\s+/).filter(Boolean));
 }
 for (const p of parts) for (const [k, m] of table(p.meanings, p.file)) {
   const x = ref.get(k);
@@ -65,7 +74,7 @@ for (const p of parts) for (const [k, m] of table(p.meanings, p.file)) {
   if (/[^A-Za-z0-9 .'()\/\-éōū]/.test(m)) problems.push(`${k}: odd character in "${m}"`);
   const e = { k, m, kun: readings(k, x.kun, chosen.kun), on: readings(k, x.on, chosen.on),
     w: words[k] || x.examples.slice(0, 2).map((e) => [e.word, e.reading, e.meaning]),
-    p: [...new Set(x.components.map((c) => c.radical))].join(""), lvl: p.level };
+    p: components[k] || [...new Set(x.components.map((c) => c.radical))].join(""), lvl: p.level };
   if (!e.kun.length && !e.on.length) problems.push(`${k}: no reading`);
   if (!e.kun.every((r) => /^[ぁ-んー]+(\.[ぁ-ん]+)?$/.test(r)) || !e.on.every((r) => /^[ァ-ヶー]+$/.test(r))) problems.push(`${k}: odd reading ${e.kun} ${e.on}`);
   if (!e.w.length || !e.w.every((w) => w.length === 3 && w.every(Boolean) && w[0].includes(k))) problems.push(`${k}: odd or missing example word`);

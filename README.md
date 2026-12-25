@@ -43,7 +43,7 @@ You are a samurai in blue armour, with a crescent on the helmet and a long red s
 | N4 | 180 | 3 | 8.5 s | 18 | 1 |
 | N3 | 360 | 4 | 8.0 s | 21 | 1 |
 | N2 | 435 | 4 | 7.5 s | 24 | 2 |
-| N1 | 1093 | 5 | 7.0 s | 28 | 2 |
+| N1 | 1684 | 5 | 7.0 s | 28 | 2 |
 
 Quick enemies leave one second less and hit 3 softer; heavy ones leave one second more and hit 4 harder.
 
@@ -75,6 +75,6 @@ Add an enemy with `defineFoe({ … })` in `foes/`: level, temper, texts, colours
 
 ## Data
 
-Levels, readings, example words and components come from Nihongo Explorer, whose `CONTENT-SOURCES.md` names its sources, among them KANJIDIC2 and JMdict (EDRDG, CC BY-SA 4.0) and KanjiVG (Ulrich Apel, CC BY-SA 3.0). JLPT publishes no official kanji lists; the levels are the usual approximation. 14 kanji often listed above N4 (耳, 県, 軽 …) are part of the N4 pool. N1 holds the remaining common-use (Jōyō) kanji; rarer characters are left out.
+Levels, readings, example words and components come from Nihongo Explorer, whose `CONTENT-SOURCES.md` names its sources, among them KANJIDIC2 and JMdict (EDRDG, CC BY-SA 4.0) and KanjiVG (Ulrich Apel, CC BY-SA 3.0). JLPT publishes no official kanji lists; the levels are the usual approximation. 14 kanji often listed above N4 (耳, 県, 軽 …) are part of the N4 pool. N1 holds the remaining common-use (Jōyō) kanji and about 590 others that everyday words, signs and books use (噂, 鞄, 鰻 …; `n1d.js` and `n1e.js` in `tools/kanji/`). Characters used only in names, and very rare ones, are left out.
 
 The instruments are recordings from the [Versilian Community Sample Library](https://github.com/sgossner/VCSL) and [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) by Versilian Studios, both CC0 (public domain). A Vietnamese đàn tranh stands in for the koto, a strumstick for the shamisen, a concert flute for the shakuhachi, a piccolo for the shinobue, an agogo bell for the kane, and concert, tom and large ethnic drums for the taiko. The songs were written for this game.

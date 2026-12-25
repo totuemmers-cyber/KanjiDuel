@@ -127,7 +127,7 @@ test("every kanji has a meaning, readings, example words and components", (ok, i
   const { KANJI, CLOSE_MEANINGS } = makePage();
   is(new Set(KANJI.map((x) => x.k)).size, KANJI.length, "different kanji");
   is(KANJI.filter((x) => x.lvl === "n5").length, 80, "N5 kanji");
-  for (const [l, n] of [["n4", 180], ["n3", 360], ["n2", 435], ["n1", 1093]]) is(KANJI.filter((x) => x.lvl === l).length, n, l.toUpperCase() + " kanji");
+  for (const [l, n] of [["n4", 180], ["n3", 360], ["n2", 435], ["n1", 1684]]) is(KANJI.filter((x) => x.lvl === l).length, n, l.toUpperCase() + " kanji");
   for (const x of KANJI) {
     ok(x.m && x.m.length <= 22 && x.p && /^n[1-5]$/.test(x.lvl), `${x.k}: meaning, components or level missing`);
     ok(x.kun.length + x.on.length > 0 && [...x.kun, ...x.on].length <= 4, `${x.k}: needs 1 to 4 readings`);
