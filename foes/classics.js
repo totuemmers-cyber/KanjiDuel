@@ -7,7 +7,7 @@
 /* ===== Oni ===== */
 defineFoe({
   id: "oni", level: "n5", temper: "heavy", name: "鬼", sub: "ONI · THE OGRE", call: "HIM", size: 0.98,
-  intro: "A red-skinned ogre blocks the mountain pass, swinging a studded iron club. Its kanji are simple — but it does not forgive hesitation.",
+  intro: "A red-skinned ogre blocks the mountain pass, swinging a studded iron club. He hits hard, and he does not forgive hesitation.",
   colors: { foe: "#ea4a33", deep: "#961b1b", glow: "#ffb37a", slab: "#8f1920", under: "#120c12", name: "#fff6e4" },
   palette: { robe: "#5a3a1a", trim: "#d6a838", skin: "#c0392b", helm: "#160d08", crest: "#d9b25a" },
   crest: [
@@ -93,7 +93,7 @@ defineFoe({
 /* ===== Rōnin: straw hat, torn cape, the sword still in its sheath ===== */
 defineFoe({
   id: "ronin", level: "n4", temper: "steady", name: "牢人", sub: "RŌNIN · THE WANDERER", call: "HIM", size: 1.06,
-  intro: "A masterless swordsman bars the bridge, face hidden beneath a tattered straw hat. Quicker, sharper — his strikes mix the familiar with the new.",
+  intro: "A masterless swordsman bars the bridge, face hidden beneath a tattered straw hat. Calm and precise, he waits for the one answer you are not sure of.",
   colors: { foe: "#6fa3e6", deep: "#2a5596", glow: "#dcebff", slab: "#1f3a63", under: "#0d1220", name: "#fff6e4" },
   palette: { robe: "#27406b", trim: "#cdbb93", skin: "#e8c39a", helm: "#16233f", crest: "#cfd6e0" },
   crest: [
@@ -157,7 +157,7 @@ defineFoe({
 /* ===== Dragon Lord: black and gold armour, great horns, cape ===== */
 defineFoe({
   id: "dragon", level: "n1", temper: "heavy", name: "龍王", sub: "RYŪ-Ō · THE DRAGON LORD", call: "HIM", size: 1.2,
-  intro: "At the summit waits the Dragon Lord, clad in black-and-gold armour beneath a dragon-horned helm. Only the hardest kanji fall from his glowing blade. Strike true, or fall.",
+  intro: "At the summit waits the Dragon Lord, clad in black-and-gold armour beneath a dragon-horned helm. No kanji has ever slipped past his glowing blade. Strike true, or fall.",
   colors: { foe: "#f0b93e", deep: "#a0660f", glow: "#fff3c4", slab: "#0f0b14", under: "#c79a3c", name: "#f0c872" },
   palette: { robe: "#241a33", trim: "#d9b25a", skin: "#cf9a6a", helm: "#0d0a16", crest: "#e0a93a" },
   crest: [

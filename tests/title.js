@@ -1,0 +1,91 @@
+"use strict";
+module.exports = ({ test, makePage }) => {
+/* --- roads --- */
+const slab = (p, id) => p.doc.getElementById("roads").children.find((b) => b.road === id);
+const tap = (p, e) => p.fire(e, "click", { detail: 1 });
+const checked = (p) => p.Roads.LIST.filter((id) => slab(p, id).attrs["aria-checked"] === "true").join();
+test("a road is chosen with one tap and remembered", (ok, is) => {
+  const p = makePage(); is(checked(p), "climb", "at first");
+  tap(p, slab(p, "n3")); is(checked(p), "n3", "after a tap"); is(p.G.scene, "title", "the tap does not start");
+  is(p.Roads.LIST.filter((id) => slab(p, id).tabIndex === 0).join(), "n3", "one tab stop");
+  ok(p.doc.getElementById("roads").textContent.includes("All five foes throw N3 kanji."), "the line says what it means");
+  const again = makePage({ storage: p.storage }); is(checked(again), "n3", "after a reload");
+  tap(again, slab(again, "n3")); is(again.G.scene, "intro", "a second tap on the chosen road starts");
+  is(checked(makePage({ storage: { kanjiDuelRoad: "n9" } })), "climb", "a damaged choice");
+});
+test("roads with the keyboard: arrows choose, Space only chooses, Enter starts", (ok, is) => {
+  const p = makePage(), focused = () => p.doc.activeElement; slab(p, "climb").focus();
+  p.key("ArrowRight", focused()); is(checked(p), "n5", "right of the last"); ok(focused() === slab(p, "n5"), "the focus goes along");
+  p.key("ArrowDown", focused()); is(checked(p), "n4", "down"); p.key("ArrowLeft", focused()); p.key("ArrowUp", focused()); is(checked(p), "climb", "left and up");
+  p.key("ArrowUp", focused()); p.key(" ", focused()); p.click(focused()); is(p.G.scene, "title", "Space on the chosen road");
+  p.key("Enter", focused()); is(p.G.scene, "intro", "Enter"); is(p.G.lineup[0].levels.join(), "n1", "the road taken");
+});
+test("each road decides whose kanji the enemies ask", (ok, is) => {
+  for (const id of ["n5", "n2", "climb"]) {
+    const p = makePage({ seed: 11 }); tap(p, slab(p, id)); p.begin(); const seen = [];
+    while (p.G.scene === "duel") { seen[p.G.enemyIndex] = (seen[p.G.enemyIndex] || new Set()).add(p.G.current.lvl); p.D.answers.children.forEach((b) => seen[p.G.enemyIndex].add(b.option.x.lvl)); if (p.G.enemyHits === 1) p.beatEnemy(); else p.right(); }
+    is(p.G.scene, "victory", id); is(seen.map((s) => [...s].join("+")).join(), id === "climb" ? "n5,n4,n3,n2,n1" : Array(5).fill(id).join(), "levels asked on " + id);
+  }
+});
+test("the slabs show known, total and what is due", (ok, is) => {
+  const p = makePage(), day = p.today(), n5 = p.KANJI.filter((x) => x.lvl === "n5"), n1 = p.KANJI.filter((x) => x.lvl === "n1");
+  const put = (x, level, due) => (p.Progress.kanji[x.k] = { level, right: 2, wrong: 0, seen: ++p.Progress.count, due, miss: "" });
+  n5.slice(0, 7).forEach((x, i) => put(x, 3, i < 2 ? day : day + 3)); n1.slice(0, 150).forEach((x) => put(x, 1, day - 1)); p.Title.refresh();
+  is(slab(p, "n5").textContent, `N57/${n5.length}2`, "N5"); is(slab(p, "n1").textContent, `N10/${n1.length}99+`, "N1"); is(slab(p, "n4").textContent, `N40/${p.KANJI.filter((x) => x.lvl === "n4").length}`, "N4: no seal");
+  ok(slab(p, "n1").attrs["aria-label"].includes("150 due today"), slab(p, "n1").attrs["aria-label"]);
+  tap(p, slab(p, "n5")); ok(p.doc.getElementById("roads").textContent.includes("2 due today"), "the line under the roads");
+  p.Clock.now = () => Date.now() + 3 * 864e5; p.fire(p.doc, "visibilitychange"); is(slab(p, "n5").textContent, `N57/${n5.length}7`, "three days later, the page still open");
+});
+
+/* --- progress book --- */
+const all = (e) => [e, ...e.children.flatMap(all)];
+const find = (p, tag, text) => all(p.doc.getElementById("bookBody")).find((e) => e.tagName === tag.toUpperCase() && (!text || e.textContent.includes(text)));
+const hidden = (p, id) => p.doc.getElementById(id).classList.contains("hidden");
+const settle = () => new Promise((r) => setTimeout(r, 0));
+const miss = (p, list) => list.forEach((x) => p.Progress.record(x.k, false, "meaning"));
+const openBook = (p) => { p.click(p.doc.getElementById("bookBtn")); return p.doc.getElementById("bookBody"); };
+test("the book opens and closes, and the title is away meanwhile", (ok, is) => {
+  const p = makePage(), body = openBook(p); is(p.Book.open, true, "open"); is(hidden(p, "bookScreen"), false, "the book shows"); is(hidden(p, "titleScreen"), true, "the title is hidden"); ok(p.doc.activeElement === body, "the focus goes in");
+  ok(body.textContent.includes("Nothing to put right"), "an empty book says so");
+  p.key("Enter"); p.key(" "); is(p.G.scene, "title", "Enter and Space do not start a duel behind it");
+  p.key("Escape"); is(p.Book.open, false, "Escape"); is(hidden(p, "titleScreen"), false, "the title is back"); ok(p.doc.activeElement === p.doc.getElementById("bookBtn"), "so is the focus");
+  openBook(p); p.click(p.doc.getElementById("bookCloseBtn")); is(hidden(p, "bookScreen"), true, "the Back button");
+});
+test("the book lists missed kanji, latest first, by level and page by page", (ok, is) => {
+  const p = makePage(), n5 = p.KANJI.filter((x) => x.lvl === "n5").slice(0, 3), n2 = p.KANJI.filter((x) => x.lvl === "n2").slice(0, 100);
+  miss(p, n2); miss(p, n5); p.Progress.record(n5[0].k, true, "meaning");
+  const body = openBook(p), list = () => find(p, "ul").children;
+  ok(body.textContent.includes("To put right: 102 kanji"), "how many"); is(list().length, 12, "the first page"); is(list()[0].children[0].textContent, n5[2].k, "the latest first");
+  ok(list()[0].textContent.includes(n5[2].m) && list()[0].textContent.includes(n5[2].w[0][1]), "meaning and word");
+  p.click(find(p, "button", "Show")); is(list().length, 60, "the second page"); p.click(find(p, "button", "Show")); is(list().length, 102, "all"); ok(find(p, "button", "Show").classList.contains("gone"), "no more to show");
+  p.click(find(p, "button", "N5 2")); is(list().length, 2, "only N5"); is(find(p, "button", "N5 2").attrs["aria-pressed"], "true", "the filter is marked");
+});
+test("restore merges, says what it did, and the title follows", async (ok, is) => {
+  const far = makePage(); miss(far, far.KANJI.slice(0, 5)); far.KANJI.slice(5, 9).forEach((x) => far.Progress.record(x.k, true, "meaning"));
+  const p = makePage(); miss(p, p.KANJI.slice(20, 22)); p.Progress.record(p.KANJI[5].k, true, "meaning"); far.Progress.record(far.KANJI[5].k, false, "meaning");
+  const body = openBook(p); p.click(find(p, "button", "Restore"));
+  const put = (text) => { find(p, "textarea").value = text; p.click(find(p, "button", "Restore this text")); };
+  put("  "); ok(body.textContent.includes("paste the text first"), "nothing pasted");
+  put("a shopping list"); ok(body.textContent.includes("not a Kanji Duel save"), body.textContent); is(p.Progress.met(), 3, "nothing is lost");
+  put(far.Progress.text()); ok(body.textContent.includes("8 kanji added, 1 updated."), body.textContent.slice(-300)); is(p.Progress.met(), 11, "met");
+  ok(body.textContent.includes("To put right: 8 kanji"), "the list follows"); ok(p.doc.getElementById("titleStats").textContent.includes("Kanji met: 11 "), "the title follows");
+  is(makePage({ storage: p.storage }).Progress.met(), 11, "after a reload");
+  p.click(find(p, "button", "Restore")); const pick = find(p, "input"); pick.files = [{ text: async () => far.Progress.text() }]; pick.handlers.change[0](); await settle();
+  ok(body.textContent.includes("Nothing new"), "the same again, from a file");
+});
+test("save hands over a file, or shares it on a touch screen; copy works without a clipboard", async (ok, is) => {
+  const p = makePage(), links = [], make = p.doc.createElement; miss(p, p.KANJI.slice(0, 2));
+  p.doc.createElement = (t) => Object.assign(make(t), { click() { links.push(this); }, setSelectionRange() {} });
+  const body = openBook(p); p.click(find(p, "button", "Save to file")); await settle(); is(links.map((a) => a.download).join(), "kanji-duel-progress.json", "download");
+  let shared; p.win.matchMedia = () => ({ matches: true }); p.win.navigator = { canShare: () => true, share: async (x) => { shared = x.files[0]; } };
+  p.click(find(p, "button", "Save to file")); await settle(); is(links.length, 1, "no download then"); is(await shared.text(), p.Progress.text(), "the shared file");
+  p.win.navigator.share = async () => { throw Object.assign(new Error(), { name: "AbortError" }); }; p.click(find(p, "button", "Save to file")); await settle(); ok(body.textContent.includes("Nothing was saved"), "sharing cancelled");
+  p.click(find(p, "button", "Copy")); await settle(); is(find(p, "textarea").value, p.Progress.text(), "the text to copy by hand");
+  let copied; p.win.navigator.clipboard = { writeText: async (t) => { copied = t; } }; p.click(find(p, "button", "Copy")); await settle(); is(copied, p.Progress.text(), "clipboard");
+});
+test("the book warns when nothing can be kept, and passes on the hint", (ok, is) => {
+  const p = makePage(); p.Offline.hint = () => "Add the game to your Home Screen."; const text = openBook(p).textContent;
+  ok(text.includes("Add the game to your Home Screen."), "hint"); ok(!text.includes("not keeping"), "no warning without need");
+  ok(openBook(makePage({ blocked: true })).textContent.includes("not keeping your progress"), "blocked storage");
+});
+};

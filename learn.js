@@ -1,7 +1,7 @@
 /* ============================================================
-   Kanji Duel — learning logic
-   What the player knows, which kanji comes next, which wrong answers go with it.
-   No DOM and no canvas in here; game.js draws and plays.
+   Kanji Duel — what the player knows, which kanji comes next,
+   and which answers stand beside it
+   Loaded before the game: also holds the small helpers both use.
    ============================================================ */
 "use strict";
 
@@ -12,83 +12,232 @@ function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = (Math.r
 /* ---------------- Storage ---------------- */
 /* localStorage can be blocked or full; the game then simply forgets on reload. */
 const Store = {
+  failed: new Set(),                          // keys whose last value could not be saved
+  get ok() { return !this.failed.size; },     // false while something is not saved
   get(key) { try { return window.localStorage.getItem(key); } catch (e) { return null; } },
-  set(key, value) { try { window.localStorage.setItem(key, value); } catch (e) { /* play on */ } },
+  set(key, value) { try { window.localStorage.setItem(key, value); this.failed.delete(key); return true; } catch (e) { this.failed.add(key); return false; } },
 };
 
+/* ---------------- Days ---------------- */
+/* Kanji come back after days, not hours. A day starts at four in the morning, local time. */
+const Clock = { now: () => Date.now() };      // the tests turn it
+const today = () => { const t = Clock.now(); return Math.floor((t - new Date(t).getTimezoneOffset() * 6e4 - 4 * 36e5) / 864e5); };
+
 /* ---------------- Progress per kanji ---------------- */
-/* Every kanji climbs one level per right answer and falls to 0 on a miss.
-   0 = missed last time, 1 = right once, 2 and up = known. */
-const KNOWN = 2, TOP_LEVEL = 5;
+/* Every kanji climbs one level per right answer on the day it is due, and then rests longer.
+   0 = its meaning was missed, 1 = right once, 2 and up = known: right on two different days. */
+const KNOWN = 2, TOP_LEVEL = 6;
+const REST = [0, 1, 3, 7, 16, 35, 90];                                                   // days until it is due again
+const ASKED = ["meaning", "meaning", "reading", "kanji", "reading", "kanji", "meaning"];  // what is asked at each level
+const LEVEL_IDS = ["n5", "n4", "n3", "n2", "n1"];
+const SAVE_VERSION = 2;
+const FROM_NEWER = "This save was made by a newer Kanji Duel. Close the game, open it again to update it, then try once more.";
+const kanjiOf = new Map(KANJI.map((x) => [x.k, x]));
+const kanjiIn = new Map(LEVEL_IDS.map((id) => [id, KANJI.filter((x) => x.lvl === id)]));
 
 const Progress = {
   KEY: "kanjiDuelProgress",
   count: 0,               // answers given so far; orders "last seen"
-  kanji: {},              // kanji -> { level, right, wrong, seen }
+  kanji: {},              // kanji -> { level, right, wrong, seen, day: of the last answer, due: day, miss: "" or the kind of question missed last }
+  stored: null,           // the text in storage that is already in here
+  newer: false,           // storage holds a save of a newer version: play on, but never write over it
   load() {
-    this.count = 0; this.kanji = {};
-    let saved = null;
-    try { saved = JSON.parse(Store.get(this.KEY)); } catch (e) { /* damaged: start fresh */ }
-    if (!saved || typeof saved.kanji !== "object" || !saved.kanji) return;
-    const whole = (n) => (Number.isInteger(n) && n >= 0 ? n : 0);
-    this.count = whole(saved.count);
-    for (const [k, v] of Object.entries(saved.kanji)) {
-      if (!v || typeof v !== "object") continue;
-      this.kanji[k] = { level: Math.min(TOP_LEVEL, whole(v.level)), right: whole(v.right), wrong: whole(v.wrong), seen: whole(v.seen) };
-    }
+    this.count = 0; this.kanji = {}; this.stored = null; this.newer = false;
+    this.sync();
   },
-  record(k, correct) {
-    const e = this.kanji[k] || (this.kanji[k] = { level: 0, right: 0, wrong: 0, seen: 0 });
-    if (correct) { e.right++; e.level = Math.min(TOP_LEVEL, e.level + 1); }
-    else { e.wrong++; e.level = 0; }
+  /* Another tab may have saved more since. Reading a big save takes a moment, so only when it has changed. */
+  sync() {
+    const text = Store.get(this.KEY);
+    if (text === this.stored) return;
+    this.stored = text;
+    const saved = readSave(text);
+    this.newer = saved === "newer";
+    if (saved && !this.newer) this.merge(saved);
+  },
+  /* Adds a save to this one and never takes anything away: of each kanji the entry with more answers wins. */
+  merge(saved) {
+    const done = { added: 0, updated: 0 };
+    this.count = Math.max(this.count, saved.count);
+    for (const [k, e] of Object.entries(saved.kanji)) {
+      const mine = this.kanji[k];
+      if (mine && mine.right + mine.wrong >= e.right + e.wrong) continue;
+      this.kanji[k] = e;
+      if (mine) done.updated++; else done.added++;
+    }
+    return done;
+  },
+  save() {
+    if (this.newer) { Store.failed.add(this.KEY); return; }
+    const text = this.text();
+    if (Store.set(this.KEY, text)) this.stored = text;
+  },
+  text() { return JSON.stringify({ v: SAVE_VERSION, count: this.count, kanji: this.kanji }); },
+  /* A saved text, from a file or pasted -> { added, updated }; throws an Error whose message is for the player. */
+  restore(text) {
+    const saved = readSave(String(text).replace(/^\uFEFF/, ""));
+    if (!saved) throw new Error("This is not a Kanji Duel save.");
+    this.sync();
+    if (saved === "newer" || this.newer) throw new Error(FROM_NEWER);
+    const done = this.merge(saved);
+    this.save();
+    return done;
+  },
+
+  record(k, correct, kind = "meaning") {
+    this.sync();
+    const day = today(), due = !this.kanji[k] || this.isDue(k, day);
+    const e = this.kanji[k] || (this.kanji[k] = { level: 0, right: 0, wrong: 0, seen: 0, day, due: day, miss: "" });
+    if (!correct) {                     // back to where this kind of question is asked first
+      e.wrong++; e.miss = kind; e.due = day;
+      e.level = Math.min(e.level, ASKED.indexOf(kind));
+    } else {
+      e.right++;
+      if (e.miss) { e.miss = ""; e.level = Math.max(1, e.level); e.due = day + 1; }     // put right: that counts from tomorrow on
+      else if (due) {
+        e.level = Math.min(TOP_LEVEL, e.level + 1);
+        e.due = day + Math.max(REST[e.level], Math.min(2 * (day - e.day), REST[TOP_LEVEL]));  // still known after a longer break: rests longer
+        if (e.right === 1 && !e.wrong && this.easy(kanjiOf.get(k).lvl)) e.due = day + 4 + Math.floor(Math.random() * 9);
+      }
+    }
+    e.day = day;
     e.seen = ++this.count;
-    Store.set(this.KEY, JSON.stringify({ count: this.count, kanji: this.kanji }));
+    this.save();
   },
   status(k) {
     const e = this.kanji[k];
     if (!e) return "new";
-    return e.level === 0 ? "missed" : e.level < KNOWN ? "learning" : "known";
+    return e.miss ? "missed" : e.level < KNOWN ? "learning" : "known";
   },
-  met() { return KANJI.filter((x) => this.kanji[x.k]).length; },
-  known() { return KANJI.filter((x) => this.status(x.k) === "known").length; },
+  /* The player knows most of this level already: hardly any of its kanji was ever missed. A kanji right
+     at first sight then rests about a week, not a day, and the gaps are found sooner. */
+  easy(level) {
+    const met = this.of(level).filter((x) => this.kanji[x.k]);
+    return met.length > 10 && met.filter((x) => !this.kanji[x.k].wrong).length > met.length * 0.8;
+  },
+  /* Its day has come. An answer from the future, or a rest longer than any, means that the clock was wrong. */
+  isDue(k, day = today()) {
+    const e = this.kanji[k];
+    return !!e && (e.due <= day || e.day > day + 1 || e.due > day + REST[TOP_LEVEL] + 1);
+  },
+  of(level) { return level ? kanjiIn.get(level) : KANJI; },
+  met(level) { return this.of(level).filter((x) => this.kanji[x.k]).length; },
+  known(level) { return this.of(level).filter((x) => this.status(x.k) === "known").length; },
+  /* new + missed + learning + known = total; due = those whose day has come, missed ones among them */
+  summary(level) {
+    const s = { total: 0, new: 0, missed: 0, learning: 0, known: 0, due: 0 }, day = today();
+    for (const x of this.of(level)) { s.total++; s[this.status(x.k)]++; if (this.isDue(x.k, day)) s.due++; }
+    return s;
+  },
+  /* the kanji missed last and not yet put right, the latest first */
+  missed(level) { return this.of(level).filter((x) => this.status(x.k) === "missed").sort((a, b) => this.kanji[b.k].seen - this.kanji[a.k].seen); },
 };
 
-/* ---------------- Which kanji comes next ---------------- */
-/* Weight of each group; groups with nothing to ask drop out. Missed kanji weigh in one by one up
-   to their limit, so that a single one does not crowd out everything new. */
-const MIX = { missed: 0.4, new: 0.6, learning: 0.1, known: 0.05 };
-const PER_MISSED = 0.1;
+/* A saved text -> { count, kanji } with every entry in order, null when it is none, "newer" when it
+   comes from a later version. Kanji this version does not have stay in: another one may know them. */
+function readSave(text) {
+  let saved = null;
+  try { saved = JSON.parse(text); } catch (e) { /* damaged */ }
+  if (saved && saved.v > SAVE_VERSION) return "newer";
+  if (!saved || typeof saved.kanji !== "object" || !saved.kanji) return null;
+  const whole = (n) => (Number.isInteger(n) && n >= 0 ? n : 0), kanji = {};
+  for (const [k, v] of Object.entries(saved.kanji)) {
+    if (!v || typeof v !== "object" || Array.from(k).length !== 1) continue;
+    kanji[k] = { level: Math.min(TOP_LEVEL, whole(v.level)), right: whole(v.right), wrong: whole(v.wrong), seen: whole(v.seen),
+      day: whole(v.day), due: whole(v.due), miss: ASKED.includes(v.miss) ? v.miss : "" };
+  }
+  if (!(saved.v >= 2)) giveDays(Object.values(kanji));
+  return { count: whole(saved.count), kanji };
+}
+/* A save from before there were days. What was missed last or not seen for longest comes first,
+   and only so many a day: nobody shall open the game to hundreds of due kanji. */
+const OLD_PER_DAY = 20;
+function giveDays(entries) {
+  const day = today();
+  entries.sort((a, b) => Math.min(1, a.level) - Math.min(1, b.level) || a.seen - b.seen).forEach((e, i) => {
+    e.miss = e.level ? "" : "meaning";
+    e.level = Math.min(KNOWN, e.level);
+    e.day = day;
+    e.due = day + Math.min(REST[TOP_LEVEL], Math.floor(i / OLD_PER_DAY));
+  });
+}
+
+/* ---------------- Which question comes next ---------------- */
+/* Tuned with simulated learners: more new kanji than this pile up faster than three runs a day can repeat them. */
+const RUN_LENGTH = 22;        // questions in a usual run: 19 hits and a few misses
+const NEW_PER_RUN = 6;        // while others are due; without them there are as many as fit
+const BACKLOG = 20;           // so many due kanji take the place of one new one
 const COMES_BACK_AFTER = 3;   // a kanji missed in this run returns after this many others
+
+const first = (list, value) => list.reduce((a, b) => (value(b) < value(a) ? b : a));     // the smallest value wins
 
 const Picker = {
   turn: 0,
+  quota: NEW_PER_RUN,
+  fresh: [],                  // the new kanji of this run
   asked: new Map(),           // kanji -> turn it was last asked in this run
-  startRun() { this.turn = 0; this.asked = new Map(); },
-  pick(levels) {
-    const all = KANJI.filter((x) => levels.includes(x.lvl));
-    const ready = all.filter((x) => {
-      if (!this.asked.has(x.k)) return true;
-      return Progress.status(x.k) === "missed" && this.turn - this.asked.get(x.k) > COMES_BACK_AFTER;
-    });
-    const groups = {};
-    for (const x of ready.length ? ready : all) (groups[Progress.status(x.k)] = groups[Progress.status(x.k)] || []).push(x);
-    const names = Object.keys(MIX).filter((n) => groups[n]);
-    const weight = (n) => (n === "missed" ? Math.min(MIX.missed, PER_MISSED * groups.missed.length) : MIX[n]);
-    let r = Math.random() * names.reduce((sum, n) => sum + weight(n), 0);
-    const name = names.find((n) => (r -= weight(n)) < 0) || names[names.length - 1];
-    let group = groups[name];
-    if (name === "learning" || name === "known") {      // the longest unseen third is due first
-      group = group.slice().sort((a, b) => Progress.kanji[a.k].seen - Progress.kanji[b.k].seen);
-      group = group.slice(0, Math.ceil(group.length / 3));
-    }
-    const pick = choice(group);
-    this.asked.set(pick.k, this.turn++);
-    return pick;
+  /* levels: all that this run will ask */
+  startRun(levels = LEVEL_IDS) {
+    this.turn = 0; this.fresh = []; this.asked = new Map();
+    Progress.sync();
+    const due = [...new Set(levels)].reduce((n, id) => n + Progress.summary(id).due, 0);
+    this.quota = Math.max(1, NEW_PER_RUN - due / BACKLOG);
   },
+  /* -> { x: kanji, kind: "meaning" | "reading" | "kanji", word: [word, reading, meaning] for a reading } */
+  next(levels) {
+    const x = this.pick(levels.flatMap((id) => kanjiIn.get(id)));
+    if (!Progress.kanji[x.k]) this.fresh.push(x.k);
+    this.asked.set(x.k, this.turn++);
+    return question(x);
+  },
+  pick(all) {
+    const day = today(), entry = (x) => Progress.kanji[x.k];
+    /* 1. missed in this run, a few questions ago */
+    const again = all.filter((x) => this.asked.has(x.k) && entry(x) && entry(x).miss && this.turn - this.asked.get(x.k) > COMES_BACK_AFTER);
+    if (again.length) return first(again, (x) => this.asked.get(x.k));
+    const open = shuffle(all.filter((x) => !this.asked.has(x.k)));
+    const due = open.filter((x) => Progress.isDue(x.k, day)), fresh = open.filter((x) => !entry(x));
+    /* 2. a new one, common ones first; spread over the run, so that every enemy of The Ascent has some */
+    if (fresh.length && (!due.length || this.newOnes() + 1 <= this.quota * (this.turn + 1) / RUN_LENGTH)) return first(fresh, (x) => x.f || 2);
+    /* 3. a due one, longest waiting first, with a start for common ones. Missed ones take turns with the
+          others, so that a run after a long break is not all hard ones. */
+    const wait = (x) => entry(x).due + 3 * (x.f || 2);
+    if (due.length) return first(due, (x) => wait(x) + (!!entry(x).miss === (this.turn % 2 === 0) ? 0 : 1e6));
+    /* 4. nothing due, nothing new: the weakest, and of those the longest unseen */
+    return open.length ? first(open, (x) => entry(x).level * 1e9 + entry(x).seen) : first(all, (x) => this.asked.get(x.k));
+  },
+  /* Those known at first sight count less than half: who knows a lot meets more new ones. */
+  newOnes() { return this.fresh.reduce((n, k) => n + (Progress.kanji[k] && !Progress.kanji[k].wrong ? 0.4 : 1), 0); },
 };
+
+/* The example words whose reading can be asked: written only with kanji of this level or easier ones,
+   read in hiragana, and longer than the kanji alone where there is such a word. */
+const fairWords = new Map();
+function readingWords(x) {
+  if (!fairWords.has(x)) {
+    const rank = (k) => (kanjiOf.has(k) ? LEVEL_IDS.indexOf(kanjiOf.get(k).lvl) : 9);
+    const fair = x.w.filter(([word, reading]) => /^[ぁ-んー]+$/.test(reading) && /^[一-鿿々ぁ-んァ-ヶー]+$/.test(word)
+      && Array.from(word).every((c) => !/[一-鿿]/.test(c) || rank(c) <= rank(x.k)));
+    const longer = fair.filter(([word]) => word !== x.k);
+    fairWords.set(x, longer.length ? longer : fair);
+  }
+  return fairWords.get(x);
+}
+/* The one to ask now, or null. It changes with every right answer, so a missed word is asked again. */
+function readingWord(x) {
+  const words = readingWords(x), e = Progress.kanji[x.k];
+  return words.length ? words[(e ? e.right : 0) % words.length] : null;
+}
+/* What to ask about this kanji: what was missed last, else what its level says. */
+function question(x) {
+  const e = Progress.kanji[x.k], word = readingWord(x);
+  let kind = e ? e.miss || ASKED[e.level] : "meaning";
+  if (kind === "reading" && !word) kind = "kanji";
+  return { x, kind, word: kind === "reading" ? word : null };
+}
 
 /* ---------------- Wrong answers ---------------- */
 const glosses = new Map(KANJI.map((x) => [x, x.m.replace(/\(.*?\)/g, "").split("/").map((s) => s.trim())]));
+const parts = new Map(KANJI.map((x) => [x, Array.from(x.p)]));
 /* kanji -> all kanji that share a group with it; built once, as there are more than a thousand groups */
 const closeTo = new Map();
 for (const group of CLOSE_MEANINGS) for (const k of group) closeTo.set(k, (closeTo.get(k) || "") + group);
@@ -98,20 +247,62 @@ function sameMeaning(a, b) {
   return glosses.get(a).some((g) => glosses.get(b).includes(g)) || (closeTo.get(a.k) || "").includes(b.k);
 }
 function looksAlike(a, b) {
-  const parts = Array.from(a.p);
-  return Array.from(b.p).some((p) => parts.includes(p));
+  return parts.get(b).some((p) => parts.get(a).includes(p));
 }
-/* Three kanji whose meanings go on the buttons: the target and two wrong ones from the same
-   levels, `alike` of them sharing a component with the target when there are any. */
-function buildAnswers(target, levels, alike) {
-  const pool = shuffle(KANJI.filter((x) => x !== target && levels.includes(x.lvl))), options = [target];
-  const add = (count, fits) => {
-    for (const x of pool) {
-      if (options.length > count) return;
-      if (!options.includes(x) && fits(x) && !options.some((o) => sameMeaning(o, x))) options.push(x);
-    }
+
+const ENOUGH = 4;             // look-alikes to draw from per place; fewer would always be the same buttons
+/* The three buttons: [{ x: kanji, text, lang: "en" | "ja", right, word for a reading }], the wrong ones from the
+   same levels, `alike` of them sharing a component with the kanji when there are enough of them. */
+function buildAnswers(q, levels, alike) {
+  const { x, kind } = q;
+  if (kind === "reading") {
+    const options = [[x, q.word], ...wrongReadings(x, q.word)];
+    return shuffle(options.map(([y, word]) => ({ x: y, text: word[1], lang: "ja", right: y === x, word })));
+  }
+  const pool = shuffle(levels.flatMap((id) => kanjiIn.get(id)).filter((y) => !sameMeaning(x, y))), options = [x];
+  const add = (count, from) => { for (const y of from) { if (options.length > count) return; if (!options.includes(y) && !options.some((o) => sameMeaning(o, y))) options.push(y); } };
+  const like = pool.filter((y) => looksAlike(x, y));
+  add(Math.min(kind === "kanji" ? Math.max(1, alike) : alike, Math.floor(like.length / ENOUGH)), like);     // the shape is what a kanji question is about
+  add(2, pool);
+  return shuffle(options.map((y) => ({ x: y, text: kind === "kanji" ? y.k : y.m, lang: kind === "kanji" ? "ja" : "en", right: y === x })));
+}
+
+const inWord = (word) => Array.from(word).filter((c) => kanjiOf.has(c));
+/* Every example word once: [kanji it belongs to, [word, reading, meaning]] */
+const allWords = [...new Map(KANJI.flatMap((x) => x.w.map((w) => [w[0] + w[1], [x, w]]))).values()].filter(([, w]) => /^[ぁ-んー]+$/.test(w[1]));
+/* word -> all its valid readings: those of the example words and the others the data knows */
+const readingsOf = new Map();
+for (const [word, more] of [...allWords.map(([, w]) => [w[0], [w[1]]]), ...Object.entries(typeof OTHER_READINGS === "undefined" ? {} : OTHER_READINGS)])
+  readingsOf.set(word, [...(readingsOf.get(word) || []), ...more]);
+
+/* What the readings of its kanji could add up to: 寒気 is also かんき, though no list may say so. Compared
+   without the marks of が and ぱ, as sounds soften inside a word; a last く or つ may shrink to っ. */
+const plain = (kana) => kana.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 96)).normalize("NFD").replace(/[\u3099\u309a]/g, "");
+function mayBeRead(word) {
+  const one = (r) => plain(r).replace(/(.)([くきちつ])$/, "$1[$2っ]");
+  return new RegExp("^" + Array.from(word).map((c) => {
+    const x = kanjiOf.get(c);
+    return x ? `(?:${[...x.kun.flatMap((r) => [r.split(".")[0], r.replace(".", "")]), ...x.on].map(one).join("|")})` : c === "々" ? ".+" : plain(c);
+  }).join("") + "$");
+}
+/* Two readings of other words that could be this one's: with the same kana around the kanji (食べる ends in
+   べる, and so must they), about as long, and best with a kanji or a beginning or end in common. */
+function wrongReadings(x, [word, reading]) {
+  const valid = readingsOf.get(word) || [], rank = LEVEL_IDS.indexOf(x.lvl), kanji = inWord(word);
+  const [, head, tail] = word.match(/^([ぁ-んー]*).*?([ぁ-んー]*)$/);
+  const points = ([y, [other, r]]) => {
+    let same = 0; while (same < tail.length && r[r.length - 1 - same] === tail[tail.length - 1 - same]) same++;
+    let n = 3 * Math.random() - (tail && !same ? 9 : 1.5 * (tail.length - same)) - (r.startsWith(head) ? 0 : 9);
+    n -= 4 * Math.abs(r.length - reading.length) / Math.min(3, reading.length);
+    if (/[ぁ-ん]$/.test(other) !== !!tail) n -= 3;                  // 上 is no verb
+    if (inWord(other).length === kanji.length) n += 1;
+    if (kanji.some((c) => other.includes(c))) n += 2;
+    if (r.slice(0, 2) === reading.slice(0, 2)) n += 1;
+    if (r.slice(-2) === reading.slice(-2)) n += 1;
+    return LEVEL_IDS.indexOf(y.lvl) > rank ? n - 2 : n;             // a harder word only when it fits clearly better
   };
-  add(alike, (x) => looksAlike(target, x));
-  add(2, () => true);
-  return shuffle(options);
+  const best = allWords.filter(([y, w]) => y !== x && w[0] !== word && !valid.includes(w[1]))
+    .map((c) => [points(c), c]).sort((a, b) => b[0] - a[0]).map(([, c]) => c), also = mayBeRead(word);
+  const one = best.find(([, w]) => !also.test(plain(w[1])));
+  return [one, best.find(([, w]) => w[1] !== one[1][1] && !also.test(plain(w[1])))];
 }

@@ -365,7 +365,7 @@
 
   /* ===== Gama: the toad sage with his iron pipe ===== */
   defineFoe({
-    id: "gama", level: "n2", temper: "heavy", name: "蝦蟇", sub: "GAMA · THE TOAD SAGE", call: "IT", size: 1.06,
+    id: "gama", level: "n2", temper: "heavy", name: "蝦蟇", sub: "GAMA · THE TOAD SAGE", call: "HIM", size: 1.06,
     intro: "While the castle burns, the old toad sage lights his iron pipe on the rafters. He has meditated a thousand years on patience, and you are about to use it up.",
     colors: { foe: "#9cc93f", deep: "#3d5e16", glow: "#eeffb8", slab: "#263d14", under: "#6a3a86", name: "#ffe9a8" },
     palette: { robe: "#5b3a86", trim: "#e7b94a", skin: "#7fa536", helm: "#2c2145", crest: "#f2c12e", cloth: "#8a3a2a" },

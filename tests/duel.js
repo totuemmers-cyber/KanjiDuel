@@ -1,0 +1,265 @@
+"use strict";
+module.exports = ({ test, makePage, mark, read, root, fs, path }) => {
+/* the next question is about this kanji; without a kind it is the usual choice again */
+const real = new WeakMap();
+const next = (p, k, kind) => {
+  if (!real.has(p)) real.set(p, p.Picker.next);
+  const x = p.KANJI.find((y) => y.k === k);
+  p.Picker.next = kind ? () => ({ x, kind, word: kind === "reading" ? p.readingWord(x) : null }) : real.get(p);
+};
+/* one more question at once, of the wanted kind */
+const ask = (p, k, kind) => { next(p, k, kind); p.G.enemyHits = p.G.enemyMaxHits; p.right(); };
+
+/* --- the duel --- */
+test("a full run: five enemies, healing, victory", (ok, is) => {
+  const p = makePage(); p.begin();
+  p.wrong(); p.goOn(); p.wrong(); p.goOn();
+  let hp = 100 - 2 * p.G.lineup[0].dmg; const all = p.KANJI.length, hits = p.G.lineup.reduce((n, e) => n + e.hits, 0);
+  is(p.G.playerHp, hp, "vigor after two hits"); is(p.D.playerHp.style.width, hp + "%", "its bar");
+  p.G.lineup.forEach((e, i) => {
+    is(p.G.enemyIndex, i, "enemy"); is(p.D.enemyHp.style.width, "100%", "enemy bar at the start");
+    ok(p.D.answers.children.length === 3, "three answers");
+    ok(p.D.answers.children.every((b) => b.option.x.lvl === p.LEVELS[i].id && e.level === p.LEVELS[i].id), "answers from this enemy's level");
+    p.beatEnemy();
+    if (i < 4) is(p.G.playerHp, hp = Math.min(100, hp + 25), "vigor after the rest");
+  });
+  is(p.G.scene, "victory", "end"); is(p.G.right, hits, "right answers"); is(p.G.asked, hits + 2, "questions");
+  const met = Object.keys(p.Progress.kanji).length, t = p.D.msgBody.textContent;
+  ok(t.includes(`${hits} of ${hits + 2} right`) && t.includes(`Kanji met: ${met} of ${all} (+${met})`), t);
+  ok(makePage({ storage: p.storage }).doc.getElementById("titleStats").textContent.includes(`Kanji met: ${met} of ${all}`), "progress on the title screen");
+});
+test("harder levels hit harder, and temper counts", (ok, is) => {
+  for (let seed = 1; seed <= 4; seed++) {
+    const p = makePage({ seed: seed * 7919 }); p.begin();
+    p.G.lineup.forEach((e, i) => {
+      const l = p.LEVELS[i], t = p.TEMPER[e.temper]; is(e.dmg, l.dmg + t.dmg, e.id + " damage"); is(e.timer, l.timer + t.timer, e.id + " time");
+      p.G.playerHp = 100; p.G.enemyHits = 1; p.wrong(); is(p.G.playerHp, 100 - e.dmg, e.sub); p.goOn(); p.beatEnemy();
+    });
+  }
+});
+test("the countdown runs its time, then counts as a miss", (ok, is) => {
+  const p = makePage(); p.begin();
+  p.wait(p.G.enemy.timer * 1000 - 700); is(p.G.scene, "duel", "shortly before the end"); is(p.G.playerHp, 100, "vigor");
+  p.wait(300 + p.PACE.lesson + 100);
+  is(p.G.scene, "lesson", "when time is up"); is(p.G.playerHp, 100 - p.G.enemy.dmg, "vigor");
+  ok(p.D.answers.children.every((b) => mark(b) === (b.option.right ? "right" : "")), "only the right answer is marked");
+  ok(p.D.lessonPicked.textContent.includes("Time ran out"), "the lesson says why");
+});
+test("a right answer shows reading, meaning and a word", (ok, is) => {
+  const p = makePage(); p.begin(); const x = p.G.current;
+  p.click(p.button(true)); p.wait(200);
+  const t = p.D.reading.textContent;
+  ok([...x.kun, ...x.on].every((r) => t.includes(r.replace(".", ""))) && t.includes(x.m) && t.includes(x.w[0][0]), t);
+  ok(p.D.answers.children.every((b) => mark(b) === (b.option.right ? "right" : "") && b.disabled), "marks");
+  p.wait(p.PACE.right); is(p.G.scene, "resolving", "the first time ever it stays a little longer"); ok(p.PACE.first >= 3800, "about four seconds");
+  p.wait(p.PACE.first - p.PACE.right); is(p.G.scene, "duel", "goes on by itself"); is(p.D.reading.textContent, "", "cleared for the next kanji");
+});
+test("Pause keeps the answer after a hit, until the player goes on", (ok, is) => {
+  const p = makePage(); p.begin(); const x = p.G.current; p.click(p.button(true));
+  p.wait(100); p.click(p.D.pauseBtn); is(p.G.scene, "resolving", "a tap in the same moment as the answer");
+  p.wait(1400); p.click(p.D.pauseBtn); p.wait(60000);
+  is(p.G.scene, "lesson", "a minute later"); is(p.D.lessonKanji.textContent, x.k, "kanji"); is(p.G.enemyHits, 2, "the blow counted once");
+  is(p.D.answers.children.length, 3, "the options are still there"); ok(p.D.lessonPicked.textContent.includes("right"), "says it was right");
+  is(p.D.holdBtn.disabled, true, "Pause is pressed"); p.goOn(); is(p.G.scene, "duel", "after Continue"); ok(p.G.current !== x, "a different kanji");
+  p.right(); p.click(p.button(true)); p.wait(1500); is(p.G.enemyHits, 0, "last hit"); p.click(p.D.pauseBtn); p.wait(9000);
+  is(p.enemy.state, "idle", "the beaten enemy waits too"); p.goOn(); p.click(p.D.app); p.wait(100);
+  is(p.enemy.state, "defeat", "then falls"); ok(p.enemy.t > 0.5, "a second tap does not make it fall again"); p.wait(3000);
+  is(p.G.scene, "intro", "then the next enemy"); is(p.G.enemyIndex, 1, "one enemy further, not two");
+});
+test("a lesson goes on by itself, unless it is paused or time ran out", (ok, is) => {
+  const p = makePage(); p.begin(); p.wrong(); is(p.D.holdBtn.disabled, false, "Pause is offered");
+  p.click(p.D.quiz); is(p.G.scene, "lesson", "a tap beside the buttons does not end it");
+  p.wait(p.PACE.study - 700); is(p.G.scene, "lesson", "just before"); p.wait(400); is(p.G.scene, "duel", "after its time"); p.wait(500);
+  p.wrong(); p.click(p.D.holdBtn); is(p.G.scene, "lesson", "paused"); p.wait(60000); is(p.G.scene, "lesson", "a minute later");
+  p.click(p.D.quiz); is(p.G.scene, "duel", "a tap anywhere goes on");
+  p.wait(60000); is(p.G.scene, "lesson", "nobody there: waits after the first missed countdown"); is(p.G.playerHp, 100 - 3 * p.G.enemy.dmg, "vigor");
+});
+test("a miss shows a lesson", (ok, is) => {
+  const p = makePage(); p.begin(); const x = p.G.current, b = p.button(false);
+  p.click(b); is(mark(b), "wrong", "chosen answer"); is(mark(p.button(true)), "right", "right answer");
+  p.wait(2000); is(p.G.scene, "lesson", "scene"); is(p.G.playerHp, 100 - p.G.enemy.dmg, "vigor");
+  ok(p.D.quiz.classList.contains("teaching"), "lesson is visible");
+  is(p.D.lessonKanji.textContent, x.k, "kanji"); is(p.D.lessonMeaning.textContent, x.m, "meaning");
+  ok(x.w.every((w) => w.every((s) => p.D.lessonWords.textContent.includes(s))), "example words");
+  ok(p.D.lessonPicked.textContent.includes(b.option.x.k) && p.D.lessonPicked.textContent.includes(b.option.x.m), "names the chosen kanji");
+  p.goOn(); is(p.G.scene, "duel", "after Continue"); ok(p.G.current !== x, "a different kanji");
+  ok(!p.D.quiz.classList.contains("teaching"), "lesson is gone");
+});
+test("defeat: last lesson first, then every missed kanji is listed", (ok, is) => {
+  const p = makePage(); p.begin(); const missed = [];
+  for (let i = 0; p.G.playerHp > 0 && i < 20; i++) { is(p.G.scene, "duel", `question ${i + 1}`); missed.push(p.G.current); p.wrong(); is(p.G.scene, "lesson", `lesson ${i + 1}`); if (p.G.playerHp > 0) p.goOn(); }
+  is(p.G.playerHp, 0, "vigor"); p.goOn(); is(p.G.scene, "gameover", "end");
+  ok(missed.every((x) => p.D.msgBody.textContent.includes(x.k) && p.D.msgBody.textContent.includes(x.m)), "missed kanji are listed");
+  p.face(); is(p.G.scene, "intro", "try again");
+  is(p.G.playerHp, 100, "vigor in the new run"); is(p.G.missed.size, 0, "missed list in the new run");
+});
+test("a streak goes on from run to run and ends only with a miss; the record is kept", (ok, is) => {
+  const p = makePage(); p.begin(); const hits = p.G.lineup.reduce((n, e) => n + e.hits, 0);
+  for (let i = 0; i < 5; i++) p.beatEnemy();
+  is(p.G.scene, "victory", "end"); is(p.G.streak, hits, "a run without a miss"); is(p.G.playerHp, 100, "vigor");
+  ok(p.D.msgBody.textContent.includes(`Longest streak: ${hits} a new record`) && p.D.msgBody.textContent.includes(`our streak of ${hits} goes on`), p.D.msgBody.textContent);
+  p.face(); p.face(); p.right(); is(p.G.streak, hits + 1, "in the next run"); is(p.D.streakNum.textContent, String(hits + 1), "the flame counts on");
+  const q = makePage({ storage: { ...p.storage } }); is(q.G.best, hits + 1, "record after a reload"); q.begin(); q.right(); is(q.G.streak, hits + 2, "streak after a reload");
+  while (q.G.scene === "duel") { q.wrong(); q.goOn(); }
+  is(q.G.scene, "gameover", "end"); is(q.storage.kanjiDuelStreak, "0", "a miss ends it");
+  ok(q.D.msgBody.textContent.includes(`Longest streak: ${hits + 2} a new record`), q.D.msgBody.textContent);
+  q.face(); q.face(); q.right(); while (q.G.scene === "duel") { q.wrong(); q.goOn(); }
+  ok(q.D.msgBody.textContent.includes(`Longest streak: 1 record ${hits + 2}`), "this run and the record apart: " + q.D.msgBody.textContent);
+});
+
+/* --- the three questions --- */
+test("reading: the word on the slip, kana to choose, two seconds more, and no reading before the answer", (ok, is) => {
+  const p = makePage(); p.begin(); ask(p, "末", "reading"); const [word, kana, meaning] = p.G.question.word;
+  is(p.D.kanjiChar.textContent, word, "slip"); is(p.D.kanjiCopy.textContent, word, "its other half"); is(p.D.ask.textContent, p.D.askCopy.textContent, "label on both halves");
+  ok(p.D.ask.textContent.includes("READING?"), "label"); is(p.G.timeMax, p.G.enemy.timer + 2, "time");
+  ok(p.D.answers.children.every((b) => b.lang === "ja"), "answers in Japanese"); is(p.D.kanjiChar.children[0].lang, "ja", "language of the word");
+  const shown = [p.D.kanjiChar, p.D.kanjiCopy, p.D.ask, p.D.reading, p.D.lessonMeaning, p.D.lessonWords].map((e) => e.textContent).join(" ");
+  ok(!shown.includes(kana), "the reading is not on the screen: " + shown);
+  const said = p.D.status.children.map((e) => e.textContent); ok(!said.join("").includes(word), "a screen reader would speak the word: " + said); is(p.D.kanjiChar.attrs["aria-hidden"], "true", "slip hidden from it");
+  is(said.filter((t) => t === kana).length, 1, "the right answer is only said as one of the three");
+  p.click(p.button(true)); p.wait(300); const strip = p.D.reading.textContent;
+  ok(strip.startsWith(`${word} ${kana} ${meaning}`) && strip.includes("末") && strip.includes("end"), strip);
+});
+test("a missed reading: whose reading was chosen, the word first in the lesson and in the study list", (ok, is) => {
+  const p = makePage(); p.begin(); ask(p, "末", "reading"); const [word, kana, meaning] = p.G.question.word, b = p.button(false); p.wrong();
+  ok(p.D.lessonMeaning.textContent.startsWith(word + kana + meaning), p.D.lessonMeaning.textContent); is(p.D.lessonKanji.textContent, "末", "then its kanji");
+  ok(!p.D.lessonWords.textContent.includes(kana), "the word is not listed twice");
+  is(p.D.lessonPicked.textContent, `You chose ${b.option.text} — that is ${b.option.word[0]}, ${b.option.word[2]}`, "the choice");
+  p.G.playerHp = 0; p.goOn(); is(p.G.scene, "gameover", "end"); ok(p.D.msgBody.textContent.includes(word + kana + meaning), p.D.msgBody.textContent);
+});
+test("kanji: the meaning with a first reading on the slip, kanji to choose", (ok, is) => {
+  const p = makePage(); p.begin(); ask(p, "枚", "kanji");
+  ok(p.D.kanjiChar.textContent.replace(/\s/g, "") === "counterforflatitemsマイ", p.D.kanjiChar.textContent); is(p.D.kanjiCopy.textContent, p.D.kanjiChar.textContent, "both halves");
+  is(p.D.kanjiChar.children[0].lang, "en", "English"); is(p.G.timeMax, p.G.enemy.timer + 1, "time"); ok(p.D.answers.children.every((b) => /^[一-鿿]$/.test(b.option.text) && b.lang === "ja"), "kanji on the buttons");
+  const b = p.button(false); p.wrong(); is(p.D.lessonPicked.textContent, `You chose ${b.option.x.k} — that is ${b.option.x.m}`, "the choice"); p.goOn();
+  p.click(p.button(true)); p.wait(300); ok(p.D.reading.textContent.startsWith("counter for flat items枚"), p.D.reading.textContent);
+});
+test("every slip can be written: no kanji is without contents or without end", (ok) => {
+  const p = makePage(); p.begin();
+  for (const x of p.KANJI) for (const kind of ["reading", "kanji"]) {
+    if (kind === "reading" && !p.readingWord(x)) continue;
+    next(p, x.k, kind); const q = p.Picker.next(); p.fillSlip(q); const size = Number(p.D.kanjiChar.style["--size"]);
+    ok(size >= 0.09 && size <= 0.6 && p.D.kanjiChar.textContent.replace(/\s/g, "").includes((q.word ? q.word[0] : x.m).replace(/\s/g, "")), `${kind} ${x.k}: ${size}`);
+  }
+});
+
+/* --- controls --- */
+test("keys: 1–3 answer, P pauses, Space and Enter go on but never restart a duel", (ok, is) => {
+  const p = makePage(); p.key("Enter"); p.wait(500); is(p.G.scene, "intro", "Enter on the title");
+  p.key(" "); p.wait(500); is(p.G.scene, "duel", "Space on the intro");
+  p.right(); const run = p.G.run, hits = p.G.enemyHits;
+  p.key(" "); p.key("Enter"); p.click(p.D.msgBtn); p.click(p.D.startBtn); p.wait(100);
+  is(p.G.scene, "duel", "Space and Enter in a duel"); is(p.G.run, run, "same run"); is(p.G.enemyHits, hits, "enemy hits");
+  p.key(String(p.D.answers.children.indexOf(p.button(false)) + 1)); is(p.G.scene, "resolving", "number key answers");
+  p.wait(2000); p.key("Enter"); is(p.G.scene, "duel", "Enter ends the lesson");
+  p.wait(500); p.click(p.button(true)); p.wait(600); p.key("p"); is(p.G.scene, "lesson", "P pauses"); p.wait(20000); p.key("p"); is(p.G.scene, "duel", "P again goes on");
+  p.wait(500); p.click(p.button(false)); p.wait(1700); p.key("P"); p.wait(20000); is(p.G.scene, "lesson", "P in a lesson"); p.key("Enter");
+  p.wait(500); p.click(p.button(true)); p.wait(600); p.key("Enter"); is(p.enemy.state, "defeat", "Enter skips the wait, here after the last hit");
+});
+test("after a right answer a tap goes on, but not at once and not on a control", (ok, is) => {
+  const p = makePage(); p.begin(); const x = p.G.current; p.click(p.button(true)); p.wait(100); p.click(p.D.answers); is(p.G.current, x, "a double tap");
+  p.wait(400); p.click(p.D.muteBtn); is(p.G.scene, "resolving", "sound"); p.click(p.D.pauseBtn); is(p.G.scene, "lesson", "Pause pauses"); p.wait(500); p.click(p.D.app); p.wait(500);
+  p.click(p.button(true)); p.wait(500); ok(p.D.reading.textContent.includes("NEXT"), "it says so"); p.click(p.D.reading); is(p.G.scene, "duel", "the paper strip"); is(p.G.enemyHits, 1, "both blows count"); p.wait(500);
+  p.click(p.button(false)); p.wait(600); p.click(p.D.answers); is(p.G.scene, "resolving", "not after a miss"); p.wait(600); is(p.G.scene, "lesson", "the lesson comes");
+});
+test("a break in a question: covered, no time lost, the same question again", (ok, is) => {
+  const p = makePage(); p.begin(); p.wait(2000); const x = p.G.current, left = p.G.timeLeft, answers = p.D.answers.children;
+  p.click(p.D.waitBtn); is(p.G.scene, "waiting", "scene"); ok(p.D.quiz.classList.contains("held") && !p.D.waitScreen.classList.contains("hidden"), "covered"); ok(p.doc.activeElement === p.D.resumeBtn, "focus");
+  p.wait(60000); is(p.G.timeLeft, left, "time stands still"); p.click(p.button(true)); p.key("1"); is(p.G.answered, false, "no answer meanwhile");
+  p.click(p.D.resumeBtn); is(p.G.scene, "duel", "Continue"); is(p.G.current, x, "same kanji"); ok(p.D.answers.children === answers, "same answers"); is(p.G.timeLeft, left, "time left"); ok(!p.D.quiz.classList.contains("held") && p.D.waitScreen.classList.contains("hidden"), "uncovered");
+  p.click(p.button(true)); is(p.G.answered, false, "a double tap on Continue does not answer"); p.wait(1000); ok(Math.abs(left - 1 - p.G.timeLeft) < 0.05, "the fuse burns on");
+  for (const key of ["p", "Escape", "Enter", " "]) { p.key("p"); is(p.G.scene, "waiting", "P"); p.wait(500); p.key(key); is(p.G.scene, "duel", key + " continues"); p.wait(100); }
+  p.wait(500); p.click(p.button(false)); p.wait(500); p.click(p.D.waitBtn); p.key("p"); is(p.G.scene, "resolving", "only while a question is up");
+});
+test("a hidden page costs no life: the question waits", (ok, is) => {
+  const p = makePage(); p.begin(); p.wait(1000); const left = p.G.timeLeft;
+  p.doc.hidden = true; p.fire(p.doc, "visibilitychange"); p.wait(60000); p.doc.hidden = false; p.fire(p.doc, "visibilitychange"); p.wait(5000);
+  is(p.G.scene, "waiting", "waits for the player"); is(p.G.playerHp, 100, "vigor"); is(p.G.timeLeft, left, "time"); p.click(p.D.resumeBtn); is(p.G.scene, "duel", "goes on");
+  p.wait(500); p.click(p.button(true)); p.doc.hidden = true; p.fire(p.doc, "visibilitychange"); is(p.G.scene, "resolving", "an answered question needs no break");
+});
+test("Leave and Title: nothing of the run goes on, the next one starts clean", (ok, is) => {
+  const p = makePage(); p.begin(); p.right(); p.wrong(); p.goOn(); p.click(p.D.waitBtn); p.wait(500); p.click(p.D.leaveBtn);
+  is(p.G.scene, "title", "Leave"); ok([p.D.waitScreen, p.D.quiz, p.D.msg].every((e) => e.classList.contains("hidden")) && !p.D.title.classList.contains("hidden"), "only the title is there");
+  is(p.G.enemyIndex, 0, "the place behind it"); is(p.Music.playing(), null, "music"); ok(p.doc.getElementById("titleStats").textContent.includes("Kanji met: 2 "), "fresh numbers");
+  p.wait(30000); is(p.G.scene, "title", "half a minute later"); is(p.G.playerHp, 100 - p.G.enemy.dmg, "nobody strikes"); const foes = p.G.lineup;
+  p.begin(); ok(p.G.lineup === foes, "the foes of the title screen"); is(p.G.playerHp, 100, "vigor"); is(p.G.asked, 0, "questions"); is(p.G.missed.size, 0, "missed"); is(p.G.enemyHits, p.G.lineup[0].hits, "enemy"); is(p.D.playerHp.style.width, "100%", "bar");
+  p.click(p.button(true)); p.toTitle(); ok(!p.D.flash.classList.contains("show"), "flash word"); p.wait(5000); is(p.G.scene, "title", "left in the middle of a blow"); ok(!p.D.flash.classList.contains("show"), "no late flash word");
+  p.begin(); while (p.G.scene === "duel") { p.wrong(); if (p.G.playerHp > 0) p.goOn(); } p.click(p.D.lessonBtn); p.click(p.D.homeBtn); is(p.G.scene, "gameover", "a double tap"); p.wait(500); p.click(p.D.homeBtn); is(p.G.scene, "title", "Title on the end screen"); p.wait(500); p.click(p.D.homeBtn); is(p.G.scene, "title", "again");
+});
+test("a finger already on an answer when time runs out still counts", (ok, is) => {
+  const p = makePage(); p.begin(); const b = p.button(true); p.wait(p.G.timeLeft * 1000 - 60); p.fire(p.D.answers, "pointerdown"); p.wait(140);
+  is(p.G.scene, "duel", "waits for the finger"); p.click(b); is(p.G.right, 1, "counts"); p.wait(5000); is(p.G.playerHp, 100, "vigor");
+  p.wait(p.G.timeLeft * 1000 - 60); p.fire(p.D.answers, "pointerdown"); p.wait(600); is(p.G.scene, "resolving", "but not for ever"); p.click(p.button(true)); is(p.G.right, 1, "too late"); is(p.G.asked, 2, "counted once");
+});
+test("a held key presses nothing twice, and Space does not press ♪ again", (ok, is) => {
+  const p = makePage(); let stopped = 0; const held = (target, key) => p.fire(target, "keydown", { key, repeat: true, preventDefault() { stopped++; } });
+  p.key("Enter"); p.wait(500); held(p.D.msgBtn, "Enter"); is(stopped, 1, "Enter"); held(p.D.msgBtn, " "); is(stopped, 2, "Space"); held({ tagName: "TEXTAREA" }, "Enter"); is(stopped, 2, "typing is left alone"); is(p.G.scene, "intro", "scene");
+  let blurred = 0; p.D.muteBtn.blur = () => blurred++; p.fire(p.D.muteBtn, "click", { detail: 1 }); is(blurred, 1, "clicked"); p.fire(p.D.muteBtn, "click", { detail: 0 }); is(blurred, 1, "pressed with a key: stays");
+});
+test("a double tap does not press through to the next screen", (ok, is) => {
+  const p = makePage(); p.click(p.D.startBtn); p.click(p.D.msgBtn); is(p.G.scene, "intro", "second tap on Begin");
+  p.wait(500); p.click(p.D.msgBtn); p.wait(100); p.click(p.button(true)); is(p.G.answered, false, "second tap on Face him");
+  p.wait(400); p.click(p.button(false)); p.wait(p.PACE.lesson + 40); p.click(p.D.lessonBtn); is(p.G.scene, "lesson", "tap as the lesson appears");
+});
+test("steps left over from an earlier run do nothing", (ok, is) => {
+  const p = makePage(); p.begin(); p.click(p.button(false)); p.startGame(); p.wait(5000);
+  is(p.G.scene, "intro", "scene"); is(p.G.playerHp, 100, "vigor"); is(p.G.timerActive, false, "countdown");
+});
+test("mute works, is remembered and is announced", (ok, is) => {
+  const p = makePage(); p.begin(); p.click(p.D.muteBtn);
+  is(p.Audio0.muted, true, "muted"); is(p.D.muteBtn.attrs["aria-pressed"], "true", "pressed state");
+  const q = makePage({ storage: p.storage }); is(q.Audio0.muted, true, "after a reload"); q.click(q.D.muteBtn); is(q.Audio0.muted, false, "unmuted");
+  p.wrong(); p.click(p.D.muteBtn); is(p.G.scene, "lesson", "muting does not skip the lesson");
+});
+test("sound comes back after an interruption", (ok, is) => {
+  const p = makePage(); p.begin(); const ac = p.audio();
+  for (const state of ["suspended", "interrupted"]) { ac.state = state; p.fire(p.D.quiz, "pointerup"); is(ac.state, "running", `tap while ${state}`); }
+  p.doc.hidden = true; p.fire(p.doc, "visibilitychange"); is(ac.state, "suspended", "page hidden");
+  p.doc.hidden = false; p.fire(p.doc, "visibilitychange"); is(ac.state, "running", "page visible again");
+});
+test("plays without any sound where there is no AudioContext", (ok, is) => {
+  const p = makePage(); p.win.AudioContext = undefined; p.begin(); is(p.Audio0.ctx, null, "no sound"); p.wrong(); p.goOn(); p.beatEnemy(); is(p.G.enemyIndex, 1, "a whole fight");
+});
+test("sound switched off stays off from the first note of a saved game", (ok, is) => {
+  const p = makePage({ storage: { kanjiDuelMuted: "1" } }); is(p.D.muteBtn.attrs["aria-pressed"], "true", "shown"); p.begin(); p.right(); is(p.audio().started.length, 0, "notes");
+});
+
+/* --- roads, enemies, the end --- */
+test("a road asks its own level against all five enemies, and the end screen names it", (ok, is) => {
+  const p = makePage(); p.Roads.choose("n3"); p.begin();
+  for (let i = 0; i < 5; i++) {
+    is(p.G.current.lvl, "n3", "kanji of enemy " + (i + 1)); ok(p.D.roundBanner.textContent.startsWith("N3"), "banner"); is(p.G.enemy.level, p.LEVELS[i].id, "its strength");
+    if (i === 1) { p.wrong(); p.goOn(); } p.beatEnemy();
+  }
+  is(p.G.scene, "victory", "end"); const t = p.D.msgBody.textContent;
+  ok(t.includes("The N3 road is yours") && t.includes(`N3, this run: ${p.G.right} of ${p.G.asked} right`) && t.includes(`Kanji met: ${p.Progress.met("n3")} of ${p.KANJI.filter((x) => x.lvl === "n3").length} (+${p.Progress.met("n3")})`), t);
+});
+test("the end screen is honest: known can go down, and it says what was put right and what is due", (ok, is) => {
+  const day = makePage().today(), kanji = {}; "一二三四五六七八九十".split("").forEach((k, i) => (kanji[k] = { level: 3, right: 3, wrong: 0, seen: i + 1, day: day - 1, due: day + 1, miss: "" }));
+  const p = makePage({ storage: { kanjiDuelProgress: JSON.stringify({ v: 2, count: 10, kanji }), kanjiDuelRoad: "n5" } }); p.begin(); const known = p.Progress.known("n5"); is(known, 10, "known before");
+  next(p, "一", "meaning"); p.G.enemyHits = 9; p.right(); p.wrong(); next(p, "二", "meaning"); p.goOn(); next(p, "一", "meaning"); p.wrong(); p.goOn(); p.right();
+  next(p, "三", "meaning"); p.G.playerHp = 1; p.right(); p.wrong(); p.goOn(); is(p.G.scene, "gameover", "end");
+  const t = p.D.msgBody.textContent, now = p.Progress.known("n5"); ok(now < known && t.includes(`Known: ${now} (−${known - now})`), t); ok(t.includes("1 put right"), t);
+  const s = p.Progress.summary("n5").due, soon = Object.values(p.Progress.kanji).filter((e) => e.due === day + 1).length; ok(t.includes(`${s} due now`) && t.includes(`${soon} due tomorrow`), t);
+});
+test("the rest between two fights heals exactly 25, also after a heavy enemy", (ok, is) => {
+  for (let seed = 1; seed < 60; seed++) {
+    const p = makePage({ seed: seed * 104729 }); if (p.G.lineup[0].temper !== "heavy") continue;
+    p.begin(); p.wrong(); p.goOn(); p.wrong(); p.goOn(); const left = 100 - 2 * p.G.enemy.dmg; is(p.G.playerHp, left, "after two blows"); p.beatEnemy(); is(p.G.playerHp, left + 25, "after the rest"); is(p.D.playerHp.style.width, left + 25 + "%", "bar"); return;
+  }
+  ok(false, "no heavy enemy in 60 draws");
+});
+test("bar, name, crest and segments follow the enemy", (ok, is) => {
+  const p = makePage(); p.begin();
+  p.G.lineup.forEach((e, i) => {
+    ok(p.D.enemyLabel.textContent.startsWith(e.name) && p.D.enemyLabel.textContent.includes(e.sub.split(" · ")[0]), p.D.enemyLabel.textContent);
+    is(p.D.enemyFace.children.map((c) => c.attrs.d).join(), e.crest.map((c) => c.d).join(), e.id + " crest"); is(p.D.enemyCuts.children.length, e.hits, "segments"); is(p.D.hud.style["--foe"], e.colors.foe, "colour");
+    p.right(); if (p.G.enemyHits) is(Math.round(parseFloat(p.D.enemyHp.style.width)), Math.round(100 - 100 / e.hits), "bar after a hit"); if (i < 4) p.beatEnemy();
+  });
+});
+test("a drawing error costs a frame, not the game, and is reported once", (ok, is) => {
+  const p = makePage(); p.begin(); const back = p.World.back; let calls = 0, errors = 0; p.World.back = () => { calls++; throw new Error("no paint"); };
+  for (let i = 0; i < 10; i++) try { p.wait(20); } catch (e) { errors++; }
+  is(errors, 1, "reports"); is(calls, 10, "frames"); p.World.back = back; p.right(); is(p.G.right, 1, "the duel goes on");
+});
+};

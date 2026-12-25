@@ -1,0 +1,232 @@
+/* The title screen: which road to take, and the progress book. */
+"use strict";
+
+/* ---------------- Roads ---------------- */
+/* A road decides whose kanji the five enemies throw. "climb" is The Ascent: N5 to N1, one level per enemy. */
+const Roads = {
+  KEY: "kanjiDuelRoad", LIST: ["n5", "n4", "n3", "n2", "n1", "climb"], current: "climb",
+  load() { const id = Store.get(this.KEY); if (this.LIST.includes(id)) this.current = id; },
+  choose(id) { this.current = id; Store.set(this.KEY, id); Title.refresh(); },
+  levels(i) { return [this.current === "climb" ? LEVEL_IDS[i] : this.current]; },      // of enemy i, 0 to 4
+  about(id) { return id === "climb" ? "Each foe throws harder kanji, N5 to N1." : `All five foes throw ${id.toUpperCase()} kanji.`; },
+};
+/* a red seal with the number of kanji due today */
+const dueSeal = (text) => node("span", "due", String(text));
+
+/* ---------------- Title screen ---------------- */
+const Title = {
+  slabs: null, line: null,        // the six choices and the sentence under them; built once, so the focus stays
+  begin() { if (G.scene === "title" && ready()) startGame(); },
+  build() {
+    this.slabs = Roads.LIST.map((id) => {
+      const b = node("button", "road");
+      b.type = "button"; b.road = id;
+      b.setAttribute("role", "radio");
+      // a second tap on the chosen road starts; Space (a click without a pointer) only chooses, as on any radio button
+      b.addEventListener("click", (e) => { if (Roads.current !== id) Roads.choose(id); else if (e.detail) this.begin(); });
+      b.addEventListener("keydown", (e) => {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key], all = Roads.LIST;
+        if (step) {
+          const next = (all.indexOf(id) + step + all.length) % all.length;
+          e.preventDefault(); Roads.choose(all[next]); this.slabs[next].focus();
+        } else if (e.key === "Enter" && !e.repeat) { e.preventDefault(); this.begin(); }
+      });
+      return b;
+    });
+    this.line = node("p", "roadLine");
+    fill(byId("roads"), ...this.slabs, this.line);
+  },
+  /* media queries do not know how much the bars of a phone's browser leave of the height */
+  measure() {
+    const upright = window.innerWidth < 480 && window.innerHeight >= window.innerWidth, c = byId("titleScreen").classList;
+    c.toggle("short", upright && window.innerHeight < 760); c.toggle("tiny", upright && window.innerHeight < 600);
+  },
+  refresh() {
+    if (!this.slabs) this.build();
+    this.measure();
+    let due = 0;
+    for (const b of this.slabs) {
+      const id = b.road, on = id === Roads.current, name = id.toUpperCase();
+      b.className = "road" + (id === "climb" ? " climb" : "") + (on ? " chosen" : "");
+      b.setAttribute("aria-checked", String(on));
+      b.tabIndex = on ? 0 : -1;
+      if (id === "climb") {
+        b.setAttribute("aria-label", "The Ascent. " + Roads.about(id));
+        fill(b, node("span", "steps"), en("The Ascent", "name"), en("N5 → N1", "count"));
+      } else {
+        const s = Progress.summary(id), bar = node("span", "bar"), done = node("i");
+        // a first known kanji among 1684 must be seen too
+        done.style.transform = `scaleX(${s.known ? Math.max(0.04, s.known / s.total) : 0})`;
+        fill(bar, done);
+        b.setAttribute("aria-label", `${name}: ${s.known} of ${s.total} known${s.due ? `, ${s.due} due today` : ""}. ${Roads.about(id)}`);
+        fill(b, en(name, "name"), en(`${s.known}/${s.total}`, "count"), bar, ...(s.due ? [dueSeal(s.due > 99 ? "99+" : s.due)] : []));
+        if (on) due = s.due;
+      }
+    }
+    fill(this.line, en(Roads.about(Roads.current) + " "), ...(due ? [en(`${due} due today.`, "one")] : []));
+    byId("titleScreen").classList.toggle("played", Progress.count > 0);       // small screens then drop the rules
+    byId("titleStats").textContent = Progress.count ? `Kanji met: ${Progress.met()} of ${KANJI.length} · known: ${Progress.known()} · best streak: ${G.best}` : "";
+  },
+};
+/* An iPad keeps the page open for days: count again what is due when it comes back. */
+document.addEventListener("visibilitychange", () => { if (!document.hidden && G.scene === "title" && !Book.open) Title.refresh(); });
+
+window.addEventListener("resize", () => Title.measure());
+
+/* ---------------- Progress book ---------------- */
+const Book = {
+  open: false, level: null,       // whose missed kanji are listed; null = of all levels
+  FIRST: 12, PAGE: 48, FILE: "kanji-duel-progress.json",
+  STATES: [["known", "Known"], ["learning", "Learning"], ["missed", "Missed"], ["new", "New"]],
+  show() {
+    this.open = true; this.level = null;
+    this.counts = node("div"); this.list = node("div"); this.safe = node("div");
+    fill(byId("bookBody"), this.counts, this.list, this.safe);
+    this.drawCounts(); this.drawList(); this.drawSafe();
+    byId("titleScreen").classList.add("hidden");          // not to be seen, tapped or reached by Tab meanwhile
+    byId("bookScreen").classList.remove("hidden");
+    const body = byId("bookBody"); body.tabIndex = 0; body.scrollTop = 0;
+    body.focus({ preventScroll: true });                  // arrow keys scroll at once
+  },
+  hide() {
+    if (!this.open) return;
+    this.open = false;
+    byId("bookScreen").classList.add("hidden");
+    Title.refresh();
+    byId("titleScreen").classList.remove("hidden");
+    byId("bookBtn").focus({ preventScroll: true });
+  },
+
+  /* per level: numbers, and under them the same as a bar */
+  drawCounts() {
+    const table = node("table", "counts"), head = node("thead"), top = node("tr"), cell = (tag, scope, ...inside) => { const c = node(tag); if (scope) c.setAttribute("scope", scope); fill(c, ...inside); return c; };
+    fill(top, cell("th", "col", en("Level", "srOnly")), ...this.STATES.map(([id, name]) => cell("th", "col", node("i", "chip is-" + id), en(name))), cell("th", "col", en("Due")));
+    fill(head, top);
+    fill(table, head, ...LEVEL_IDS.map((id) => {
+      const s = Progress.summary(id), body = node("tbody"), row = node("tr"), under = node("tr"), wide = node("td"), bar = node("div", "share");
+      fill(row, cell("th", "row", en(id.toUpperCase())), ...this.STATES.map(([state]) => cell("td", "", en(String(s[state]), s[state] ? "" : "none"))),
+        cell("td", "", s.due ? dueSeal(s.due) : en("0", "none")));
+      fill(bar, ...this.STATES.filter(([state]) => s[state]).map(([state]) => { const part = node("i", "is-" + state); part.style.flexGrow = String(s[state]); return part; }));
+      wide.colSpan = 6; under.setAttribute("aria-hidden", "true");
+      fill(wide, bar); fill(under, wide); fill(body, row, under);
+      return body;
+    }));
+    const warning = Progress.newer ? "Your progress comes from a newer Kanji Duel. Close the game and open it again to update it; until then nothing new is saved."
+      : Store.ok ? "" : "This browser is not keeping your progress. Save it to a file (below) before you close the game.";
+    fill(this.counts, ...(warning ? [node("p", "warning", warning)] : []), table);
+  },
+
+  /* every kanji missed and not yet put right, the latest first */
+  drawList() {
+    const all = Progress.missed(), head = node("h2", "", all.length ? `To put right: ${all.length} kanji` : "Nothing to put right");
+    if (!all.length) { fill(this.list, head, node("p", "", "Kanji you miss in a duel are kept here until you get them right.")); return; }
+    const of = (id) => all.filter((x) => !id || x.lvl === id);
+    if (!of(this.level).length) this.level = null;
+    const levels = LEVEL_IDS.filter((id) => of(id).length), tabs = node("div", "tabs"), list = node("ul", "missed");
+    tabs.setAttribute("role", "group"); tabs.setAttribute("aria-label", "Level");
+    const buttons = [null, ...levels].map((id) => {
+      const b = node("button", "tab", `${id ? id.toUpperCase() : "All"} ${of(id).length}`);
+      b.type = "button"; b.level = id;
+      b.addEventListener("click", () => { this.level = id; draw(); });
+      return b;
+    });
+    fill(tabs, ...buttons);
+    // thousands are possible, so they come page by page; the first page is short, saving stands below it
+    const more = node("button", "btn quiet more"); more.type = "button";
+    let shown = 0;
+    const add = () => {
+      const next = of(this.level).slice(shown, shown + (shown ? this.PAGE : this.FIRST));
+      next.forEach((x) => list.appendChild(this.entry(x)));
+      shown += next.length;
+      const rest = of(this.level).length - shown;
+      more.classList.toggle("gone", rest <= 0);
+      more.textContent = `Show ${Math.min(this.PAGE, rest)} more of ${rest}`;
+    };
+    const draw = () => {
+      buttons.forEach((b) => b.setAttribute("aria-pressed", String(b.level === this.level)));
+      fill(list); shown = 0; add();
+    };
+    more.addEventListener("click", () => {
+      const first = shown; add();
+      const next = list.children[first]; next.tabIndex = -1; next.focus({ preventScroll: true });     // the button may be gone now
+    });
+    draw();
+    fill(this.list, head, ...(levels.length > 1 ? [tabs] : []), list, more);
+  },
+  entry(x) {
+    const li = node("li"), text = node("span", "missedText"), readings = node("span", "missedReading"), example = node("span", "missedWord");
+    const w = x.w.find((w) => w[0] !== x.k) || x.w[0];
+    fill(readings, ...readingNodes(x));
+    if (w) fill(example, ja(w[0]), ja(w[1], "kana"), en(w[2]));
+    fill(text, readings, en(x.m, "missedMeaning"), ...(w ? [example] : []));
+    fill(li, ja(x.k, "missedKanji"), text);
+    return li;
+  },
+
+  /* a copy of the progress: as a file, as text, and back */
+  drawSafe() {
+    const button = (text, step) => { const b = node("button", "btn quiet", text); b.type = "button"; b.addEventListener("click", step); return b; };
+    const row = node("div", "msgBtns"), hint = typeof Offline === "undefined" ? "" : Offline.hint();
+    this.note = node("p", "note"); this.note.setAttribute("role", "status");
+    this.panel = node("div", "restore");
+    this.restoreBtn = button("Restore", () => this.togglePanel()); this.restoreBtn.setAttribute("aria-expanded", "false");
+    fill(row, button("Save to file", () => this.save()), button("Copy", () => this.copy()), this.restoreBtn);
+    fill(this.safe, node("h2", "", "Keep your progress safe"),
+      node("p", "", "Your progress lives only in this browser. Keep a copy, or take it to another device."),
+      row, this.note, this.panel, ...(hint ? [node("p", "hintLine", hint)] : []));
+  },
+  tell(text, bad) { this.note.textContent = text; this.note.classList.toggle("bad", !!bad); },
+  async save() {
+    const file = new File([Progress.text()], this.FILE, { type: "application/json" }), nav = window.navigator || {};
+    const touch = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+    if (touch && nav.canShare && nav.canShare({ files: [file] })) {          // a game on the Home Screen has no downloads
+      try { await nav.share({ files: [file] }); this.tell("Your progress is saved."); return; }
+      catch (e) { if (e && e.name === "AbortError") { this.tell("Nothing was saved."); return; } }
+    }
+    const a = node("a"), url = URL.createObjectURL(file);
+    a.href = url; a.download = this.FILE; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    this.tell(`Look for ${this.FILE} in your downloads.`);
+  },
+  async copy() {
+    const text = Progress.text(), nav = window.navigator || {};
+    try { await nav.clipboard.writeText(text); this.tell("Copied. Paste it into a note or a mail to yourself."); return; } catch (e) { /* not allowed here: the old way */ }
+    this.togglePanel(true);
+    this.field.value = text; this.field.focus(); this.field.setSelectionRange(0, text.length);
+    let done = false; try { done = document.execCommand("copy"); } catch (e) { /* the player can still do it by hand */ }
+    if (done) { this.togglePanel(false); this.tell("Copied. Paste it into a note or a mail to yourself."); }
+    else this.tell("Copy the marked text and keep it in a note.");
+  },
+  togglePanel(on = !this.panel.children.length) {
+    this.restoreBtn.setAttribute("aria-expanded", String(on));
+    if (!on) { fill(this.panel); return; }
+    const pick = node("input", "srOnly"), choose = node("button", "btn quiet", "Choose a file"), go = node("button", "btn quiet", "Restore this text");
+    this.field = node("textarea");
+    pick.type = "file"; pick.accept = ".json,.txt,application/json,text/plain"; pick.tabIndex = -1; pick.setAttribute("aria-hidden", "true");
+    pick.addEventListener("change", async () => {
+      const file = pick.files && pick.files[0]; if (!file) return;
+      let text = null; try { text = await file.text(); } catch (e) { this.tell("This file could not be read.", true); }
+      pick.value = "";                                    // the same file can be chosen again
+      if (text !== null) this.restore(text);
+    });
+    choose.type = go.type = "button";
+    choose.addEventListener("click", () => pick.click());
+    go.addEventListener("click", () => this.restore(this.field.value));
+    this.field.placeholder = "… or paste the copied text here"; this.field.rows = 3; this.field.spellcheck = false;
+    this.field.setAttribute("aria-label", "Saved text"); this.field.setAttribute("autocapitalize", "off"); this.field.setAttribute("autocomplete", "off");
+    fill(this.panel, pick, choose, this.field, go);
+    if (this.panel.scrollIntoView) this.panel.scrollIntoView({ block: "nearest" });
+  },
+  restore(text) {
+    if (!text || !text.trim()) { this.tell("Choose a file or paste the text first.", true); return; }
+    let done; try { done = Progress.restore(text); } catch (e) { this.tell(e.message, true); return; }
+    this.togglePanel(false); this.drawCounts(); this.drawList(); Title.refresh();
+    this.tell(done.added || done.updated ? `${done.added} kanji added, ${done.updated} updated.` : "Nothing new: you already have all of this.");
+    if (!Store.ok) this.tell("Restored, but this browser cannot keep it after you close the game.", true);
+    this.restoreBtn.focus({ preventScroll: true });
+  },
+};
+document.getElementById("bookBtn").addEventListener("click", () => { if (G.scene === "title") Book.show(); });
+document.getElementById("bookCloseBtn").addEventListener("click", () => Book.hide());
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && Book.open && !e.isComposing) { e.preventDefault(); Book.hide(); } });

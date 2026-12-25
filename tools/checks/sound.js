@@ -1,0 +1,53 @@
+/* What reaches the speakers. */
+"use strict";
+module.exports = ({ open, check, sleep, jobs, sizes }) => {
+  jobs.push(async () => {
+    // listen in on everything that reaches the speakers
+    const p = await open(1180, 820, { before: `const join = AudioNode.prototype.connect; AudioNode.prototype.connect = function (to, ...a) {
+      if (to === this.context.destination && this.context instanceof AudioContext) { if (!window.ear) { window.ear = this.context.createAnalyser(); ear.fftSize = 32768; } join.call(this, ear); } return join.call(this, to, ...a); };
+      window.loud = () => { const x = new Float32Array(ear.fftSize); ear.getFloatTimeDomainData(x); return Math.sqrt(x.reduce((t, v) => t + v * v, 0) / x.length); };` });
+    const boss = await p.eval("G.lineup[4].id"); await p.begin();
+    await p.until("Music.playing()"); check("the song of the run's boss plays", await p.eval(`Music.playing().id === ${JSON.stringify(boss)}`));
+    const bad = [];
+    for (const id of await p.eval("FOES.filter((f) => f.level === 'n1').map((f) => f.id)")) {
+      await p.eval(`Music.start(Audio0.ctx, ${JSON.stringify(id)}); Music.level(4)`);
+      await p.until("Music.playing() && Music.instruments(Music.playing().id, 4).every((n) => Music.sounds[n])", 20000);
+      if (!(await p.eval(`[0,1,2,3,4].every((l) => Music.instruments(${JSON.stringify(id)}, l).every((n) => Music.sounds[n]))`))) bad.push(id + " lacks an instrument");
+      await p.until("Music.playing().level === 4 && loud() > 0.02", 12000).catch(() => bad.push(id + " is silent"));
+    }
+    check("every song loads its instruments and is heard", !bad.length, bad.join(", "));
+    await p.click("#muteBtn"); await sleep(1200); check("mute silences the music", await p.eval("loud() < 0.0005"));
+  });
+
+  /* The same code on a silent, faster-than-real context: each song at its fullest with the loudest effects on top. */
+  jobs.push(async () => {
+    const p = await open(1180, 820, { before: `const R = 44100;
+      window.record = async (id, sec, effects, music = true) => {
+        const ac = new OfflineAudioContext(2, sec * R, R); Audio0.ctx = ac; Audio0.muted = false; Audio0.connect();
+        if (music) { Music.start(ac, id); Music.level(4); await Music.loaded(); for (let i = 0; i < 200 && !Music.playing(); i++) await new Promise((r) => setTimeout(r, 20)); }
+        for (let k = 0; k < sec * 20; k++) ac.suspend(k / 20).then(() => { if (music) Music.tick(); effects.forEach(([t, f]) => { if (Math.round(t * 20) === k) f(); }); ac.resume(); });
+        const b = await ac.startRendering(); if (music) Music.stop(0.01); return b;
+      };
+      window.peak = (b) => Math.max(...[0, 1].map((c) => b.getChannelData(c).reduce((m, v) => Math.max(m, Math.abs(v)), 0)));
+      // loudness of a stretch between two frequencies, in dB
+      window.loudIn = async (b, from, sec, low, high) => {
+        const ac = new OfflineAudioContext(1, sec * R, R), s = ac.createBufferSource(); s.buffer = b; let x = s;
+        for (const [type, f] of [["highpass", low], ["highpass", low], ["lowpass", high], ["lowpass", high]]) { const q = ac.createBiquadFilter(); q.type = type; q.frequency.value = f; x = x.connect(q); }
+        x.connect(ac.destination); s.start(0, from); const d = (await ac.startRendering()).getChannelData(0); return 10 * Math.log10(d.reduce((t, v) => t + v * v, 0) / d.length + 1e-12);
+      };
+      window.blows = [2, 5, 8, 11].flatMap((t, i) => [[t, () => (i % 2 ? Audio0.wrong() : Audio0.correct())], [t + 0.25, () => { Audio0.slash(); Audio0.hit(); }]]);` });
+    const loud = [], ids = await p.eval("Object.keys(SONGS)");
+    for (const id of ids) { const v = await p.eval(`record("${id}", 13, [...blows, [11.6, () => Audio0.win()]]).then(peak)`); if (!(v > 0.2 && v < 0.95)) loud.push(`${id} ${v.toFixed(2)}`); }
+    check("effects and music together never clip", !loud.length, loud.join(", "));
+    // what matters on a small speaker lies above 300 Hz
+    const id = ids[Math.floor(Math.random() * ids.length)], faint = [];
+    await p.eval(`(async () => { window.fx = await record("", 13, blows, false); window.dipped = await record("${id}", 13, [2, 5, 8, 11].map((t) => [t, () => Music.duck(0.5)])); })()`);
+    for (const [name, a, b, low, high] of [["right", 2, 8, 450, 3500], ["wrong", 5, 11, 300, 2500]]) {
+      const [e1, e2, m1, m2] = await p.eval(`Promise.all([loudIn(fx, ${a}.03, 0.2, ${low}, ${high}), loudIn(fx, ${b}.03, 0.2, ${low}, ${high}), loudIn(dipped, ${a}.03, 0.2, ${low}, ${high}), loudIn(dipped, ${b}.03, 0.2, ${low}, ${high})])`);
+      if ((e1 + e2) / 2 < (m1 + m2) / 2 + 3) faint.push(`${name} in ${id}: ${((e1 + e2) / 2).toFixed(1)} dB against ${((m1 + m2) / 2).toFixed(1)} dB of music`);
+    }
+    check("right and wrong are heard above the fullest music", !faint.length, faint.join("; "));
+    const tone = await p.eval("Promise.all([2, 5].map(async (t) => await loudIn(fx, t, 0.23, 800, 6000) - await loudIn(fx, t, 0.23, 60, 600)))");
+    check("right is bright, wrong is dark", tone[0] > 10 && tone[1] < -6, tone.map((x) => x.toFixed(1)).join(" and "));
+  });
+};

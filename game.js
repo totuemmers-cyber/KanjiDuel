@@ -1,6 +1,6 @@
 /* ============================================================
    Kanji Duel — game engine
-   Turn-based samurai duel. Answer the kanji's meaning to strike.
+   Turn-based samurai duel. Answer the question on the slip to strike.
    Pure canvas + DOM, no dependencies. Tuned for iPad Safari (landscape).
    ============================================================ */
 "use strict";
@@ -24,8 +24,10 @@ function resize() {
   canvas.width = Math.round(W * DPR);
   canvas.height = Math.round(H * DPR);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  // 1% of the height that is really visible: vh counts the part behind Safari's bars as well
+  document.documentElement.style.setProperty("--vh", H / 100 + "px");
   // Tall, narrow windows (phone held upright, iPad Split View): fighters above, answers below.
-  // The same condition as the "narrow" media query in index.html.
+  // The same condition as the "narrow" media query in duel.css.
   const narrow = W < 680 && H >= W;
   GROUND = H * (narrow ? 0.44 : 0.82);
   FIGHTER_SCALE = clamp(Math.min(Math.max(1, (H * 0.27) / 150), (W * 0.17) / 115), 0.55, 2);
@@ -38,57 +40,6 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const easeOut = (t) => 1 - Math.pow(1 - t, 3);
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-
-/* ---------------- Sound effects (WebAudio synth); the music is in music/engine.js ---------------- */
-const Audio0 = {
-  ctx: null, muted: false,
-  init() {
-    if (!this.ctx) { try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { /* no sound */ } }
-    this.wake();
-  },
-  /* A call, Siri or a switch to another app stops the sound: "suspended", in Safari also
-     "interrupted". Only a tap or key press may start it again, so every one of them calls this. */
-  wake() {
-    if (!this.ctx || this.ctx.state === "running" || this.ctx.state === "closed") return;
-    const p = this.ctx.resume();
-    if (p && p.catch) p.catch(() => {});
-  },
-  sleep() { if (this.ctx && this.ctx.state === "running") { const p = this.ctx.suspend(); if (p && p.catch) p.catch(() => {}); } },
-  tone(freq, dur, type = "sine", gain = 0.2, glide = null, delay = 0) {
-    if (!this.ctx || this.muted) return;
-    const t0 = this.ctx.currentTime + delay;
-    const o = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    o.type = type; o.frequency.setValueAtTime(freq, t0);
-    if (glide) o.frequency.exponentialRampToValueAtTime(glide, t0 + dur);
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(gain, t0 + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    o.connect(g).connect(this.ctx.destination);
-    o.start(t0); o.stop(t0 + dur + 0.05);
-  },
-  noise(dur, gain = 0.25, delay = 0) {
-    if (!this.ctx || this.muted) return;
-    const t0 = this.ctx.currentTime + delay;
-    const n = Math.floor(this.ctx.sampleRate * dur);
-    const buf = this.ctx.createBuffer(1, n, this.ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
-    const src = this.ctx.createBufferSource(); src.buffer = buf;
-    const g = this.ctx.createGain(); g.gain.setValueAtTime(gain, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    const f = this.ctx.createBiquadFilter(); f.type = "highpass"; f.frequency.value = 1200;
-    src.connect(f).connect(g).connect(this.ctx.destination); src.start(t0);
-  },
-  select() { this.tone(520, 0.08, "triangle", 0.12); },
-  slash() { this.noise(0.18, 0.3); this.tone(900, 0.16, "sawtooth", 0.08, 200); },
-  hit() { this.noise(0.12, 0.35); this.tone(140, 0.22, "square", 0.18, 60); },
-  correct() { const n = [523, 659, 784]; n.forEach((f, i) => this.tone(f, 0.25, "triangle", 0.14, null, i * 0.06)); },
-  wrong() { this.tone(220, 0.35, "sawtooth", 0.16, 110); },
-  win() { const n = [523, 659, 784, 1046]; n.forEach((f, i) => this.tone(f, 0.4, "triangle", 0.15, null, i * 0.12)); },
-  lose() { const n = [392, 330, 262, 196]; n.forEach((f, i) => this.tone(f, 0.45, "sine", 0.16, null, i * 0.16)); },
-  gong() { this.tone(98, 1.4, "sine", 0.22, 70); this.tone(196, 1.0, "sine", 0.1); },
-
-};
 
 /* ---------------- Leaves, rain, snow: one pool, drawn by world.js ---------------- */
 const petals = [];
@@ -112,36 +63,52 @@ function updatePetals(dt) {
 let shake = 0;
 
 /* ---------------- Game state ---------------- */
-const BEST_KEY = "kanjiDuelBest", FOES_KEY = "kanjiDuelFoes", MUTE_KEY = "kanjiDuelMuted";
+const BEST_KEY = "kanjiDuelBest", STREAK_KEY = "kanjiDuelStreak", FOES_KEY = "kanjiDuelFoes", MUTE_KEY = "kanjiDuelMuted";
 const G = {
-  scene: "title",        // title | intro | duel | resolving | lesson | gameover | victory
+  scene: "title",        // title | intro | duel | waiting (paused in a question) | resolving | lesson | gameover | victory
   run: 0,                // counts the runs; delayed steps of an earlier run do nothing
   playerMaxHp: 100,
   playerHp: 100,
+  drawn: true,           // the line-up already waits on the title screen
   lineup: [],            // the five enemies of this run, one per level
   enemyIndex: 0,
   enemy: null,
   enemyHits: 0,
   enemyMaxHits: 0,
-  streak: 0,
-  best: parseInt(Store.get(BEST_KEY) || "0", 10) || 0,
+  streak: parseInt(Store.get(STREAK_KEY) || "0", 10) || 0,     // goes on from run to run, only a miss ends it
+  best: parseInt(Store.get(BEST_KEY) || "0", 10) || 0,          // the record
   asked: 0, right: 0,
+  longest: 0,            // the longest streak reached in this run
   missed: new Map(),     // kanji missed in this run, in order
-  before: { met: 0, known: 0 },   // to show what the run added
+  missedWords: new Map(),         // and the word, where its reading was missed
+  mended: new Set(),     // missed before, right in this run
+  road: "climb",
+  before: { met: 0, known: 0, best: 0 },   // to show what the run added
   // round
-  current: null,
+  current: null,         // the kanji asked
+  question: null,        // { x, kind, word }, see Picker.next in learn.js
   answered: false,
   readyAt: 0,            // taps before this moment belong to the previous screen
   timeLeft: 0,
   timeMax: 0,
   timerActive: false,
+  pressedAt: -1e4,       // when a finger last came down on an answer
   reviewLeft: 0,         // seconds until the duel goes on by itself; 0 = it waits for the player
   reviewMax: 0,
 };
 
 const TAP_GUARD = 400;   // ms a new screen ignores taps, so a double tap does not press two buttons
-/* ms. right, study: how long the answer stays after a hit and the lesson after a miss, unless paused */
-const PACE = { impact: 230, right: 3000, lesson: 1100, study: 8000, fall: 1400, bow: 700 };
+/* ms. right, first, study: how long the answer stays after a hit, after the first one ever for this kanji,
+   and the lesson after a miss, unless paused */
+const PACE = { impact: 230, right: 3000, first: 4000, lesson: 1100, study: 8000, fall: 1400, bow: 700 };
+
+/* What each kind of question shows on its slip, and the seconds it gets on top of the enemy's time. */
+const ASKS = {
+  meaning: { seal: "意", label: "MEANING?", extra: 0 },
+  reading: { seal: "読", label: "READING?", extra: 2 },
+  kanji: { seal: "字", label: "KANJI?", extra: 1 },
+};
+const LATE_TAP = 300;    // ms a finger already on an answer may take to lift after time ran out
 
 const player = new Fighter("L");
 let enemy = new Fighter("R");
@@ -150,15 +117,16 @@ let enemySize = 1;
 /* ---------------- DOM refs ---------------- */
 const byId = (id) => document.getElementById(id);
 const D = {
-  app: byId("app"), title: byId("titleScreen"), titleStats: byId("titleStats"), startBtn: byId("startBtn"),
+  app: byId("app"), title: byId("titleScreen"), startBtn: byId("startBtn"),
   msg: byId("msgScreen"), msgStamp: byId("msgStamp"), msgTitle: byId("msgTitle"), msgSub: byId("msgSub"),
-  msgBody: byId("msgBody"), msgBtn: byId("msgBtn"),
-  quiz: byId("quiz"), kanjiChar: byId("kanjiChar"), reading: byId("reading"), answers: byId("answers"),
+  msgBody: byId("msgBody"), msgBtn: byId("msgBtn"), homeBtn: byId("homeBtn"),
+  waitBtn: byId("waitBtn"), waitScreen: byId("waitScreen"), resumeBtn: byId("resumeBtn"), leaveBtn: byId("leaveBtn"),
+  quiz: byId("quiz"), ask: byId("ask"), askCopy: byId("askCopy"), kanjiChar: byId("kanjiChar"), reading: byId("reading"), answers: byId("answers"),
   lessonKanji: byId("lessonKanji"), lessonMeaning: byId("lessonMeaning"), lessonReadings: byId("lessonReadings"),
   lessonWords: byId("lessonWords"), lessonPicked: byId("lessonPicked"), lessonBtn: byId("lessonBtn"),
   pauseBtn: byId("pauseBtn"), pauseFuse: byId("pauseFuse"), holdBtn: byId("holdBtn"), holdFuse: byId("holdFuse"), holdText: byId("holdText"),
   playerHp: byId("playerHp"), enemyHp: byId("enemyHp"), enemyLabel: byId("enemyLabel"), enemyFace: byId("enemyFace"),
-  timerSpark: byId("timerSpark"), kanjiCopy: byId("kanjiCopy"),
+  timerRing: byId("timerRing"), timerTrack: byId("timerTrack"), timerSpark: byId("timerSpark"), kanjiCopy: byId("kanjiCopy"),
   roundBanner: byId("roundBanner"), hud: byId("hud"), playerTag: byId("playerTag"), enemyTag: byId("enemyTag"),
   playerTrail: byId("playerTrail"), enemyTrail: byId("enemyTrail"), playerShard: byId("playerShard"), enemyShard: byId("enemyShard"),
   enemyCuts: byId("enemyCuts"), streak: byId("streak"), streakNum: byId("streakNum"), flash: byId("flash"), timerArc: byId("timerArc"),
@@ -199,8 +167,9 @@ function wordNode(w) {
   return li;
 }
 function setButton(btn, jaText, enText) { fill(btn, ja(jaText), en(" · " + enText)); }
-/* read out by screen readers, never shown */
-function say(text) { D.status.textContent = text; }
+/* read out by screen readers, never shown; Japanese parts as ja(...) */
+function say(...parts) { fill(D.status, ...parts.map((x) => (typeof x === "string" ? en(x) : x))); }
+const firstReading = (kanji) => (kanji.kun[0] || kanji.on[0] || "").replace(".", "");
 
 /* side "L" or "R": the word stands above the fighter who was hit */
 function showFlash(text, side, color) {
@@ -211,6 +180,55 @@ function showFlash(text, side, color) {
   void D.flash.offsetWidth;
   D.flash.classList.add("show");
 }
+
+/* ---- The slip ---- */
+const WIDE = 1.4;        // words and English get a wider slip than a single kanji
+/* Split the text into rows and find the largest type, in slip units (--cw), that fits. */
+function wordRows(word) {
+  const c = Array.from(word), per = c.length < 5 ? c.length : Math.ceil(c.length / 2);
+  return { rows: c.length < 5 ? [word] : [c.slice(0, per).join(""), c.slice(per).join("")], size: Math.min(0.56, 1.06 / per) };
+}
+function englishRows(text) {
+  const words = text.replace(/ \//g, "\u00a0/").split(" ");      // a slash never starts a row
+  for (let size = 0.26; ; size -= 0.01) {
+    const most = Math.floor(1.05 / size / 0.47), rows = [];      // 0.47: about a letter's width
+    for (const w of words) {
+      if (rows.length && (rows[rows.length - 1] + " " + w).length <= most) rows[rows.length - 1] += " " + w;
+      else rows.push(w);
+    }
+    if (size < 0.1 || (rows.every((x) => x.length <= most) && rows.length * size * 1.1 < 0.5)) return { rows, size };
+  }
+}
+function fillSlip(q) {
+  const { x, kind } = q, wide = kind === "meaning" ? 1 : WIDE;
+  const text = kind === "meaning" ? { rows: [x.k], size: 0.75 } : kind === "reading" ? wordRows(q.word[0]) : englishRows(x.m);
+  // twice the same: once it is cut, the lower half is another slip
+  for (const [ask, face] of [[D.ask, D.kanjiChar], [D.askCopy, D.kanjiCopy]]) {
+    fill(ask, ja(ASKS[kind].seal, "seal"), en(ASKS[kind].label));
+    fill(face, ...text.rows.map((row) => node("span", "row", row, kind === "kanji" ? "en" : "ja")));
+    if (kind === "kanji") face.appendChild(ja(firstReading(x), "hintReading"));
+    face.style.setProperty("--size", String(text.size));
+  }
+  // a screen reader would speak the word, and that is the answer
+  D.kanjiChar.setAttribute("aria-hidden", String(kind === "reading"));
+  D.quiz.setAttribute("data-kind", kind);
+  D.quiz.style.setProperty("--wide", String(wide));
+  // letters differ in width, and every device has its own font: the rows are measured in the end
+  const widest = Math.max(...[...D.kanjiChar.children].map((row) => row.offsetWidth)), room = D.kanjiChar.clientWidth;
+  if (kind === "kanji" && widest > room) [D.kanjiChar, D.kanjiCopy].forEach((face) => face.style.setProperty("--size", String(text.size * room / widest)));
+  // the fuse is drawn anew for the wider slip: stretching it would bend the spark
+  const w = 100 * wide, rim = `M${w / 2} 3.6H${w - 11.6}L${w - 3.6} 11.4V106.6L${w - 11.6} 114.4H11.6L3.6 106.6V11.4L11.6 3.6Z`;
+  D.timerRing.setAttribute("viewBox", `0 0 ${w} 118`);
+  [D.timerTrack, D.timerArc, ...D.timerSpark.children].forEach((path) => path.setAttribute("d", rim));
+}
+function sayQuestion() {
+  const { x, kind, word } = G.question, options = [];
+  [...D.answers.children].forEach((b, i) => options.push(` ${i + 1} `, node("span", "", b.option.text, b.option.lang)));
+  if (kind === "meaning") say("What does ", ja(x.k), " mean?", ...options);
+  else if (kind === "reading") say(`How is this word read? It means ${word[2]}.`, ...options);
+  else say(`Which kanji means ${x.m}, `, ja(firstReading(x)), "?", ...options);
+}
+
 /* ---- HUD ---- */
 /* starts a CSS animation again */
 function replay(e, cls) { e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); }
@@ -267,37 +285,57 @@ function showEnemyHud(i) {
   fill(D.enemyCuts, ...Array.from({ length: cfg.hits }, () => node("i")));
   const pips = node("div", "pips");
   fill(pips, ...G.lineup.map((_, n) => node("i", n < i ? "won" : n === i ? "now" : "")));
-  fill(D.roundBanner, node("div", "", cfg.level.toUpperCase()), pips);
+  fill(D.roundBanner, node("div", "", cfg.levels[0].toUpperCase()), pips);
 }
-function updateTitleStats() {
-  D.titleStats.textContent = Progress.count
-    ? `Kanji met: ${Progress.met()} of ${KANJI.length} · known: ${Progress.known()} · best streak: ${G.best}` : "";
-}
-
 /* ---------------- Flow ---------------- */
 function later(ms, step) {
   const run = G.run;
   setTimeout(() => { if (run === G.run) step(); }, ms);
 }
-function enter(scene) { G.scene = scene; G.readyAt = performance.now() + TAP_GUARD; }
+function enter(scene) {
+  G.scene = scene; G.readyAt = performance.now() + TAP_GUARD;
+  D.app.setAttribute("data-scene", scene);         // duel.css shows the pause diamond by it
+}
 const ready = () => performance.now() >= G.readyAt;
 
 function startGame() {
   Audio0.init();
-  if (G.run) G.lineup = drawLineup();         // the first run has the enemy already waiting on the title screen
+  if (!G.drawn) G.lineup = drawLineup();
+  G.drawn = false;
   Music.start(Audio0.ctx, bossOf(G.lineup));
   G.run++;
   G.timerActive = false;
   G.reviewLeft = 0;
   G.playerHp = G.playerMaxHp;
-  G.streak = 0;
-  G.asked = 0; G.right = 0;
-  G.missed = new Map();
-  G.before = { met: Progress.met(), known: Progress.known() };
-  Picker.startRun();
+  G.asked = 0; G.right = 0; G.longest = 0;
+  G.missed = new Map(); G.missedWords = new Map(); G.mended = new Set();
+  G.road = Roads.current;
+  G.before = { met: Progress.met(roadLevel()), known: Progress.known(roadLevel()), best: G.best };
+  Picker.startRun(G.lineup.map((_, i) => Roads.levels(i)).flat());
   player.trigger("idle");
   D.title.classList.add("hidden");
+  G.lineup.forEach((e, i) => { e.levels = Roads.levels(i); });
   beginEnemy(0);
+}
+/* the level whose kanji this run asks; undefined on The Ascent, which asks all */
+const roadLevel = () => (G.road === "climb" ? undefined : G.road);
+const roadName = () => (G.road === "climb" ? "The Ascent" : G.road.toUpperCase());
+
+/* back to the title screen, from the end of a run or in the middle of one */
+function toTitle() {
+  G.run++; G.timerActive = false; G.reviewLeft = 0; shake = 0;
+  Music.stop(1);
+  [D.msg, D.quiz, D.waitScreen].forEach((e) => e.classList.add("hidden"));
+  D.quiz.classList.remove("held", "running");
+  D.flash.classList.remove("show");
+  G.enemyIndex = 0;                                // the place behind the title screen
+  G.lineup = drawLineup(); Music.prepare(bossOf(G.lineup)); setEnemy(0);
+  G.drawn = true;
+  player.trigger("idle");
+  enter("title");
+  Title.refresh();
+  D.title.classList.remove("hidden");
+  D.startBtn.focus({ preventScroll: true });
 }
 
 /* One enemy per level, N5 to N1, drawn at random; none is met again in the very next run. */
@@ -352,7 +390,7 @@ function beginEnemy(i) {
   showEnemyHud(i);
   updateHpBars();
   enter("intro");
-  showMessage({ kind: "intro", stamp: ["第一", "第二", "第三", "第四", "最後"][i] + "の敵", level: cfg.level.toUpperCase(), title: cfg.name, sub: cfg.sub, button: ["参", `FACE ${cfg.call}`], body: [node("p", "", cfg.intro)] });
+  showMessage({ kind: "intro", stamp: ["第一", "第二", "第三", "第四", "最後"][i] + "の敵", level: cfg.levels[0].toUpperCase(), title: cfg.name, sub: cfg.sub, button: ["参", `FACE ${cfg.call}`], body: [node("p", "", cfg.intro)] });
   Audio0.gong();
 }
 
@@ -361,38 +399,59 @@ function startRound() {
   G.answered = false;
   D.msg.classList.add("hidden");
   const cfg = G.enemy;
-  const target = Picker.pick(cfg.levels);
-  G.current = target;
-  D.kanjiChar.textContent = D.kanjiCopy.textContent = target.k;
+  const q = G.question = Picker.next(cfg.levels);
+  G.current = q.x;
+  fillSlip(q);
   D.reading.innerHTML = "";
-  const options = buildAnswers(target, cfg.levels, cfg.alike);
+  const options = buildAnswers(q, cfg.levels, cfg.alike);
   fill(D.answers, ...options.map((option, i) => {
     const b = node("button", "answer");
     b.type = "button";
-    b.kanji = option;
-    b.setAttribute("data-m", option.m);
-    fill(b, node("span", "key", String(i + 1)), en(option.m, "meaning"));
+    b.option = option;
+    b.lang = option.lang;                          // on the button, as its two halves after a miss repeat the text
+    b.setAttribute("data-m", option.text);
+    b.classList.toggle("long", option.text.length > (option.lang === "ja" ? 8 : 18));
+    fill(b, node("span", "key", String(i + 1)), node("span", "meaning", option.text));
     b.appendChild(node("span", "mark"));
     b.addEventListener("click", () => onAnswer(option));
     return b;
   }));
-  D.quiz.classList.remove("hidden", "teaching", "done", "won", "hurry", "thrown");
-  void D.quiz.offsetWidth;            // restarts the throw
-  D.quiz.classList.add("thrown");
-  say(`${target.k}: ${options.map((o, i) => `${i + 1} ${o.m}`).join(", ")}`);
+  D.quiz.classList.remove("hidden", "teaching", "done", "won", "hurry", "held");
+  replay(D.quiz, "thrown");
+  sayQuestion();
   // timer
-  G.timeMax = cfg.timer;
-  G.timeLeft = cfg.timer;
+  G.timeMax = G.timeLeft = cfg.timer + ASKS[q.kind].extra;
+  G.pressedAt = -1e4;
   G.timerActive = true;
   player.trigger("idle");
   enemy.trigger("idle");
 }
 
-/* picked: the kanji whose meaning was chosen, or null when time ran out */
+/* ---- a break in the middle of a question: slip and answers are blank, so it gives no time to think ---- */
+function hold() {
+  if (G.scene !== "duel") return;
+  G.timerActive = false;
+  enter("waiting");
+  D.quiz.classList.add("held");
+  D.waitScreen.classList.remove("hidden");
+  D.resumeBtn.focus({ preventScroll: true });
+}
+/* the same question again, thrown anew, with the time that was left */
+function resume() {
+  if (G.scene !== "waiting" || !ready()) return;
+  enter("duel");
+  D.waitScreen.classList.add("hidden");
+  D.quiz.classList.remove("held");
+  replay(D.quiz, "thrown");
+  sayQuestion();
+  G.timerActive = true;
+}
+
+/* picked: the option chosen, or null when time ran out */
 function onAnswer(picked) {
   if (G.scene !== "duel" || G.answered || (picked && !ready())) return;
   const target = G.current;
-  const correct = picked === target;
+  const correct = !!picked && picked.right;
   G.answered = true;
   G.timerActive = false;
   enter("resolving");
@@ -401,28 +460,48 @@ function onAnswer(picked) {
   [...D.answers.children].forEach((b) => {
     b.disabled = true;
     b.classList.add("locked");
-    if (b.kanji === picked) b.classList.add("picked");
-    if (b.kanji === target) b.classList.add("correct");
-    else if (b.kanji === picked) b.classList.add("wrong");
+    if (b.option === picked) b.classList.add("picked");
+    if (b.option.right) b.classList.add("correct");
+    else if (b.option === picked) b.classList.add("wrong");
   });
   G.asked++;
-  Progress.record(target.k, correct);
-  if (correct) resolveCorrect(target);
+  const was = Progress.status(target.k);
+  Progress.record(target.k, correct, G.question.kind);
+  if (correct && was === "missed") G.mended.add(target.k);
+  if (correct) resolveCorrect(target, was === "new");
   else resolveWrong(target, picked);
 }
 function timeout() { onAnswer(null); }
 
-function resolveCorrect(target) {
-  G.right++;
-  G.streak++;
+function setStreak(n) {
+  G.streak = n;
+  Store.set(STREAK_KEY, String(n));
+  G.longest = Math.max(G.longest, n);
   if (G.streak > G.best) { G.best = G.streak; Store.set(BEST_KEY, String(G.best)); }
+}
+
+/* The strip after a right answer: first what was asked, then the rest about the kanji. */
+function stripNodes(target) {
+  const { kind, word } = G.question;
+  const w = word || target.w.find((w) => w[0] !== target.k) || target.w[0];   // 今週 says more than 今
+  const example = en("", "example"), readings = en("", "readings"), gloss = en(target.m, "gloss"), kanji = ja(target.k, "stripKanji");
+  fill(example, ja(w[0], "word"), ja(` ${w[1]}`, "kana"), en(` ${w[2]}`));
+  fill(readings, ...readingNodes(target));
+  const next = node("span", "next");
+  next.setAttribute("aria-hidden", "true");
+  fill(next, ja("続"), en("NEXT"));
+  return [...(kind === "reading" ? [example, kanji, readings, gloss] : kind === "kanji" ? [gloss, kanji, readings, example] : [readings, gloss, example]), next];
+}
+
+function resolveCorrect(target, first) {
+  G.right++;
+  setStreak(G.streak + 1);
   Audio0.correct();
   D.quiz.classList.add("won");
-  const w = target.w.find((w) => w[0] !== target.k) || target.w[0];   // 今週 says more than 今
-  const example = en("", "example");
-  fill(example, ja(`${w[0]} ${w[1]}`), en(` ${w[2]}`));
-  fill(D.reading, ...readingNodes(target), en(target.m, "gloss"), example);
-  say(`Correct. ${target.k}, ${readingText(target)}, ${target.m}`);
+  fill(D.reading, ...stripNodes(target));
+  D.reading.classList.toggle("long", D.reading.textContent.length > 56);
+  const { kind, word } = G.question;
+  say("Correct. ", ...(kind === "reading" ? [ja(`${word[0]}、${word[1]}`), `, ${word[2]}. `] : []), ja(`${target.k}、${readingText(target)}`), `, ${target.m}.`);
   player.trigger("attack");
   // impact mid-swing
   later(PACE.impact, () => {
@@ -433,12 +512,13 @@ function resolveCorrect(target) {
     updateHpBars();
     showFlash(G.enemyHits <= 0 ? "撃破！" : "命中！", "R", "#8ff0b4");
   });
-  startReview(PACE.right);
+  startReview(first ? PACE.first : PACE.right);
 }
 
 function resolveWrong(target, picked) {
-  G.streak = 0;
+  setStreak(0);
   G.missed.set(target.k, target);
+  if (G.question.word) G.missedWords.set(target.k, G.question.word);
   Audio0.wrong();
   enemy.trigger("attack");
   later(PACE.impact, () => {
@@ -447,7 +527,7 @@ function resolveWrong(target, picked) {
     shake = 12;
     G.playerHp = Math.max(0, G.playerHp - G.enemy.dmg);
     updateHpBars();
-    showFlash(picked ? "被弾！" : "時間切れ", "L", "#ff9a8f");
+    showFlash(picked ? "不覚！" : "時間切れ", "L", "#ff9a8f");
   });
   later(PACE.lesson, () => {
     showLesson(target, picked);
@@ -460,7 +540,7 @@ function startReview(ms) { G.reviewLeft = G.reviewMax = ms / 1000; }
 function pauseReview() {
   if (!G.reviewLeft || !ready()) return;
   G.reviewLeft = 0;
-  if (G.scene === "resolving") showLesson(G.current, G.current);
+  if (G.scene === "resolving") showLesson(G.current, [...D.answers.children].find((b) => b.option.right).option);
   else { enter("lesson"); showHold(); D.lessonBtn.focus({ preventScroll: true }); }
   say("Paused.");
 }
@@ -481,20 +561,35 @@ function goOn() {
   else startRound();
 }
 
-/* The kanji with its readings and words: after a miss, and when the player pauses. */
+/* "You chose ...": what the chosen button belongs to */
+function pickedNodes(picked) {
+  const { x, word } = picked, chose = [en("You chose "), node("b", "", picked.text, picked.lang), en(" — that is ")];
+  if (G.question.kind === "reading") {
+    const whole = en("", "whole"); fill(whole, ja(word[0], "pickedKanji"), en(","));
+    return [...chose, whole, en(` ${word[2]}`)];
+  }
+  if (G.question.kind === "kanji") return [...chose, en(x.m)];
+  return [...chose, ja(x.k, "pickedKanji")];
+}
+/* What was asked with its answer, then the kanji with its readings and words:
+   after a miss, and when the player pauses. */
 function showLesson(target, picked) {
   enter("lesson");
+  const word = G.question.word, asked = node("div", "askedWord");
   D.lessonKanji.textContent = target.k;
-  D.lessonMeaning.textContent = target.m;
+  asked.classList.toggle("long", !!word && word[0].length > 6);
+  if (word) fill(asked, ja(word[0], "word"), ja(word[1], "kana"), en(word[2]));
+  fill(D.lessonMeaning, ...(word ? [asked] : []), node("div", "means", target.m));
   fill(D.lessonReadings, ...readingNodes(target));
-  fill(D.lessonWords, ...target.w.map(wordNode));
-  D.lessonPicked.classList.toggle("good", picked === target);
-  if (picked === target) fill(D.lessonPicked, en("You were right."));
-  else if (picked) fill(D.lessonPicked, en("You chose "), node("b", "", picked.m), en(" — that is "), ja(picked.k, "pickedKanji"));
+  fill(D.lessonWords, ...target.w.filter((w) => !word || w[0] !== word[0]).map(wordNode));
+  D.lessonPicked.classList.toggle("good", !!picked && picked.right);
+  if (picked && picked.right) fill(D.lessonPicked, en("You were right."));
+  else if (picked) fill(D.lessonPicked, ...pickedNodes(picked));
   else fill(D.lessonPicked, en("Time ran out."));
   D.quiz.classList.add("teaching");
   showHold();
-  say(`${picked === target ? "Right" : picked ? "Wrong" : "Time ran out"}. ${target.k}, ${readingText(target)}, means ${target.m}.`);
+  say(picked && picked.right ? "Right. " : picked ? "Wrong. " : "Time ran out. ", ...(word ? [ja(`${word[0]}、${word[1]}`), `, means ${word[2]}. `] : []),
+    ja(`${target.k}、${readingText(target)}`), `, means ${target.m}.`);
   D.lessonBtn.focus({ preventScroll: true });
 }
 function endLesson() {
@@ -515,24 +610,39 @@ function enemyDefeated() {
   });
 }
 
+/* "3 due now · 12 due tomorrow", for the kanji of this road */
+function dueText() {
+  const now = Progress.summary(roadLevel()).due, day = today(), days = new Map();
+  for (const x of KANJI) {
+    const e = Progress.kanji[x.k];
+    if (e && e.due > day && (!roadLevel() || x.lvl === roadLevel())) days.set(e.due, (days.get(e.due) || 0) + 1);
+  }
+  const next = Math.min(...days.keys()), wait = next - day;
+  return [now && `${now} due now`, days.size && `${days.get(next)} due ${wait === 1 ? "tomorrow" : `in ${wait} days`}`].filter(Boolean);
+}
+
 /* The end of a run: what it brought, and every kanji missed in it. */
 function runSummary(...lines) {
-  const plus = (n) => (n > 0 ? ` (+${n})` : "");
-  const stat = (label, n, of = "") => { const p = node("p", "stat"), v = node("span"); fill(v, en(n, "n"), en(of, "of")); fill(p, node("b", "", label + " "), v); return p; };
+  const met = Progress.met(roadLevel()), known = Progress.known(roadLevel()), total = Progress.summary(roadLevel()).total;
+  const change = (n) => (n > 0 ? ` (+${n})` : n < 0 ? ` (−${-n})` : "");
+  const stat = (label, n, of = "") => { const p = node("p", "stat"), v = node("span"); fill(v, en(String(n), "n"), en(of, "of")); fill(p, node("b", "", label + " "), v); return p; };
   const stats = node("div", "stats");
   fill(stats,
-    stat("This run:", String(G.right), ` of ${G.asked} right`),
-    stat("Best streak:", String(G.best)),
-    stat("Kanji met:", String(Progress.met()), ` of ${KANJI.length}${plus(Progress.met() - G.before.met)}`),
-    stat("Known — right twice in a row:", String(Progress.known()), plus(Progress.known() - G.before.known)));
+    stat(`${roadName()}, this run:`, G.right, ` of ${G.asked} right`),
+    stat("Longest streak:", G.longest, G.best > G.before.best ? " a new record" : ` record ${G.best}`),
+    stat("Kanji met:", met, ` of ${total}${change(met - G.before.met)}`),
+    stat("Known:", known, change(known - G.before.known)));
+  const gains = [G.mended.size && `${G.mended.size} put right`, ...dueText(), G.streak > 1 && `your streak of ${G.streak} goes on`].filter(Boolean).join(" · ");
   const body = [...lines, stats];
+  if (gains) body.push(node("p", "gains", gains[0].toUpperCase() + gains.slice(1)));
   if (G.missed.size) {
     body.push(node("p", "missedHead", "To study — these will come back:"));
     const list = node("ul", "missed");
     fill(list, ...[...G.missed.values()].map((x) => {
-      const li = node("li"), text = node("span", "missedText"), r = node("span", "missedReading");
+      const li = node("li"), text = node("span", "missedText"), r = node("span", "missedReading"), word = G.missedWords.get(x.k);
       fill(r, ...readingNodes(x));
       fill(text, r, en(x.m));
+      if (word) { const line = en("", "missedWord"); fill(line, ja(word[0]), ja(word[1], "kana"), en(word[2])); text.appendChild(line); }
       fill(li, ja(x.k, "missedKanji"), text);
       return li;
     }));
@@ -546,7 +656,9 @@ function victory() {
   player.trigger("win");
   Audio0.win(); Music.stop(4);
   showMessage({ kind: "victory", stamp: "勝利", title: "天下無双", sub: "VICTORY · UNRIVALLED", button: ["再", "DUEL AGAIN"],
-    body: runSummary(node("p", "", `All five have fallen, from N5 to N1. The road is yours, samurai — with ${G.playerHp} vigor left.`)) });
+    body: runSummary(node("p", "", G.road === "climb"
+      ? `From N5 to N1, all five have fallen. The Ascent is yours, samurai — with ${G.playerHp} vigor left.`
+      : `All five have fallen. The ${roadName()} road is yours, samurai — with ${G.playerHp} vigor left.`)) });
 }
 
 function gameOver() {
@@ -559,7 +671,7 @@ function gameOver() {
 }
 
 /* ---------------- Controls ---------------- */
-function onStart() { if (G.scene === "title") startGame(); }
+function onStart() { if (G.scene === "title" && ready()) startGame(); }
 function onMessageButton() {
   if (!ready()) return;
   if (G.scene === "intro") startRound();
@@ -567,55 +679,81 @@ function onMessageButton() {
 }
 D.startBtn.addEventListener("click", onStart);
 D.msgBtn.addEventListener("click", onMessageButton);
+D.homeBtn.addEventListener("click", () => { if (ready() && (G.scene === "gameover" || G.scene === "victory")) toTitle(); });
 D.pauseBtn.addEventListener("click", pauseReview);
 D.holdBtn.addEventListener("click", pauseReview);
-// a paused lesson ends with a tap anywhere; while the fuse burns only with Continue, as a tap may have meant Pause
+D.waitBtn.addEventListener("click", () => { if (ready()) hold(); });
+D.resumeBtn.addEventListener("click", resume);
+D.leaveBtn.addEventListener("click", () => { if (G.scene === "waiting" && ready()) toTitle(); });
+D.answers.addEventListener("pointerdown", () => { G.pressedAt = performance.now(); });
+/* After a right answer, and in a paused lesson, a tap anywhere goes on; while the fuse of a lesson burns
+   only Continue does, as a tap may have meant Pause. */
 D.app.addEventListener("click", (e) => {
   const on = (id) => !!(e.target && e.target.closest && e.target.closest(id));
-  if (on("#lessonBtn") || (!G.reviewLeft && !on("#muteBtn") && !on("#holdBtn"))) endLesson();
+  if (on("#muteBtn") || on("#pauseBtn") || on("#holdBtn")) return;
+  if (G.scene === "resolving" && G.reviewLeft && ready()) goOn();
+  else if (on("#lessonBtn") || !G.reviewLeft) endLesson();
 });
 
 function showMuted() {
   D.muteBtn.classList.toggle("off", Audio0.muted);
   D.muteBtn.setAttribute("aria-pressed", String(Audio0.muted));
 }
-D.muteBtn.addEventListener("click", () => {
+D.muteBtn.addEventListener("click", (e) => {
+  if (e.detail) D.muteBtn.blur();                  // clicked, not pressed with a key: the next Space is for the duel
   Audio0.muted = !Audio0.muted;
   Music.mute(Audio0.muted);
   Store.set(MUTE_KEY, Audio0.muted ? "1" : "0");
   showMuted();
 });
 
-/* 1–3 answer; P pauses; Enter or Space goes on */
+/* 1–3 answer; P pauses, also in a question; Enter or Space goes on */
 document.addEventListener("keydown", (e) => {
+  const go = e.key === "Enter" || e.key === " ", onButton = !!e.target && e.target.tagName === "BUTTON";
+  if (e.repeat && go && onButton) e.preventDefault();       // a held key would press every button that comes up
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
   if (G.scene === "duel" && /^[1-3]$/.test(e.key)) {
     const b = D.answers.children[Number(e.key) - 1];
-    if (b) onAnswer(b.kanji);
+    if (b) onAnswer(b.option);
+  } else if (G.scene === "waiting" && /^(p|Escape)$/i.test(e.key)) {
+    resume();
   } else if (/^p$/i.test(e.key)) {
-    if (G.reviewLeft) pauseReview(); else endLesson();
-  } else if (e.key === "Enter" || e.key === " ") {
-    if (e.target && e.target.tagName === "BUTTON") return;    // the focused button handles it itself
+    if (G.scene === "duel") hold();
+    else if (G.reviewLeft) pauseReview(); else endLesson();
+  } else if (Book.open) { /* the book has its own keys */
+  } else if (go) {
+    if (onButton) return;    // the focused button handles it itself
     e.preventDefault();
     if (G.scene === "title") onStart();
+    else if (G.scene === "waiting") resume();
     else if (G.scene === "lesson") endLesson();
     else if (G.reviewLeft) { if (ready()) goOn(); }
     else onMessageButton();
   }
 });
 
-/* Sound stops while the page is out of sight; any tap or key brings it back if the system stopped it. */
+/* Sound and question stop while the page is out of sight (locked, another app); the question then waits
+   for Continue. Any tap or key brings the sound back if the system stopped it. */
 ["pointerup", "touchend", "click", "keydown"].forEach((type) =>
   document.addEventListener(type, () => { if (!document.hidden) Audio0.wake(); }, { capture: true, passive: true }));
-document.addEventListener("visibilitychange", () => { if (document.hidden) Audio0.sleep(); else Audio0.wake(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) { Audio0.sleep(); hold(); } else Audio0.wake(); });
 
 /* ---------------- Main loop ---------------- */
 let last = performance.now();
+const reported = new Set();
 function loop(now) {
+  requestAnimationFrame(loop);           // first: an error below costs one frame, not the game
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
+  try { step(dt); draw(now / 1000); } catch (e) {
+    resize();                            // a canvas error leaves saved states behind; this clears them
+    if (reported.has(e.message)) return; // once is enough, not sixty times a second
+    reported.add(e.message);
+    throw e;
+  }
+}
 
-  // timer
+function step(dt) {
   if (G.timerActive) {
     G.timeLeft -= dt;
     const frac = clamp(G.timeLeft / G.timeMax, 0, 1);
@@ -623,7 +761,8 @@ function loop(now) {
     D.timerSpark.style.strokeDashoffset = -RING_C * frac;
     D.timerArc.style.stroke = frac > 0.5 ? "#ffd27a" : frac > 0.25 ? "#ff9a3d" : "#ff4a2e";
     D.quiz.classList.toggle("hurry", frac <= 0.25);
-    if (G.timeLeft <= 0) timeout();
+    // a finger that came down in time still counts when it lifts
+    if (G.timeLeft <= 0 && performance.now() - G.pressedAt > LATE_TAP) timeout();
   }
 
   if (G.reviewLeft) {
@@ -636,25 +775,23 @@ function loop(now) {
   player.update(dt);
   enemy.update(dt);
   shake = calm() ? 0 : Math.max(0, shake - dt * 40);
+}
 
-  // render
+function draw(t) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   const sx = shake ? rand(-shake, shake) : 0;
   const sy = shake ? rand(-shake, shake) * 0.5 : 0;
   ctx.save();
   ctx.translate(sx, sy);
 
-  World.back(ctx, now / 1000);
+  World.back(ctx, t);
   player.scale = FIGHTER_SCALE;
   enemy.scale = FIGHTER_SCALE * enemySize;
   player.draw(ctx, W * LEFT, GROUND);
   enemy.draw(ctx, W * RIGHT, GROUND);
-
-  // leaves, rain or snow in front
-  World.front(ctx, petals, now / 1000);
+  World.front(ctx, petals, t);           // leaves, rain or snow in front
 
   ctx.restore();
-  requestAnimationFrame(loop);
 }
 
 /* ---------------- Boot ---------------- */
@@ -662,10 +799,12 @@ Progress.load();
 Audio0.muted = Store.get(MUTE_KEY) === "1";
 Music.mute(Audio0.muted);
 showMuted();
-updateTitleStats();
+Roads.load();
+Title.refresh();
 resize();
 initPetals();
 G.lineup = drawLineup();
 Music.prepare(bossOf(G.lineup));          // loads while the player is still on the title screen
 setEnemy(0);              // the first enemy already waits on the title screen
 requestAnimationFrame((t) => { last = t; loop(t); });
+Offline.start();

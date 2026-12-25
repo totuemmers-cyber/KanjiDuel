@@ -96,13 +96,18 @@ const Music = (() => {
   }
   const PASSES = 4;                                             // passes that may differ; the fifth is like the first
   const compose = (id, level, pass) => score(SONGS[id], level, pass % PASSES);
+  /* The instruments that really play; a song may name others that wait for a later level. */
+  const lists = {};
   function instruments(id, level) {
-    const all = new Set();
-    for (let p = 0; p < PASSES; p++) compose(id, level, p).parts.forEach((x) => all.add(x.inst));
-    return [...all];
+    const key = id + level, all = new Set();
+    if (!lists[key]) { for (let p = 0; p < PASSES; p++) compose(id, level, p).events.forEach((ev) => all.add(ev.part.inst)); lists[key] = [...all]; }
+    return lists[key];
   }
+  const ofSong = (id) => [...new Set([0, 1, 2, 3, 4].flatMap((l) => instruments(id, l)))];      // in the order they are needed
 
   /* ---------------- Recordings ---------------- */
+  const BANK = 1;                                               // raise it only when a recording has changed: players then load all 6 MB again
+  const fileOf = (name) => `music/bank/${name}.js?b=${BANK}`;
   const sounds = {}, loading = {};                              // name -> decoded notes; name -> promise
   function decode(b64) {
     const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
@@ -122,29 +127,36 @@ const Music = (() => {
     if (SoundBank[name]) return Promise.resolve();
     return new Promise((res, rej) => {
       const s = document.createElement("script");
-      s.src = `music/bank/${name}.js${Music.version}`; s.onload = res; s.onerror = () => rej(new Error("no " + name));
+      s.src = fileOf(name); s.onload = () => { s.remove(); res(); }; s.onerror = () => { s.remove(); rej(new Error("no " + name)); };
       document.head.appendChild(s);
     });
   }
   function load(name) {
-    return loading[name] || (loading[name] = script(name)
+    if (loading[name]) return loading[name];
+    const mine = loading[name] = script(name)
       .then(() => Promise.all(SoundBank[name].notes.map((n) => decode(n.d))))
-      .then((buffers) => { if (loading[name]) sounds[name] = buffers.map((buffer, i) => { const n = SoundBank[name].notes[i]; return { m: n.m, v: n.v, k: n.k, buffer, from: attack(buffer) }; }); })
-      .catch(() => { delete loading[name]; }));                 // the song plays without it; the next run tries again
+      .then((buffers) => {
+        if (loading[name] !== mine) return;                     // let go in the meantime
+        sounds[name] = buffers.map((buffer, i) => { const n = SoundBank[name].notes[i]; return { m: n.m, v: n.v, k: n.k, buffer, from: attack(buffer) }; });
+        SoundBank[name].notes.forEach((n) => { delete n.d; });  // the packed recording is no longer needed
+      })
+      .catch(() => { if (loading[name] === mine) delete loading[name]; });      // the song plays without it; prepare() tries again
+    return mine;
   }
-  /* Everything a song needs, the first levels first. Sounds of the song before are let go. */
+  /* Everything a song needs, the first levels first; what failed before is tried again. Sounds of the song before are let go. */
   let wanted = null;
   const ready = {};                                             // level -> promise
   function prepare(id) {
     id = SONGS[id] ? id : Object.keys(SONGS)[0];
-    if (!id || wanted === id) return id;
+    if (!id) return id;
     wanted = id;
-    const levels = [0, 1, 2, 3, 4].map((l) => instruments(id, l)), all = new Set(levels.flat());
-    for (const name of Object.keys(loading)) if (!all.has(name)) { delete loading[name]; delete sounds[name]; }
+    const all = ofSong(id);
+    for (const name of Object.keys({ ...loading, ...SoundBank })) if (!all.includes(name)) { delete loading[name]; delete sounds[name]; delete SoundBank[name]; }
     let before = Promise.resolve();
-    levels.forEach((names, l) => { before = ready[l] = before.then(() => (wanted === id ? Promise.all(names.map(load)) : null)); });
+    for (let l = 0; l < 5; l++) before = ready[l] = before.then(() => (wanted === id ? Promise.all(instruments(id, l).map(load)) : null));
     return id;
   }
+  if (window.addEventListener) window.addEventListener("online", () => { if (wanted) prepare(wanted); });
 
   /* ---------------- Playing ---------------- */
   let dice = 7;
@@ -165,12 +177,12 @@ const Music = (() => {
   }
   /* The mixing desk of one song on one audio context. */
   function desk(ac, song) {
-    const sum = ac.createGain(), echo = room(ac, song.space), wet = ac.createGain(), press = ac.createDynamicsCompressor(), out = ac.createGain(), air = ac.createBiquadFilter();
+    const sum = ac.createGain(), echo = room(ac, song.space), wet = ac.createGain(), press = ac.createDynamicsCompressor(), out = ac.createGain(), dip = ac.createGain(), air = ac.createBiquadFilter();
     sum.gain.value = 0.5; wet.gain.value = 0.55;
     press.threshold.value = -16; press.knee.value = 10; press.ratio.value = 3; press.attack.value = 0.008; press.release.value = 0.22;
     air.type = "highshelf"; air.frequency.value = 2600; air.gain.value = 3;                 // a little more air, above all for small speakers
-    echo.connect(wet).connect(sum); sum.connect(air).connect(press).connect(out);
-    return { ac, sum, echo, out };
+    echo.connect(wet).connect(sum); sum.connect(air).connect(press).connect(out).connect(dip);
+    return { ac, sum, echo, out, dip };                          // out: mute and stop; dip: steps back for a sound effect
   }
   /* One level's group of channels: it can fade out while the next level already plays. */
   function group(d, volume) {
@@ -234,7 +246,7 @@ const Music = (() => {
   /* ---------------- The running song ---------------- */
   const LOUD = 0.8, AHEAD = 0.35;
   let ac = null, now = null, muted = false, timer = null, level = 0;      // now: { id, desk, run }
-  const loop = (run, pass, at) => Object.assign(run, { pass, at, i: 0, score: compose(now.id, run.level, pass), until: Infinity });
+  const loop = (run, pass, at) => Object.assign(run, { pass, at, i: 0, bar: -1, score: compose(now.id, run.level, pass), until: Infinity });
   function begin(l, at) { const run = { level: l }; loop(run, 0, at); run.group = group(now.desk, run.score.volume); return run; }
   function tick() {
     if (!now || !now.run) return;
@@ -245,7 +257,13 @@ const Music = (() => {
     for (;;) {
       const s = run.score, ev = s.events[run.i], end = Math.min(run.at + s.beats * beat(), run.until), at = ev ? run.at + ev.beat * beat() : end;
       if (Math.min(at, end) > t + AHEAD) return;
-      if (ev && at < end - 1e-4) { if (!muted) voice(now.desk, run.group, ev, at, beat()); run.i++; continue; }
+      if (ev && at < end - 1e-4) {
+        // an instrument that arrives late joins in at the next bar line, not in the middle of its phrase
+        const bar = Math.floor(ev.beat / s.meter + 1e-6);
+        if (bar !== run.bar) { run.bar = bar; run.band = new Set(Object.keys(sounds)); }
+        if (!muted && run.band.has(ev.part.inst)) voice(now.desk, run.group, ev, at, beat());
+        run.i++; continue;
+      }
       if (end !== run.until) { loop(run, run.pass + 1, end); continue; }
       // the bar is over: on to the next level
       run.group.fade(end, 1.2); setTimeout(() => run.group.close(), 6000);
@@ -253,36 +271,50 @@ const Music = (() => {
       tick(); return;
     }
   }
+  /* Half of the instruments, one with a melody among them: enough to begin with. */
+  function enough(id, l) {
+    const all = instruments(id, l), there = all.filter((n) => sounds[n]);
+    return there.length * 2 >= all.length && there.some((n) => sounds[n][0].m !== undefined);
+  }
   return {
-    version: /\?v=\d+|$/.exec((document.currentScript || {}).src || "")[0], tick, compose, instruments, prepare, load, sounds,
-    /* Starts the song of this boss with its first level, as soon as its sounds are there. */
+    tick, compose, instruments, prepare, load, sounds,
+    files: (id) => ofSong(id).map(fileOf),                      // for offline.js
+    loaded: () => ready[4] || Promise.resolve(),                // the wanted song is there, or as much of it as can be had
+    /* Starts the song of this boss with its first level, as soon as its sounds are there; on a slow connection with half of them. */
     start(context, id) {
       if (!context) return;
       this.stop(); ac = context; level = 0; id = prepare(id); if (!id) return;
       const mine = now = { id, desk: desk(ac, SONGS[id]), run: null };
-      mine.desk.out.gain.value = muted ? 0 : LOUD; mine.desk.out.connect(ac.destination);
+      mine.desk.out.gain.value = muted ? 0 : LOUD; mine.desk.dip.connect((typeof Audio0 === "object" && Audio0.ctx === ac && Audio0.out) || ac.destination);
       const go = () => { if (now !== mine || mine.run) return; mine.run = begin(level, ac.currentTime + 0.15); if (!timer) timer = setInterval(tick, 40); };
-      ready[0].then(go, go);
+      const early = () => { if (now !== mine || mine.run) return; if (enough(id, level)) go(); else setTimeout(early, 1000); };
+      ready[0].then(go, go); setTimeout(early, 4000);
     },
     /* The next enemy: the music rises to its level at the next bar line. */
     level(n) {
-      level = n;
+      level = n; if (now) prepare(now.id);
       if (!now || !now.run || now.run.level === n) return;
       const run = now.run, bar = 60 / run.score.bpm * run.score.meter, from = ac.currentTime + AHEAD + 0.05;
       run.until = run.at + Math.max(1, Math.ceil((from - run.at) / bar)) * bar;
     },
     mute(m) { muted = m; if (now) now.desk.out.gain.setTargetAtTime(m ? 0 : LOUD, ac.currentTime, 0.05); },
+    /* Steps back quickly for a sound effect and comes back softly; mute, stop and level work on other knobs. */
+    duck(seconds = 0.5) {
+      if (!now) return;
+      const g = now.desk.dip.gain, t = ac.currentTime, v = g.value;
+      g.cancelScheduledValues(t); g.setValueAtTime(v, t); g.setTargetAtTime(0.35, t, 0.02); g.setTargetAtTime(1, t + seconds, 0.16);
+    },
     /* The duel is over: the song dies away. */
     stop(seconds = 0.3) {
       if (!now) return;
       const { desk: d } = now; now = null; clearInterval(timer); timer = null;
       d.out.gain.cancelScheduledValues(ac.currentTime); d.out.gain.setTargetAtTime(0, ac.currentTime, seconds / 4);
-      setTimeout(() => d.out.disconnect(), seconds * 1000 + 500);
+      setTimeout(() => d.dip.disconnect(), seconds * 1000 + 500);
     },
     playing: () => (now && now.run ? { id: now.id, level: now.run.level, pass: now.run.pass } : null),
     /* For the tools: one or more passes of a level into an offline context. */
     render(offline, id, l, passes = 1) {
-      const d = desk(offline, SONGS[id]), all = []; let at = 0.1, g = null, i = 0; d.out.gain.value = LOUD; d.out.connect(offline.destination);
+      const d = desk(offline, SONGS[id]), all = []; let at = 0.1, g = null, i = 0; d.out.gain.value = LOUD; d.dip.connect(offline.destination);
       for (let p = 0; p < passes; p++) { const s = compose(id, l, p), beat = 60 / s.bpm; g = g || group(d, s.volume); all.push(...s.events.map((ev) => [ev, at + ev.beat * beat, beat])); at += s.beats * beat; }
       // bit by bit, as in the game: thousands of waiting notes would slow the rendering down
       const more = (t) => { while (i < all.length && all[i][1] < t + 1) voice(d, g, ...all[i++]); };

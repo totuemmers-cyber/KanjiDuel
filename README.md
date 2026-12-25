@@ -1,27 +1,36 @@
 # 漢字決闘 · Kanji Duel
 
-A browser-based 2D turn-based dueling game, inspired by classics like *International Karate +* and *Barbarian*, in the look of old woodblock prints. You face **five enemies, one for each JLPT level from N5 to N1**, drawn at random from forty for every run. Each one "attacks" by hurling a **kanji** — choose the correct meaning from three options to land your blow. Answer wrong, or run out of time, and the blade falls on you.
+A browser-based 2D turn-based dueling game, inspired by classics like *International Karate +* and *Barbarian*, in the look of old woodblock prints. You face **five enemies**, drawn at random from forty for every run. Each one "attacks" by hurling a **kanji** — choose the right answer from three to land your blow. Answer wrong, or run out of time, and the blade falls on you.
 
-**2,148 kanji from JLPT N5 to N1.** The game remembers what you know and brings back what you miss.
+**2,813 kanji from JLPT N5 to N1.** Train one level, or climb through all five. The game asks for meanings, readings and the kanji themselves, brings each back after days, and works without a connection.
 
 **Play it:** https://totuemmers-cyber.github.io/KanjiDuel/ — or just open `index.html` in a browser. No build step, no dependencies.
 
 ## Playing
 
 - Made for **Safari on iPad in landscape**; phones, upright screens, iPad Split View and computers work too.
-- Tap an answer to strike, or press **1–3**. **Enter** or **Space** goes on, **P** pauses. A fuse burning around the kanji is your timer.
-- **After every answer** the options and the solution stay for a moment, with a **Pause** button whose fuse burns down. Leave it and the duel goes on by itself; press it and everything stays, with readings and example words, until you continue.
+- **Choose your road** on the title screen: N5, N4, N3, N2 or N1 — all five enemies then throw kanji of that level — or **The Ascent**, where each enemy is a level harder, from N5 to N1. Every level shows how many kanji you know and how many are due today.
+- Tap an answer to strike, or press **1–3**. **Enter** or **Space** goes on, **P** pauses. A fuse burning around the slip is your timer.
+- **Pause** (the ⏸ diamond, or P) also works in the middle of a question: the kanji is covered and the fuse stands still. From there you can leave for the title screen; what you learned is kept. The game pauses by itself when you switch away.
+- **After every answer** the options and the solution stay for a moment, with a **Pause** button whose fuse burns down. Leave it and the duel goes on by itself, or tap to go on at once; press Pause and everything stays, with readings and example words, until you continue.
 - **After a miss** the game shows the kanji with its readings, two example words and the kanji you mixed it up with. That stays longer, and if your time ran out it waits for you. At the end of a run you get a list of everything you missed.
 - **Background music:** eight songs, one for each N1 boss. The boss waiting at the end of your run decides which one you hear from the first duel on, and it grows with every level: more instruments, more drums, a faster tempo. It is played live from recordings of real instruments. The ♪ button below the enemy's bar mutes everything and is remembered.
-- **The bars:** the enemy's has one segment per hit it takes. From two right answers in a row a flame counts your streak; it burns hotter at 5 and 9.
+- **The bars:** the enemy's has one segment per hit it takes. From two right answers in a row a flame counts your streak; it burns hotter at 5 and 9, and carries on from run to run.
+- **Progress** (帳) opens your practice book: every level, every kanji still to put right, and saving.
 
 ## How it chooses kanji
 
-- **Which kanji:** mostly new ones and ones you missed last time, now and then one you know. A missed kanji can come back later in the same run; others are not repeated.
-- **Known** means right twice in a row. A miss sets a kanji back to the start.
-- **Wrong answers** come from the same level and never mean the same as the right one (思 and 考 are not offered together). From N4 on one of them is a look-alike — a kanji sharing a component — and from N2 on both, where there are any.
+- **Three questions.** A kanji first comes as itself: what does it mean? Once you know that, the game asks how one of its words is read (今週 → こんしゅう), and later which kanji belongs to a meaning.
+- **Due days.** After a right answer a kanji rests for a day, then about 3, 7, 16, 35 and 90 days. What is due comes first, then a few new kanji, the common ones before the rare ones.
+- **Missed kanji** return a few questions later, in the same form, and again in the next run.
+- **Known** means right on two different days.
+- **Wrong answers** come from the same level and are never right as well (思 and 考 are not offered together). The later the enemy, the more of them look like the right one.
 
-Progress, best streak and the mute setting are stored in your browser only.
+## Keeping your progress
+
+Progress lives in your browser only. **Safari deletes the data of a site after seven days of use without a visit**, unless the game is on the Home Screen (Share → Add to Home Screen). The Home Screen app starts with its own empty progress: save yours in the progress book first, then restore it there. Restoring merges, it never deletes.
+
+After the first visit the game also starts and plays without a connection, music included.
 
 ## The combatants
 
@@ -43,29 +52,36 @@ You are a samurai in blue armour, with a crescent on the helmet and a long red s
 | N4 | 180 | 3 | 8.5 s | 18 | 1 |
 | N3 | 360 | 4 | 8.0 s | 21 | 1 |
 | N2 | 435 | 4 | 7.5 s | 24 | 2 |
-| N1 | 1684 | 5 | 7.0 s | 28 | 2 |
+| N1 | 1758 | 5 | 7.0 s | 28 | 2 |
 
 Quick enemies leave one second less and hit 3 softer; heavy ones leave one second more and hit 4 harder.
+
+The kanji numbers are those of the level; hits, timer, damage and look-alikes belong to the place in the run, whichever road you take. Reading questions give two seconds more, kanji questions one.
 
 You start with 100 vigor and recover +25 between victories.
 
 ## Files
 
-- `index.html` — markup, and the styling of the bars, the kanji and the answers. Raise the `?v=` number of the scripts and of `screens.css` with every release.
+- `index.html` — the markup. Raise every `?v=` number with every release, all to the same number: the offline copy depends on it.
 - `kanji.js` — the kanji data. Generated, do not edit.
-- `learn.js` — progress, the choice of kanji and of wrong answers.
-- `screens.css`, `ink.js` — the title, enemy, victory and defeat screens; `ink.js` draws their brushed edges.
+- `learn.js` — progress, due days, the choice of kanji, question and wrong answers.
+- `title.js` — the roads and the progress book.
+- `duel.css` — the bars, the slip, the answers, the lesson.
+- `screens.css`, `ink.js` — the title, book, enemy, victory and defeat screens; `ink.js` draws their brushed edges.
 - `world.js` — the five places behind the duel, and their weather.
 - `fighter.js` — how fighters move and are drawn, the samurai, and the numbers of the five levels.
 - `foes/` — the forty enemies: the first three in `classics.js`, the others in two files per level (`n5.js`, `n5b.js` …).
 - `music/` — `engine.js` plays the songs and explains how they are written; `songs/` holds one song per N1 boss; `bank/` the recorded instruments, packed as scripts so that they also load when the game is opened from a folder. Only the instruments of the current song are loaded.
-- `game.js` — sound effects, controls and game flow.
-- `tools/build-kanji.js` — builds `kanji.js` from [Nihongo Explorer](https://github.com/totuemmers-cyber/Nihongo-Explorer)'s data; the short meanings, the choice of readings and the kanji too close in meaning are kept in `tools/kanji/`. Expects that project next to this one: `node tools/build-kanji.js`.
-- `test_harness.js` — tests of the rules, the learning logic and the game flow on a simulated clock: `node test_harness.js` (about 10 seconds).
-- `tools/browser-check.js` — checks layout on ten screen sizes, contrast, clicks and keys in Chrome or Edge: `node tools/browser-check.js` (under half a minute, nothing to install).
+- `sound.js` — the sound effects.
+- `game.js` — controls and game flow.
+- `offline.js`, `sw.js`, `manifest.webmanifest`, `icons/` — offline play and the Home Screen app. The service worker finds its files in `index.html`. The instruments have a number of their own (`BANK` in `music/engine.js`): raise it only when a recording changes. On localhost the worker runs only with `?offline` in the address.
+- `tools/build-kanji.js` — builds `kanji.js` from [Nihongo Explorer](https://github.com/totuemmers-cyber/Nihongo-Explorer)'s data; the short meanings, the choice of readings and the kanji too close in meaning are kept in `tools/kanji/`. Example words and components chosen by hand are in `words.js` and `parts.js` there; `jmdict.json` is written by the build. Expects that project next to this one: `node tools/build-kanji.js`.
+- `test_harness.js`, `tests/` — tests of the rules, the learning logic and the game flow on a simulated clock: `node test_harness.js`, or one part with `node test_harness.js learn`.
+- `tools/browser-check.js`, `tools/checks/` — checks layout on many screen sizes, contrast, clicks, keys, sound and offline play in Chrome or Edge: `node tools/browser-check.js --only=duel` (also `title`, `sound`, `offline`; nothing to install).
 - `tools/music-check.js` — reads, measures and draws the songs, or exports them as WAV: `node tools/music-check.js raijin all --out folder --wav`.
 - `tools/listen.html` — open it in a browser to hear every song at every level.
 - `tools/build-samples.js` — builds `music/bank/` from the two sound libraries named under Data. Only needed for new instruments.
+- `tools/build-icons.js` — draws the app icons.
 - `tools/foe-sheet.js` — pictures of enemies in every pose, for drawing new ones: `node tools/foe-sheet.js sheet.png --level n3`.
 - `render_preview.js` — renders the player + one enemy per level to `preview_fighters.png` (`npm i canvas && node render_preview.js`). Dev-only.
 
@@ -75,6 +91,6 @@ Add an enemy with `defineFoe({ … })` in `foes/`: level, temper, texts, colours
 
 ## Data
 
-Levels, readings, example words and components come from Nihongo Explorer, whose `CONTENT-SOURCES.md` names its sources, among them KANJIDIC2 and JMdict (EDRDG, CC BY-SA 4.0) and KanjiVG (Ulrich Apel, CC BY-SA 3.0). JLPT publishes no official kanji lists; the levels are the usual approximation. 14 kanji often listed above N4 (耳, 県, 軽 …) are part of the N4 pool. N1 holds the remaining common-use (Jōyō) kanji and about 590 others that everyday words, signs and books use (噂, 鞄, 鰻 …; `n1d.js` and `n1e.js` in `tools/kanji/`). Characters used only in names, and very rare ones, are left out.
+Levels, readings, example words and components come from Nihongo Explorer, whose `CONTENT-SOURCES.md` names its sources, among them KANJIDIC2 and JMdict (EDRDG, CC BY-SA 4.0) and KanjiVG (Ulrich Apel, CC BY-SA 3.0). JLPT publishes no official kanji lists; the levels are the usual approximation. 14 kanji often listed above N4 (耳, 県, 軽 …) are part of the N4 pool. N1 holds the remaining common-use (Jōyō) kanji and about 665 others that everyday words, signs and books use (噂, 鞄, 鰻 …; `n1d.js` and `n1e.js` in `tools/kanji/`). Characters used only in names, and very rare ones, are left out. Other readings and word frequencies come straight from JMdict (EDRDG, CC BY-SA 4.0).
 
 The instruments are recordings from the [Versilian Community Sample Library](https://github.com/sgossner/VCSL) and [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) by Versilian Studios, both CC0 (public domain). A Vietnamese đàn tranh stands in for the koto, a strumstick for the shamisen, a concert flute for the shakuhachi, a piccolo for the shinobue, an agogo bell for the kane, and concert, tom and large ethnic drums for the taiko. The songs were written for this game.

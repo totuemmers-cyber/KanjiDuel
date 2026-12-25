@@ -206,7 +206,8 @@ defineFoe({
     c.globalAlpha = this.alpha;
     const front = [lerp(h[0] + 17, F[0] + 12, 0.45), lerp(h[1], F[1], 0.42)], back = [lerp(h[0] - 17, K[0], 0.35), lerp(h[1], K[1], 0.5)];
     const a = hem(0, -4), z = hem(1, -2), zig = [0.14, 0.28, 0.42, 0.56, 0.7, 0.85].map((u, i) => hem(u, i % 2 ? 4 : -6));
-    this.shape(c, [[h[0] + 14, h[1] - 5], [front[0] + 6, front[1], a[0] + 8, a[1]], ...zig, [z[0] - 5, z[1]], [back[0] - 4, back[1], h[0] - 14, h[1] - 4]], this.cel(h[0] - 24, 0, h[0] + 22, 0, blue, P.robe, 0.42));
+    this.path(c, [[h[0] + 14, h[1] - 5], [front[0] + 6, front[1], a[0] + 8, a[1]], ...zig, [z[0] - 5, z[1]], [back[0] - 4, back[1], h[0] - 14, h[1] - 4]]);
+    this.at(c, h[0], 0, 0, () => this.shape(c, null, this.cel(-24, 0, 22, 0, blue, P.robe, 0.42)));      // she always sways: a fill at her place would be a new one every frame
     this.flat(c, [[a[0] + 6, a[1] - 1], ...zig, [z[0] - 2, z[1] - 1], hem(0.9, -17), hem(0.72, -12), hem(0.5, -22), hem(0.3, -13), hem(0.12, -22)], "#6fc3ee");
     this.flat(c, [[a[0] + 5, a[1]], ...zig, [z[0] - 2, z[1]], hem(0.86, -9), hem(0.66, -5), hem(0.46, -12), hem(0.24, -5)], "#d9f5ff");
     this.line(c, [[h[0] + 5, h[1]], [front[0] - 9, front[1], hem(0.3, -14)[0], hem(0.3, -14)[1]]], P.trim, 2.4);

@@ -3,46 +3,54 @@
    The format is explained in ../build-kanji.js. */
 "use strict";
 /* Meanings as shown on the answer buttons. */
-const MEANINGS = `殆 almost, 悉 all / entirely, 頗 very / extremely, 淵 deep pool / abyss, 菖 iris (first kanji), 蒲 cattail / iris,
-  菩 bodhisattva (first), 薩 bodhisattva (second), 袈 monk's robe (first), 裟 monk's robe (second), 之 this (old word),
+const MEANINGS = `殆 almost, 悉 all / entirely, 頗 very / extremely, 淵 deep pool / abyss, 菖 iris, 蒲 cattail / iris,
+  菩 bodhisattva, 薩 bodhisattva, 袈 monk's robe, 裟 monk's robe, 之 this (old word),
   也 to be (old word), 此 this (old spelling), 淀 stagnate / settle, 硯 inkstone, 糠 rice bran, 桐 paulownia (tree),
   茜 madder red, 萩 bush clover, 槌 hammer / mallet, 禿 bald, 稜 ridge line / edge, 鞠 ball (old game), 佃 rented rice field,
   撥 repel / flick away, 托 saucer / alms bowl, 鋲 tack / rivet, 稟 submit for approval, 杵 pestle (for mochi),
-  婉 indirect / graceful, 扁 flat, 腱 tendon, 贔 favoritism (first), 屓 favoritism (second), 羹 hot soup / bean jelly,
+  婉 indirect / graceful, 扁 flat, 腱 tendon, 贔 favoritism, 屓 favoritism, 羹 hot soup / bean jelly,
   竄 tamper with, 烹 cook, 芥 mustard / tiny bits, 廻 go around, 瞰 look down from above, 剽 plagiarize / comical,
-  陀 Buddha (second kanji), 迦 Shakyamuni (Buddha), 註 note / annotation, 虔 pious / devout, 蛹 pupa / chrysalis,
+  陀 sound da (Buddha), 迦 Shakyamuni (Buddha), 註 note / annotation, 虔 pious / devout, 蛹 pupa / chrysalis,
   肴 snack with drinks, 軋 creak / friction, 僭 presumptuous, 贖 atone for, 劫 eon / long time, 嚢 sac / pouch,
   敲 polish (a text), 瞞 deceive, 醇 mellow (sake), 爬 crawl (reptiles), 咤 scold loudly, 獰 ferocious,
-  彿 resemble closely, 穿 pierce / wear (shoes), 穣 abundant harvest, 茅 thatch grass, 灌 irrigate / pour,
+  彿 resemble closely, 穿 pierce / wear trousers, 穣 abundant harvest, 茅 thatch grass, 灌 irrigate / pour,
   漑 irrigate, 嚥 swallow, 杞 needless worry, 脾 spleen, 猾 cunning, 懺 repent / confess, 賤 low (rank) / base,
-  鞍 saddle, 咄 instant (first kanji), 嗟 instant (second kanji), 琢 polish (a gem), 磋 polish / improve,
+  鞍 saddle, 咄 instant, 嗟 instant, 琢 polish (a gem), 磋 polish / improve,
   鍾 stalactite cave, 葺 thatch / roof (verb), 嵩 bulk / pile up (costs), 伽 temple / fairy tale, 諷 satire,
-  驕 be arrogant, 蹂 trample (first kanji), 躙 trample (second kanji), 綾 twill / woven pattern, 駿 swift horse,
+  驕 be arrogant, 蹂 trample, 躙 trample, 綾 twill / woven pattern, 駿 swift horse,
   昌 prosper, 慧 keen insight, 綜 synthesize / mixed, 蕩 melt / dissipation, 諫 admonish (a superior), 叛 rebel / betray,
   截 cut off / direct, 諒 understand / consent, 乃 or / from A to B, 已 stop / already, 甦 revive, 瀑 waterfall (large),
   憫 pity, 褌 loincloth, 俎 cutting board, 瓢 gourd, 梵 Sanskrit / temple bell, 禊 ritual washing,
-  祓 purify / exorcise, 涅 nirvana (first kanji), 槃 nirvana (second kanji), 恫 threaten, 慟 wail / grieve deeply,
-  懊 anguish, 邂 encounter (first), 逅 encounter (second), 傀 puppet (first kanji), 儡 puppet (second kanji),
-  雹 hail, 囀 chirp / twitter, 滓 dregs / residue, 趨 trend / tendency, 攫 snatch away, 腑 internal organs,
+  祓 purify / exorcise, 涅 nirvana, 槃 nirvana, 恫 threaten, 慟 wail / grieve deeply,
+  懊 anguish, 邂 chance encounter, 逅 chance encounter, 傀 puppet, 儡 puppet,
+  雹 hail, 囀 chirp / warble, 滓 dregs / residue, 趨 trend / tendency, 攫 snatch away, 腑 internal organs,
   逡 hesitate / waver, 矜 pride / dignity, 猜 suspicion / distrust, 悄 dejected, 靖 peaceful (Yasukuni), 庄 manor / village,
   禄 stipend, 輔 assist, 蕊 stamen / pistil, 釉 glaze (pottery), 曾 once / formerly, 愈 more and more, 吃 stutter,
   牡 male (animal), 牝 female (animal), 盃 sake cup, 韮 garlic chives, 笠 straw hat / lampshade, 鞘 sheath / scabbard,
   頸 neck, 廟 mausoleum, 曙 daybreak, 粟 millet, 胚 embryo, 暢 fluent, 爺 old man, 叢 thicket / book series,
   鰻 eel, 鯖 mackerel, 鰯 sardine, 鱈 cod, 燕 swallow (bird), 鶯 bush warbler, 鴎 seagull, 鳶 kite (bird), 蛾 moth, 蠅 fly (insect),
-  薔 rose (first kanji), 薇 rose (second kanji), 筍 bamboo shoot, 蒡 burdock root, 檸 lemon (first kanji), 檬 lemon (second kanji),
-  醂 mirin (sweet sake), 麹 koji mold, 珈 coffee (first kanji), 琲 coffee (second kanji), 厨 kitchen, 鋏 scissors, 樽 barrel / cask,
+  薔 rose, 薇 rose, 筍 bamboo shoot, 蒡 burdock root, 檸 lemon, 檬 lemon,
+  醂 mirin (sweet sake), 麹 koji mold, 珈 coffee, 琲 coffee, 厨 kitchen, 鋏 scissors, 樽 barrel / cask,
   臍 navel, 皺 wrinkle, 膿 pus, 腋 armpit, 痣 bruise / birthmark, 煤 soot, 蠍 scorpion, 藪 bush / undergrowth,
   鎧 suit of armor, 槍 spear / lance, 雫 drop (of liquid), 淋 lonely, 頷 nod, 訊 ask / question, 啄 peck (birds),
   憑 possess (spirits), 痰 phlegm, 倶 together / club, 侠 chivalry, 其 that (old spelling), 迄 until, 於 at / in (old word),
   凪 calm (of the sea), 柊 holly, 檜 hinoki cypress, 菱 diamond shape, 徨 wander about, 霰 hailstones / graupel,
   靄 mist / haze, 梟 owl, 犀 rhinoceros, 黴 mold (fungus), 姜 ginger, 椒 pepper, 跨 straddle / step over,
   縋 cling to, 碌 decent / proper, 忽 suddenly / in no time, 尤 reasonable / most, 窄 narrow / shrink, 燻 smoke (food),
-  掠 graze / skim past, 抉 gouge out, 捩 twist / wrench, 躱 dodge, 恰 just as / exactly, 饂 udon (first kanji), 飩 udon (second kanji),
+  掠 graze / skim past, 抉 gouge out, 捩 twist / wrench, 躱 dodge, 恰 just as / exactly, 饂 udon, 飩 udon,
   箒 broom, 嘔 vomit, 踵 heel, 暈 dizzy / halo, 箪 chest of drawers, 笥 clothes chest, 躓 stumble, 蹲 crouch / squat,
-  憚 hesitate / be afraid, 蜻 dragonfly (first), 蛉 dragonfly (second), 蟷 mantis (first kanji), 螂 mantis (second kanji),
+  憚 hesitate / be afraid, 蜻 dragonfly, 蛉 dragonfly, 蟷 mantis, 螂 mantis,
   滲 seep / blur, 逞 sturdy / robust, 罠 trap / snare, 鋸 saw (tool), 梳 comb (verb), 掬 scoop with hands, 捲 roll up / turn over,
-  糞 excrement, 瘤 lump / bump, 贋 counterfeit, 徘 loiter (first kanji), 徊 loiter (second kanji), 蠣 oyster, 蒟 konjac (first kanji),
-  蒻 konjac (second kanji), 噎 choke on, 拵 make / prepare`;
+  糞 excrement, 瘤 lump / bump, 贋 counterfeit, 徘 loiter, 徊 loiter, 蠣 oyster, 蒟 konjac,
+  蒻 konjac, 噎 choke on, 拵 make / prepare,
+  鮫 shark, 茹 boil (in hot water), 惹 attract / charm, 仇 foe / revenge, 昏 dusk / unconscious, 掟 law / code, 煉 brick / refine, 隕 meteorite, 彗 comet,
+  琥 amber, 珀 amber, 雁 wild goose, 鮎 sweetfish (ayu), 鯵 horse mackerel, 蛤 clam, 蝙 bat (animal), 蝠 bat (animal), 蜥 lizard, 蜴 lizard, 肛 anus,
+  脛 shin (of the leg), 誹 slander, 謗 slander, 戮 slaughter, 晰 clear / lucid, 裔 descendant, 逢 meet / rendezvous, 只 just / free of charge, 鮑 abalone,
+  蝦 shrimp / prawn, 鷺 heron, 雉 pheasant, 菫 violet (flower), 肋 rib, 涜 blasphemy / defile, 挽 grind / saw, 醍 real pleasure, 醐 real pleasure,
+  宥 soothe / appease, 仄 faint, 偲 recollect fondly, 聳 tower / rise high, 窪 hollow / sunken, 靡 flutter / yield to, 撼 shake, 蜃 mirage,
+  寵 favor / affection, 讃 praise, 焉 end, 杭 stake / post, 函 box / post (a letter), 套 conventional / cover, 闊 broad, 巷 the streets / public, 凱 triumph,
+  妓 geisha, 曰 say / according to, 俄 sudden, 揆 uprising, 淹 make (tea or coffee), 壕 trench, 洩 leak, 樺 birch, 痔 hemorrhoids, 咀 chew, 嚼 chew, 朦 hazy / dim,
+  橙 orange (color), 蕪 turnip, 鳳 phoenix, 凰 phoenix, 囮 decoy / bait, 庵 hermitage / hut, 罫 ruled line`;
 
 /* Kanji the source does not have: readings, components, example words. */
 const own = (kun, on, parts, ...words) => ({ kun, on, parts, words: words.map((w) => w.split("|")) });
@@ -59,7 +67,7 @@ const OWN = {
   蠅: own("はえ", "ヨウ", "虫黽", "蠅|はえ|fly", "蠅叩き|はえたたき|fly swatter"),
   薔: own("-", "ショウ", "艹回", "薔薇|ばら|rose", "薔薇色|ばらいろ|rose-colored"),
   薇: own("ぜんまい", "ビ", "艹微", "薔薇|ばら|rose", "薔薇園|ばらえん|rose garden"),
-  筍: own("たけのこ", "ジュン", "竹旬", "筍|たけのこ|bamboo shoot", "筍ご飯|たけのこごはん|rice with bamboo shoots"),
+  筍: own("たけのこ", "ジュン", "竹旬", "筍|たけのこ|bamboo shoot"),
   蒡: own("-", "ボウ", "艹旁", "牛蒡|ごぼう|burdock root"),
   檸: own("-", "ドウ ネイ", "木寧", "檸檬|レモン|lemon"),
   檬: own("-", "モウ", "木蒙", "檸檬|レモン|lemon"),
@@ -106,7 +114,7 @@ const OWN = {
   椒: own("-", "ショウ", "木叔", "胡椒|こしょう|pepper", "山椒|さんしょう|Japanese pepper"),
   跨: own("また.ぐ またが.る", "コ", "足夸", "跨ぐ|またぐ|to step over", "跨がる|またがる|to straddle"),
   縋: own("すが.る", "ツイ", "糸追", "縋る|すがる|to cling to", "縋り付く|すがりつく|to cling tightly to"),
-  碌: own("-", "ロク", "石录", "碌でもない|ろくでもない|good-for-nothing", "碌に|ろくに|hardly, not properly"),
+  碌: own("-", "ロク", "石录", "碌に|ろくに|hardly, not properly", "碌でもない|ろくでもない|good-for-nothing"),
   忽: own("たちま.ち", "コツ", "勿心", "忽ち|たちまち|in an instant", "忽然|こつぜん|all of a sudden"),
   尤: own("もっと.も", "ユウ", "尤", "尤も|もっとも|reasonable; however", "尤もらしい|もっともらしい|plausible"),
   窄: own("すぼ.む すぼ.める", "サク", "穴乍", "狭窄|きょうさく|narrowing, stenosis", "窄める|すぼめる|to make narrower"),
@@ -123,7 +131,7 @@ const OWN = {
   踵: own("かかと", "ショウ", "足重", "踵|かかと|heel"),
   暈: own("かさ ぼか.す", "ウン", "日軍", "眩暈|めまい|dizziness", "暈す|ぼかす|to blur"),
   箪: own("-", "タン", "竹単", "箪笥|たんす|chest of drawers", "瓢箪|ひょうたん|gourd"),
-  笥: own("け", "ス シ", "竹司", "箪笥|たんす|chest of drawers"),
+  笥: own("-", "ス シ", "竹司", "箪笥|たんす|chest of drawers"),
   躓: own("つまず.く", "チ", "足質", "躓く|つまずく|to stumble", "躓き|つまずき|a stumble, a setback"),
   蹲: own("うずくま.る", "ソン", "足尊", "蹲る|うずくまる|to crouch, to squat"),
   憚: own("はばか.る", "タン", "忄單", "憚る|はばかる|to hesitate, to be afraid of", "忌憚|きたん|reserve"),
@@ -148,12 +156,71 @@ const OWN = {
   蒻: own("-", "ニャク", "艹弱", "蒟蒻|こんにゃく|konjac"),
   噎: own("む.せる", "エツ", "口壱", "噎せる|むせる|to choke on, to cough"),
   拵: own("こしら.える", "ソン", "扌存", "拵える|こしらえる|to make, to prepare", "腹拵え|はらごしらえ|eating before a task"),
+  鮫: own("さめ", "-", "魚交", "鮫|さめ|shark"),
+  茹: own("ゆ.でる", "-", "艹如", "茹でる|ゆでる|to boil (vegetables, eggs)"),
+  惹: own("ひ.く", "ジャク", "若心", "惹かれる|ひかれる|to be charmed by", "惹く|ひく|to attract"),
+  隕: own("-", "イン", "阝員", "隕石|いんせき|meteorite"),
+  珀: own("-", "ハク", "王白", "琥珀|こはく|amber", "琥珀色|こはくいろ|amber color"),
+  雁: own("かり", "ガン", "厂亻隹", "雁|がん|wild goose"),
+  鮎: own("あゆ", "-", "魚占", "鮎|あゆ|sweetfish"),
+  鯵: own("あじ", "-", "魚参", "鯵|あじ|horse mackerel", "真鯵|まあじ|Japanese horse mackerel"),
+  蛤: own("はまぐり", "-", "虫合", "蛤|はまぐり|hard clam"),
+  蝙: own("-", "ヘン", "虫扁", "蝙蝠|こうもり|bat", "蝙蝠傘|こうもりがさ|(black) umbrella"),
+  蝠: own("-", "フク", "虫畐", "蝙蝠|こうもり|bat", "蝙蝠傘|こうもりがさ|(black) umbrella"),
+  蜥: own("-", "セキ", "虫析", "蜥蜴|とかげ|lizard"),
+  蜴: own("-", "エキ", "虫易", "蜥蜴|とかげ|lizard"),
+  肛: own("-", "コウ", "月工", "肛門|こうもん|anus"),
+  脛: own("すね", "ケイ", "月圣", "脛|すね|shin", "脛骨|けいこつ|shinbone"),
+  誹: own("そし.る", "ヒ", "言非", "誹謗|ひぼう|slander", "誹る|そしる|to slander"),
+  謗: own("そし.る", "ボウ", "言旁方", "誹謗|ひぼう|slander", "誹謗中傷|ひぼうちゅうしょう|slander, defamation"),
+  戮: own("-", "リク", "羽戈", "殺戮|さつりく|slaughter, massacre"),
+  晰: own("-", "セキ", "日析斤", "明晰|めいせき|clear, lucid"),
+  裔: own("-", "エイ", "衣冏", "末裔|まつえい|descendant", "後裔|こうえい|descendant"),
+  逢: own("あ.う", "ホウ", "辶夆", "逢う|あう|to meet", "逢瀬|おうせ|lovers' meeting"),
+  只: own("ただ", "-", "口八", "只今|ただいま|just now; I'm home!", "只|ただ|free of charge"),
+  鮑: own("あわび", "-", "魚包", "鮑|あわび|abalone"),
+  蝦: own("えび", "カ", "虫叚", "蝦|えび|shrimp, prawn", "蝦夷|えぞ|Ezo (old Hokkaido)"),
+  鷺: own("さぎ", "-", "路鳥足", "鷺|さぎ|heron", "白鷺|しらさぎ|white heron"),
+  雉: own("きじ", "-", "矢隹", "雉|きじ|pheasant"),
+  菫: own("すみれ", "-", "艹堇", "菫|すみれ|violet", "菫色|すみれいろ|violet (color)"),
+  肋: own("あばら", "ロク", "月力", "肋骨|ろっこつ|rib"),
+  涜: own("けが.す", "トク", "氵売", "冒涜|ぼうとく|blasphemy, desecration"),
+  挽: own("ひ.く", "バン", "扌免", "挽回|ばんかい|recovery (of lost ground)", "挽肉|ひきにく|minced meat"),
+  醍: own("-", "ダイ", "酉是", "醍醐味|だいごみ|the real pleasure (of)"),
+  仄: own("ほの.か", "-", "厂人", "仄か|ほのか|faint", "仄めかす|ほのめかす|to hint at"),
+  聳: own("そび.える", "ショウ", "従耳", "聳える|そびえる|to tower, to rise high"),
+  窪: own("くぼ.む", "-", "穴氵圭", "窪み|くぼみ|hollow, dent", "窪地|くぼち|hollow (in the ground)"),
+  靡: own("なび.く", "ビ", "麻非", "靡く|なびく|to flutter; to yield to", "風靡|ふうび|taking (the world) by storm"),
+  撼: own("-", "カン", "扌感心", "震撼|しんかん|shock, shaking"),
+  蜃: own("-", "シン", "辰虫", "蜃気楼|しんきろう|mirage"),
+  寵: own("-", "チョウ", "宀竜", "寵愛|ちょうあい|favor, affection", "恩寵|おんちょう|grace"),
+  讃: own("-", "サン", "言賛貝", "讃美|さんび|praise", "讃歌|さんか|song of praise"),
+  函: own("はこ", "カン", "凵水", "投函|とうかん|posting a letter", "函館|はこだて|Hakodate (city)"),
+  套: own("-", "トウ", "大長", "常套句|じょうとうく|stock phrase", "外套|がいとう|overcoat"),
+  闊: own("-", "カツ", "門活舌", "迂闊|うかつ|careless", "闊歩|かっぽ|striding along"),
+  巷: own("ちまた", "コウ", "共己", "巷|ちまた|the streets, the public", "巷間|こうかん|around town"),
+  凱: own("-", "ガイ", "豈几", "凱旋|がいせん|triumphant return", "凱旋門|がいせんもん|triumphal arch"),
+  妓: own("-", "ギ コ", "女支", "舞妓|まいこ|apprentice geisha", "芸妓|げいぎ|geisha"),
+  曰: own("いわ.く", "-", "日", "曰く|いわく|according to; to say"),
+  俄: own("にわか", "ガ", "亻我", "俄雨|にわかあめ|rain shower", "俄然|がぜん|suddenly"),
+  揆: own("-", "キ", "扌癸", "一揆|いっき|(peasant) uprising"),
+  淹: own("い.れる", "-", "氵奄", "淹れる|いれる|to make (tea, coffee)"),
+  壕: own("-", "ゴウ", "土豪", "塹壕|ざんごう|trench", "防空壕|ぼうくうごう|air-raid shelter"),
+  洩: own("も.れる も.らす", "エイ", "氵曳", "漏洩|ろうえい|leak (of information)", "洩れる|もれる|to leak"),
+  樺: own("かば", "カ", "木華", "白樺|しらかば|white birch"),
+  咀: own("-", "ソ", "口且", "咀嚼|そしゃく|chewing"),
+  嚼: own("-", "シャク", "口爵", "咀嚼|そしゃく|chewing"),
+  朦: own("-", "モウ", "月蒙", "朦朧|もうろう|hazy, dim"),
+  蕪: own("かぶ", "ブ", "艹無", "蕪|かぶ|turnip"),
+  凰: own("-", "オウ", "几皇王", "鳳凰|ほうおう|phoenix"),
+  囮: own("おとり", "-", "囗化", "囮|おとり|decoy", "囮捜査|おとりそうさ|undercover sting"),
+  庵: own("いおり", "アン", "广奄", "庵|いおり|hermitage, hut", "沢庵|たくあん|pickled radish"),
 };
 
 /* Rare or outdated readings are left out. */
-const KUN = `頗 すこぶ.る, 爺 じじ, 廟 -, 也 なり, 稟 -, 昌 -, 芥 -, 羹 -, 醇 -, 劫 -, 駿 -, 庄 -, 鞠 まり, 綾 あや, 佃 つくだ, 桐 きり, 咄 -, 伽 とぎ, 鋲 -, 稜 -, 滓 かす, 截 -, 瓢 -,
-  殆 ほとん.ど, 悉 ことごと.く, 之 これ, 此 これ この, 乃 -, 輔 -, 愈 いよいよ, 吃 ども.る`;
-const ON = `也 ヤ, 淀 デン, 佃 デン, 杞 キ, 桐 トウ, 伽 ガ, 駿 シュン, 輔 ホ, 截 セツ, 劫 コウ ゴウ, 乃 ナイ, 慧 ケイ エ, 曾 ソウ`;
+const KUN = `頗 すこぶ.る, 爺 じじ, 廟 -, 也 なり, 稟 -, 昌 -, 芥 あくた, 羹 -, 醇 -, 劫 -, 駿 -, 庄 -, 鞠 まり, 綾 あや, 佃 つくだ, 桐 きり, 咄 -, 伽 とぎ, 鋲 -, 稜 -, 滓 かす, 截 -, 瓢 -,
+  殆 ほとん.ど, 悉 ことごと.く, 之 これ, 此 これ この, 乃 -, 輔 -, 愈 いよいよ, 吃 ども.る, 昏 -, 煉 -, 宥 なだ.める, 焉 -, 鳳 -`;
+const ON = `也 ヤ, 淀 デン, 佃 デン, 杞 キ, 桐 トウ, 伽 ガ, 駿 シュン, 輔 ホ, 截 セツ, 劫 コウ ゴウ, 乃 ナイ, 慧 ケイ エ, 曾 ソウ, 昏 コン, 掟 -, 杭 -`;
 const WORDS = {
   迦: [["釈迦", "しゃか", "Shakyamuni, the Buddha"]], 嚥: [["誤嚥", "ごえん", "swallowing the wrong way"], ["嚥下", "えんげ", "swallowing"]],
   廻: [["輪廻", "りんね", "cycle of rebirth"], ["廻る", "まわる", "to go around"]], 婉: [["婉曲", "えんきょく", "indirect, roundabout"]],
@@ -180,17 +247,21 @@ const WORDS = {
   蕩: [["蕩ける", "とろける", "to melt, to be enchanted"], ["放蕩", "ほうとう", "dissipation"]], 截: [["直截", "ちょくせつ", "direct, frank"], ["截断", "せつだん", "cutting off"]],
   乃: [["乃至", "ないし", "from … to; or"]], 已: [["已むを得ない", "やむをえない", "unavoidable"]], 俎: [["俎板", "まないた", "cutting board"], ["俎上", "そじょう", "(on) the chopping block"]],
   瓢: [["瓢箪", "ひょうたん", "gourd"]], 恫: [["恫喝", "どうかつ", "threat, intimidation"]], 邂: [["邂逅", "かいこう", "chance encounter"]], 逅: [["邂逅", "かいこう", "chance encounter"]],
-  腑: [["腑に落ちない", "ふにおちない", "to not make sense"], ["五臓六腑", "ごぞうろっぷ", "the internal organs"]],
   悄: [["悄然", "しょうぜん", "dejected"], ["悄気る", "しょげる", "to be dispirited"]], 靖: [["靖国神社", "やすくにじんじゃ", "Yasukuni Shrine"]],
   輔: [["輔佐", "ほさ", "support, assistance"]], 愈: [["愈々", "いよいよ", "more and more, at last"]], 吃: [["吃音", "きつおん", "stuttering"], ["吃驚", "びっくり", "surprise"]],
   憫: [["不憫", "ふびん", "pitiful"], ["憐憫", "れんびん", "pity, compassion"]], 鞍: [["鞍", "くら", "saddle"], ["鞍馬", "あんば", "pommel horse"]],
 };
 /* Kanji too close in meaning to stand beside each other as answers. */
-const CLOSE = `殆粗凡 悉皆全総斉 頗甚極 之此其是 淀滞沈 菖蒲 菩薩 袈裟 硯墨 茜緋朱丹赤紅 槌杵 稜峰嶺峻 鞠球玉 佃田畑 撥弾排 托盆皿 婉迂佳 扁平 贔屓 羹汁
+const CLOSE = `殆粗凡 悉皆全総斉 頗甚極 之此其是 淀滞沈 菖蒲 菩薩 袈裟  茜緋朱丹赤紅 槌杵 稜峰嶺峻 鞠球玉 佃田畑 撥弾排 托盆皿 婉迂佳 扁平 贔屓 羹汁
   竄偽妄 烹煮炊焼焙炙炒煎 廻回巡周旋斡環 瞰俯眺 剽盗窃 註注釈 虔謹恭敬 蛹繭 肴膳 軋擦摩 僭傲驕越 贖償賠 劫永久 嚢袋 瞞騙欺詐偽 醇熟 爬這 咤叱喝罵怒 獰猛暴 彿似肖彷 穿貫突掘履着 穣豊 茅葦藁 灌漑注
   嚥呑飲 杞憂 猾狡 懺悔 賤卑俗 咄嗟瞬即忽急 琢磋磨研敲錬 葺屋覆 嵩量積累 伽寺刹 諷刺皮 驕傲慢 蹂躙踏 綾織錦柄紋 駿馬騎 昌栄隆繁盛 慧智賢聡哲 綜総統合纏混 蕩溶融 諫戒諭警忠 叛逆反背 截切断裁斬 諒承諾了解 乃又或 已止既
   甦蘇還復 瀑滝 憫憐哀慈 俎板 瓢瓜 梵鐘 禊祓清浄 涅槃 恫脅嚇迫 慟哭嘆泣悼 懊悩悶煩苦 邂逅遭遇 傀儡 雹霰雪 囀鳴 滓屑残 趨傾向 攫奪掴捕拉 腑臓 逡躊躇憚迷 矜誇誉 猜疑 悄寂萎 庄荘村 禄俸給賃 輔助佐補援扶 釉艶 曾昔故既 愈益更増 牡雄男 牝雌女
-  盃杯酌 笠帽傘 頸首喉 廟陵墓霊 曙暁旦朝昭 粟穀麦米稲 胚胎 爺翁老婆 叢藪茂林 鯖鰯鱈鰻鮪鰹鮭鯛鯉 燕鶯鴎鳶鷹鷲鳩雀鴨 凧鳶 蛾蝶 薔薇 檸檬 醂酢 麹黴菌酵 珈琲 厨炊 樽桶槽 膿瘍 痣斑 鎧甲冑兜 槍矛 雫滴露 淋寂孤侘 頷肯 訊問尋聞質 啄食喰 憑祟 倶共 侠勇 迄至 凪穏静 徨彷漂浪 靄霞霧朧曇 姜椒 跨越 縋頼執 忽急頓 尤最 窄狭縮
-  燻煙 掠擦 抉掘削 捩捻拗曲 躱避逃 恰丁 饂飩 箒掃 嘔吐 踵脚足 暈眩 箪笥棚 躓転倒 蹲跪屈 憚遠怖 蜻蛉 蟷螂 滲漏染浸 逞健壮剛毅丈 罠陥 鋸刃 梳櫛 掬汲酌 捲巻転翻 糞便尿 瘤腫塊 贋偽模 徘徊徨彷 蒟蒻 噎詰 拵作造製`;
+  盃杯酌 笠帽傘 頸首喉 廟陵墓霊 曙暁旦朝昭 粟穀 胚胎 爺翁老婆 叢藪茂林   凧鳶  薔薇 檸檬  麹黴菌酵 珈琲 厨炊 樽桶槽 膿瘍 痣斑 鎧甲冑兜 槍矛 雫滴露 淋寂孤侘 頷肯 訊問尋聞質 啄食喰 憑祟 倶共 侠勇 迄至 凪穏静 徨彷漂浪 靄霞霧朧曇 姜椒 跨越 縋頼執 忽急頓 尤最 窄狭縮
+  燻煙 掠擦 抉掘削 捩捻拗曲 躱避逃 恰丁 饂飩 箒掃 嘔吐 踵足 暈眩 箪笥棚 躓転倒 蹲跪屈 憚遠怖 蜻蛉 蟷螂 滲漏染浸 逞健壮剛毅丈 罠陥 鋸刃 梳櫛 掬汲酌 捲巻転翻 糞便尿 瘤腫塊 贋偽模 徘徊徨彷 蒟蒻 噎詰 拵作造製
+  腸腑 擦掻 蕾萌 揉捏 茅葺 陀迦 穣穫 擢摘撰 攫拐 腱筋 娩誕 嗚泣 呟囀 庇護衛 剪斬截 貰享 恰如 忽勃 蒼紺藍 芥塵屑埃 怯惧虞畏憚 謳唄謡 迂廻 覗視 儲潤 錯綜 釘鋲 綺絹 溢湧
+  托鉢 鍾洞窟 虔篤 猜惑 逼挨 狛獅狗 牌碑 恍悦 抉彫 稀乏 掠奪攫 賽奉献捧 悶憂 慟哭哀 訊諮 垢塵穢 爛腐 昂隆 噎窒 溜淀
+  茹煮沸炊 惹魅引誘 仇敵恨讐怨 昏暮晩宵暗冥 掟則規律法戒 煉練錬 隕落墜 蛤貝鮑 誹謗罵侮嘲毀 戮殺 晰明瞭昭析 裔孫嗣 逢会遇遭邂逅 只唯但 涜汚穢辱 宥慰赦許寛 仄淡微幽朧朦 偲慕懐憶
+  聳嵩高 窪凹陥 靡揺 撼振震揺 寵愛恵恩 讃褒誉賛称謳 焉終末了 杭柱棒 函箱 闊広寛 巷街町 凱勝 曰云言 俄突急頓忽 淹煎 壕堀溝 洩漏 咀嚼噛 朦朧曖昧霞茫 橙柑 囮餌 庵舎荘 罫線
+  脛足脚腿 肋骨胸 肛尻 彗星 挽臼 套蓋 托託 宣曰 窪洞窟 堕隕陥 剖剪裁 瞰覧 咥咀嚼 喰咀嚼 葱韮 鯖鯵 淹漬浸 阿陀迦薩 至赴`;
 
 module.exports = { level: "n1", meanings: MEANINGS, own: OWN, kun: KUN, on: ON, words: WORDS, close: CLOSE };

@@ -1,0 +1,297 @@
+"use strict";
+module.exports = ({ test, makePage, read }) => {
+const DAY = 864e5, NOON = new Date(2027, 0, 4, 12).getTime(), KEY = "kanjiDuelProgress";
+const LEVELS = ["n5", "n4", "n3", "n2", "n1"];
+/* A page whose calendar the test turns: p.day(3) = three days after the start. */
+function page(options) {
+  const p = makePage(options); let at = 0;
+  p.day = (n) => { at = n; };
+  p.Clock.now = () => NOON + at * DAY;
+  p.get = (k) => p.KANJI.find((x) => x.k === k);
+  p.of = (level) => p.KANJI.filter((x) => x.lvl === level);
+  return p;
+}
+/* Plays a run of n questions; right(q, i) says how each is answered. -> the questions with their status before */
+function run(p, levels, right, n = 22) {
+  const all = [...new Set([].concat(levels))];
+  p.Picker.startRun(all);
+  return Array.from({ length: n }, (_, i) => {
+    const q = p.Picker.next(Array.isArray(levels) && levels.length > 1 ? [levels[Math.min(levels.length - 1, Math.floor(i * levels.length / n))]] : all);
+    const was = p.Progress.status(q.x.k), due = p.Progress.isDue(q.x.k), ok = right({ ...q, was }, i);
+    p.Progress.record(q.x.k, ok, q.kind);
+    return { ...q, was, due, ok };
+  });
+}
+const entry = (more) => ({ level: 1, right: 1, wrong: 0, seen: 1, day: 0, due: 0, miss: "", ...more });
+
+/* ---------------- Answers ---------------- */
+test("meaning and kanji questions: one right answer, never two, look-alikes only where there are enough", (ok, is) => {
+  const p = page();
+  for (const [a, b] of ["思考", "小少", "右正", "店屋", "夜夕", "取受", "強力"]) ok(p.sameMeaning(p.get(a), p.get(b)) && p.sameMeaning(p.get(b), p.get(a)), `${a} and ${b} count as different`);
+  ok(!p.sameMeaning(p.get("売"), p.get("買")), "売 and 買 should be allowed together");
+  ok(p.looksAlike(p.get("待"), p.get("持")), "待 and 持 share a component");
+  let few = 0, asked = 0;
+  for (const level of LEVELS) for (const x of p.of(level)) {
+    const like = p.of(level).filter((y) => y !== x && !p.sameMeaning(x, y) && p.looksAlike(x, y)).length;
+    for (const alike of [0, 1, 2]) for (const kind of ["meaning", "kanji"]) {
+      const a = p.buildAnswers({ x, kind, word: null }, [level], alike), wrong = a.filter((o) => !o.right).map((o) => o.x);
+      ok(a.length === 3 && wrong.length === 2 && new Set(a.map((o) => o.text)).size === 3, `${x.k}: not three different answers`);
+      ok(a.find((o) => o.right).x === x && a.every((o) => o.text === (kind === "kanji" ? o.x.k : o.x.m) && o.lang === (kind === "kanji" ? "ja" : "en")), `${x.k}: odd ${kind} answers`);
+      ok(wrong.every((y) => !p.sameMeaning(x, y) && y.lvl === level) && !p.sameMeaning(...wrong), `${x.k}: ${wrong.map((y) => y.k)} not clearly wrong`);
+      asked++;
+      if (wrong.filter((y) => p.looksAlike(x, y)).length < Math.min(kind === "kanji" ? Math.max(1, alike) : alike, Math.floor(like / 4))) few++;
+    }
+  }
+  ok(few < asked / 100, `${few} of ${asked} questions with too few look-alikes`);     // now and then two look-alikes mean the same
+});
+test("no kanji always shows the same three buttons", (ok) => {
+  const p = page();
+  for (const level of LEVELS) for (const x of p.of(level)) for (const alike of [1, 2]) {
+    const seen = new Set();
+    for (let i = 0; i < 12 && seen.size < 5; i++) p.buildAnswers({ x, kind: "meaning", word: null }, [level], alike).forEach((o) => { if (!o.right) seen.add(o.x.k); });
+    ok(seen.size >= 5, `${x.k} with ${alike} look-alikes: only ${[...seen].join("")}`);
+  }
+});
+test("reading questions: a fair word, and wrong readings that fit but are never valid", (ok) => {
+  const other = new Function(read("kanji.js") + ';return typeof OTHER_READINGS === "undefined" ? {} : OTHER_READINGS;')();
+  const p = page(), valid = new Map(), rank = (k) => LEVELS.indexOf(p.get(k).lvl);
+  for (const [w, r] of p.KANJI.flatMap((x) => x.w)) valid.set(w, [...(valid.get(w) || []), r]);
+  for (const [w, more] of Object.entries(other)) valid.set(w, [...(valid.get(w) || []), ...more]);
+  /* the plain readings of two kanji put together: 寒気 is also かんき, whether a list says so or not */
+  const hira = (r) => r.split(".")[0].replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 96));
+  const built = (w) => (/^[一-鿿]{1,2}$/.test(w) ? Array.from(w).reduce((all, k) => all.flatMap((a) => [...p.get(k).kun, ...p.get(k).on].map((r) => a + hira(r))), [""]) : []);
+  ok(built("寒気").includes("かんき"), "寒気 put together");
+  let without = 0, off = 0, odd = 0, n = 0;
+  for (const x of p.KANJI) {
+    const word = p.readingWord(x);
+    if (!word) { without++; continue; }
+    ok(x.w.includes(word) && Array.from(word[0]).every((c) => !/[一-鿿]/.test(c) || rank(c) <= rank(x.k)), `${x.k}: ${word[0]} has a harder kanji`);
+    const a = p.buildAnswers({ x, kind: "reading", word }, [x.lvl], 1), tail = word[0].match(/[ぁ-ん]*$/)[0].slice(-1);
+    ok(a.length === 3 && new Set(a.map((o) => o.text)).size === 3 && a.filter((o) => o.right).length === 1, `${word[0]}: not three different readings`);
+    ok(a.find((o) => o.right).text === word[1], `${word[0]}: right answer`);
+    for (const o of a) if (!o.right) {
+      n++;
+      ok(!valid.get(word[0]).includes(o.text), `${word[0]} is also read ${o.text}`);
+      ok(o.lang === "ja" && o.word[1] === o.text && o.x.w.some((w) => w[0] === o.word[0]), `${word[0]}: ${o.text} belongs to no word`);
+      ok(!built(word[0]).includes(o.text), `${word[0]} may also be read ${o.text}`);
+      if (Math.abs(o.text.length - word[1].length) > 2) off++;
+      if (tail && !o.text.endsWith(tail)) odd++;
+    }
+  }
+  ok(without < 40, `${without} kanji without a fair word`);
+  ok(off < n / 100, `${off} of ${n} wrong readings much longer or shorter`);
+  ok(odd < n / 200, `${odd} of ${n} wrong readings end in other kana than the word`);
+});
+
+/* ---------------- Levels and days ---------------- */
+test("a kanji climbs only on days it is due, rests longer each time, and is known after two days", (ok, is) => {
+  const p = page(), P = p.Progress, e = () => P.kanji["日"];
+  is(P.status("日"), "new", "untouched");
+  P.record("日", true); P.record("日", true); P.record("日", true);
+  is(P.status("日"), "learning", "right three times on one day"); is(e().level, 1, "level after one day");
+  const rests = [], kinds = []; let day = 0;
+  while (rests.length < 7) {
+    const rest = e().due - p.today(); rests.push(rest);
+    p.day(day + rest - 1); ok(!P.isDue("日"), `due a day too early after ${rest}`);
+    p.day(day += rest); ok(P.isDue("日"), `not due after ${rest} days`);
+    kinds.push(p.question(p.get("日")).kind);
+    P.record("日", true); is(P.status("日"), "known", "right on another day");
+  }
+  is(rests.join(), "1,3,7,16,35,90,90", "days of rest");
+  is(kinds.join(), "meaning,reading,kanji,reading,kanji,meaning,meaning", "kinds of question");
+});
+test("the day changes at four in the morning", (ok, is) => {
+  const p = page(), at = (h) => { p.Clock.now = () => new Date(2027, 0, 5, h).getTime(); return p.today(); };
+  is(at(3), at(0), "midnight to three"); is(at(5) - at(3), 1, "three to five"); is(at(23), at(5), "five to eleven at night");
+});
+test("still known after a long break: the next rest is longer than the break", (ok) => {
+  const p = page(), P = p.Progress;
+  P.record("日", true); p.day(20); P.record("日", true);
+  ok(P.kanji["日"].due - p.today() >= 20, "rest after a break of 20 days");
+});
+test("a miss is asked again in the same kind, and falls back to where that kind begins", (ok, is) => {
+  for (const [kind, back] of [["meaning", 0], ["reading", 2], ["kanji", 3]]) {
+    const p = page(), P = p.Progress, x = p.get("学");
+    P.kanji["学"] = entry({ right: 8 }); const other = p.readingWord(x);
+    P.kanji["学"] = entry({ level: 5, right: 9, day: p.today() - 40, due: p.today() });
+    const word = p.readingWord(x);
+    ok(word !== other, "学: always the same word");
+    P.record("学", false, kind);
+    is(P.status("学") + P.kanji["学"].level, "missed" + back, `after a missed ${kind}`);
+    const q = p.question(x);
+    is(q.kind, kind, "asked again"); if (kind === "reading") is(q.word, word, "the same word again");
+    P.record("学", true, kind);
+    is(P.kanji["学"].due - p.today(), 1, "put right: due tomorrow"); ok(P.status("学") !== "missed", "still missed");
+    p.day(1); is(p.question(x).kind, kind, "tomorrow");
+  }
+  const p = page(), none = p.KANJI.find((x) => !p.readingWord(x));
+  p.Progress.kanji[none.k] = entry({ level: 2 }); is(p.question(none).kind, "kanji", "no fair word: the kanji instead");
+});
+
+/* ---------------- Which kanji comes next ---------------- */
+test("a missed kanji returns after three to five others, also from the next enemy, and in the next run", (ok) => {
+  const p = page(); let back = 0;
+  const log = run(p, ["n5"], (q, i) => i % 5 !== 0 || i > 15), last = new Map();
+  log.forEach((q, i) => {
+    if (last.has(q.x.k)) { const l = last.get(q.x.k); back++; ok(!log[l].ok, `${q.x.k} repeated though it was right`); ok(i - l > 3 && i - l < 7, `${q.x.k} came back after ${i - l}`); }
+    last.set(q.x.k, i);
+  });
+  ok(back === 4, `${back} of 4 came back`);
+  const missed = run(p, ["n5"], (q, i) => i < 19, 21).filter((q) => !q.ok).map((q) => q.x.k), next = run(p, ["n5"], () => true, 6).map((q) => q.x.k);
+  ok(missed.length === 2 && missed.every((k) => next.includes(k)), `missed ${missed}, next run ${next}`);
+});
+test("due kanji first, about six new ones in between, more when little is due", (ok) => {
+  const p = page(), n2 = p.of("n2");
+  const fill = (n) => { p.Progress.kanji = {}; n2.slice(0, n).forEach((x) => { p.Progress.kanji[x.k] = entry({ wrong: 1, level: 2, day: p.today() - 3, due: p.today() }); }); };
+  const fresh = (n) => { fill(n); return run(p, ["n2"], (q) => q.was !== "new").filter((q) => q.was === "new").length; };
+  const none = fresh(0), some = fresh(22), many = fresh(60), heaps = fresh(300);
+  ok(none >= 10 && some >= 3 && some <= 6 && many >= 1 && many <= some && heaps === 1, `new ones with 0, 22, 60 and 300 due: ${[none, some, many, heaps]}`);
+  fill(22);
+  const known = run(p, ["n2"], () => true).filter((q) => q.was === "new").length;
+  ok(known > some && known <= 14, `${known} new ones when every one is known at first sight`);
+  fill(30); ok(run(p, ["n2"], () => true)[0].due, "a run starts with a due one");
+});
+test("The Ascent: every enemy asks its own level, due ones and new ones", (ok) => {
+  const p = page();
+  for (const l of LEVELS) p.of(l).slice(0, 12).forEach((x) => { p.Progress.kanji[x.k] = entry({ wrong: 1, level: 2, due: p.today() }); });
+  const count = { new: 0, due: 0 };
+  for (let r = 0; r < 10; r++) {
+    const log = run(p, LEVELS, () => true, 20);
+    log.forEach((q, i) => { ok(q.x.lvl === LEVELS[Math.floor(i / 4)], `${q.x.k} from the wrong level`); if (q.was === "new") count.new++; else if (q.due) count.due++; });
+  }
+  ok(count.new > 40 && count.due >= 55, JSON.stringify(count));
+});
+test("common kanji come before rare ones", (ok) => {
+  const p = page(), n1 = p.of("n1"); n1.forEach((x, i) => { x.f = i % 40 ? (i % 2 ? 3 : 2) : 1; });      // 43 common ones
+  ok(run(p, ["n1"], () => true).every((q) => q.x.f === 1), "a rare one in the first run");
+  run(p, ["n1"], () => true); p.day(0);
+  ok(run(p, ["n1"], () => true).filter((q) => q.was === "new").every((q) => q.x.f < 3), "a rare one before the ordinary ones");
+});
+test("a long break: the backlog shrinks, missed ones take turns with the others, nothing starves", (ok) => {
+  const p = page(), P = p.Progress;
+  p.of("n3").forEach((x, i) => { P.kanji[x.k] = entry({ wrong: 1, level: 2, seen: i, day: p.today() - 90, due: p.today() - 80 + (i % 30), miss: i % 3 ? "" : "meaning" }); });
+  const oldest = new Set(p.of("n3").filter((x) => P.kanji[x.k].due <= p.today() - 78).map((x) => x.k));
+  const first = run(p, ["n3"], () => true);
+  const hard = first.filter((q) => q.was === "missed").length;
+  ok(hard >= 9 && hard <= 13, `${hard} missed ones in the first run`);
+  const seen = new Set(first.map((q) => q.x.k));
+  for (let r = 0; r < 5; r++) run(p, ["n3"], () => true).forEach((q) => seen.add(q.x.k));
+  ok([...oldest].every((k) => seen.has(k)), "the longest waiting ones were not asked in six runs");
+  const at = P.summary("n3").due; p.day(1); run(p, ["n3"], () => true);
+  ok(at <= 360 - 6 * 21, `${at} still due`);
+});
+test("a run always has something to ask", (ok) => {
+  const p = page();
+  for (let day = 0; day < 3; day++) { p.day(day); for (let r = 0; r < 6; r++) ok(new Set(run(p, ["n5"], () => true, 26).map((q) => q.x.k)).size === 26, "a kanji twice in a run though 80 are there"); }
+  p.Picker.startRun(["n5"]);
+  for (let i = 0; i < 200; i++) ok(!!p.Picker.next(["n5"]).x, "nothing to ask");
+});
+test("who knows a level gets through it quickly", (ok, is) => {
+  const p = page(), gap = new Set(p.of("n2").filter((x, i) => i % 10 === 0).map((x) => x.k)); let runs = 0;
+  while (p.Progress.met("n2") < 435 && runs < 100) { p.day(Math.floor(runs++ / 3)); run(p, ["n2"], (q) => !gap.has(q.x.k) || q.was !== "new", 20); }
+  console.log(`      a player who knows 9 of 10 has met all N2 kanji after ${runs} runs`);
+  ok(runs <= 40, "too slow");
+  const b = page(); for (let r = 0; r < 60; r++) { b.day(Math.floor(r / 3)); run(b, ["n2"], (q, i) => q.was !== "new" || i % 2 === 0); }
+  ok(b.Progress.met("n2") < 400, "a beginner is flooded"); ok(b.Progress.summary("n2").due < 80, `${b.Progress.summary("n2").due} due for a beginner after 20 days`);
+});
+
+/* ---------------- Counting ---------------- */
+test("the summary adds up, and missed ones are listed latest first", (ok, is) => {
+  const p = page(), P = p.Progress;
+  for (const k of "日月火") P.record(k, false);
+  for (const k of "水木金") P.record(k, true);
+  P.record("月", true); p.day(1); P.record("水", true);
+  is(JSON.stringify(P.summary("n5")), JSON.stringify({ total: 80, new: 74, missed: 2, learning: 3, known: 1, due: 5 }), "N5");
+  is(P.summary().total, p.KANJI.length, "all"); is(P.met(), 6, "met"); is(P.known("n5"), 1, "known"); is(P.met("n4"), 0, "met in N4");
+  is(P.missed().map((x) => x.k).join(""), "火日", "missed");
+});
+
+/* ---------------- Storage ---------------- */
+test("progress survives a reload; damaged or blocked storage does no harm", (ok, is) => {
+  const a = page(); a.Progress.record("日", false, "reading"); a.Progress.record("月", true);
+  const b = page({ storage: a.storage });
+  is(JSON.stringify(b.Progress.kanji), JSON.stringify(a.Progress.kanji), "after a reload"); is(b.Progress.count, 2, "answers");
+  for (const bad of ["{", "null", "[]", "5", '{"kanji":5}', '{"v":2,"count":-1,"kanji":{"日":null,"月":{"level":"x","due":1e99,"miss":"constructor"},"火":[],"__proto__":{"level":3},"":{},"日本":{}}}']) {
+    const c = page({ storage: { [KEY]: bad, kanjiDuelBest: "x" } });
+    c.begin(); is(c.G.scene, "duel", `with stored ${bad}`); is(c.G.best, 0, "best streak");
+    for (let i = 0; i < 90; i++) { const q = c.Picker.next(["n5"]); c.Progress.record(q.x.k, i % 3 > 0, q.kind); }
+    ok(Object.keys(c.Progress.kanji).every((k) => Array.from(k).length === 1), "odd names got in");
+  }
+  const d = page({ blocked: true }); d.begin(); d.right(); is(d.G.streak > 0, true, "a duel with blocked storage"); is(d.Store.ok, false, "Store.ok");
+});
+test("a save from before there were days loses nothing and spreads over the coming days", (ok, is) => {
+  const p0 = page(), kanji = {}; p0.KANJI.slice(0, 900).forEach((x, i) => { kanji[x.k] = { level: i % 6, right: i % 9, wrong: i % 4, seen: i + 1 }; });
+  const p = page({ storage: { [KEY]: JSON.stringify({ count: 900, kanji }) } }), P = p.Progress; p.day(0); P.load();
+  is(P.met(), 900, "met"); is(P.count, 900, "answers"); is(P.known(), 600, "known: right twice or more before"); is(P.summary().missed, 150, "missed");
+  ok(Object.entries(kanji).every(([k, e]) => P.kanji[k].right === e.right && P.kanji[k].wrong === e.wrong && P.kanji[k].seen === e.seen), "counts changed");
+  is(P.summary().due, 20, "due on the first day");
+  for (let day = 1; day < 45; day++) { const was = P.summary().due; p.day(day); ok(P.summary().due - was <= 20, `${P.summary().due - was} more on day ${day}`); }
+  is(P.summary().due, 900, "all due in the end"); p.day(0);
+  is(p.Picker.next(["n5", "n4", "n3", "n2", "n1"]).x.k !== undefined, true, "a first question");
+  P.record("日", true); is(JSON.parse(p.storage[KEY]).v, 2, "version"); is(Object.keys(JSON.parse(p.storage[KEY]).kanji).length, 900, "saved kanji");
+});
+test("two tabs do not erase each other, and a store emptied by hand is filled again", (ok, is) => {
+  const storage = {}, a = page({ storage }), b = page({ storage });
+  a.Progress.record("日", true); b.Progress.record("月", true); a.Progress.record("火", false); b.Progress.record("日", false);
+  const c = page({ storage });
+  is(Object.keys(c.Progress.kanji).sort().join(""), [..."日月火"].sort().join(""), "kanji of both"); is(c.Progress.kanji["日"].right + c.Progress.kanji["日"].wrong, 2, "answers to 日"); is(c.Progress.count, 4, "answers");
+  a.Picker.startRun(["n5"]); is(a.Progress.status("日"), "missed", "a new run knows what the other tab did");
+  delete storage[KEY]; a.Progress.record("水", true); is(Object.keys(page({ storage }).Progress.kanji).length, 4, "after emptying the store");
+});
+test("a full store is noticed, forgets nothing in memory, and recovers", (ok, is) => {
+  const p = page(), store = p.win.localStorage, set = store.setItem; p.Progress.record("日", true);
+  store.setItem = (k, v) => { if (k === KEY) throw new Error("QuotaExceededError"); set(k, v); };
+  p.Progress.record("月", true); is(p.Store.ok, false, "full"); p.Store.set("kanjiDuelBest", "3"); is(p.Store.ok, false, "something small still fits, but progress is not saved");
+  is(p.Progress.met(), 2, "in memory"); store.setItem = set;
+  p.Progress.record("火", true); is(p.Store.ok, true, "room again"); is(page({ storage: p.storage }).Progress.met(), 3, "all saved");
+});
+test("a restored save is added, never deletes, and nonsense is refused", (ok, is) => {
+  const a = page(), b = page(); a.Progress.record("日", true); a.Progress.record("月", true); a.Progress.record("月", false);
+  b.Progress.record("月", true); b.Progress.record("火", true);
+  is(JSON.stringify(b.Progress.restore("\uFEFF" + a.Progress.text() + "\n")), '{"added":1,"updated":1}', "restored");
+  is(b.Progress.met() + b.Progress.status("月"), "3missed", "after it"); is(page({ storage: b.storage }).Progress.met(), 3, "saved");
+  is(JSON.stringify(b.Progress.restore(a.Progress.text())), '{"added":0,"updated":0}', "a second time");
+  const before = b.storage[KEY];
+  for (const bad of ["", "hello", "[1]", "{}", undefined]) { let m = ""; try { b.Progress.restore(bad); } catch (e) { m = e.message; } ok(/not a Kanji Duel save/.test(m), `${bad}: ${m}`); }
+  is(b.storage[KEY], before, "after nonsense");
+});
+test("a save of a newer version is refused and never written over", (ok, is) => {
+  for (const newer of ['{"v":3,"kanji":{"日":{"level":4}}}', '{"v":3,"cards":[1,2]}']) {
+    const p = page(); let m = ""; p.Progress.record("月", true);
+    try { p.Progress.restore(newer); } catch (e) { m = e.message; } ok(/newer/.test(m), m); is(p.Progress.met(), 1, "after the refusal");
+    const q = page({ storage: { [KEY]: newer } }); q.begin(); q.right();
+    is(q.storage[KEY], newer, "the newer save"); is(q.Store.ok, false, "Store.ok"); is(q.Progress.newer, true, "newer"); is(q.Progress.met(), 1, "plays on in memory");
+  }
+});
+test("kanji this version does not know stay in the save", (ok, is) => {
+  const p = page({ storage: { [KEY]: JSON.stringify({ v: 2, count: 5, kanji: { "𠮟": entry({ level: 3 }), "日": entry() } }) } });
+  p.Progress.record("月", true);
+  is(JSON.parse(p.storage[KEY]).kanji["𠮟"].level, 3, "the unknown kanji"); is(p.Progress.met(), 2, "met counts only known ones"); is(p.Progress.summary().total, p.KANJI.length, "total");
+});
+test("a clock that was wrong does no harm", (ok, is) => {
+  const p = page(), P = p.Progress;
+  p.day(0); P.record("日", true);
+  p.day(4000); P.record("月", true); P.record("日", true);                       // the clock runs years ahead
+  p.day(1); ok(P.isDue("月") && P.isDue("日"), "due only in years");
+  P.record("月", true); is(P.kanji["月"].due - p.today(), 3, "the usual rest again");
+  p.day(30); P.record("火", true); p.day(1); ok(P.isDue("火"), "a month ahead: due only in a month"); P.record("月", true);
+  const due = P.kanji["月"].due; p.day(-4000);                                   // and now years behind
+  ok(!!p.Picker.next(["n5"]).x, "nothing to ask"); P.summary();
+  p.day(1); is(P.kanji["月"].due, due, "a day of rest changed by looking");
+  p.day(0); ok(!P.isDue("月"), "one day back, as on a journey, makes nothing due");
+});
+test("a full save is quick to use", (ok, is) => {
+  const p = page(), P = p.Progress; let parsed = 0;
+  p.KANJI.forEach((x, i) => { P.kanji[x.k] = entry({ level: i % 7, seen: i, day: p.today(), due: p.today() + i % 9 - 3 }); });
+  P.record("日", true);
+  const parse = JSON.parse; JSON.parse = (t) => { parsed++; return parse(t); };
+  const ms = {}, time = (name, f) => { const t = process.hrtime.bigint(); for (let i = 0; i < 20; i++) f(i); ms[name] = Number(process.hrtime.bigint() - t) / 2e7; };
+  try {
+    time("record", (i) => P.record(p.KANJI[i].k, true)); time("next", () => p.Picker.next(["n1"])); time("summary", () => P.summary()); time("missed", () => P.missed());
+    time("reading", (i) => { const x = p.of("n1")[i], word = p.readingWord(x); if (word) p.buildAnswers({ x, kind: "reading", word }, ["n1"], 2); });
+  } finally { JSON.parse = parse; }
+  is(parsed, 0, "times the unchanged save was read again");
+  console.log("      ms: " + Object.entries(ms).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(", "));
+  ok(Object.values(ms).every((v) => v < 25), "too slow");
+});
+};
