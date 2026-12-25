@@ -1,6 +1,6 @@
 # 漢字決闘 · Kanji Duel
 
-A browser-based 2D turn-based dueling game, inspired by classics like *International Karate +* and *Barbarian*, in the look of old woodblock prints. You face **five enemies, one for each JLPT level from N5 to N1**, drawn at random from twenty for every run. Each one "attacks" by hurling a **kanji** — choose the correct meaning from three options to land your blow. Answer wrong, or run out of time, and the blade falls on you.
+A browser-based 2D turn-based dueling game, inspired by classics like *International Karate +* and *Barbarian*, in the look of old woodblock prints. You face **five enemies, one for each JLPT level from N5 to N1**, drawn at random from forty for every run. Each one "attacks" by hurling a **kanji** — choose the correct meaning from three options to land your blow. Answer wrong, or run out of time, and the blade falls on you.
 
 **2,148 kanji from JLPT N5 to N1.** The game remembers what you know and brings back what you miss.
 
