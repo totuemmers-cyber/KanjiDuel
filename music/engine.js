@@ -107,7 +107,7 @@ const Music = (() => {
   const ofSong = (id) => [...new Set([0, 1, 2, 3, 4].flatMap((l) => instruments(id, l)))];      // in the order they are needed
 
   /* ---------------- Recordings ---------------- */
-  const BANK = 1;                                               // raise it only when a recording has changed: players then load all 10 MB again
+  const BANK = 1;                                               // raise it only when a recording has changed: players then load all 14 MB again
   const fileOf = (name) => `music/bank/${name}.js?b=${BANK}`;
   const sounds = {}, loading = {};                              // name -> decoded notes; name -> promise
   function decode(b64) {

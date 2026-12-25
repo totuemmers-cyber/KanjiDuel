@@ -22,7 +22,7 @@ const Offline = {
     window.addEventListener("online", () => this.fetchMusic());
   },
 
-  /* All instruments, about 10 MB: one after the other, once the song of this run is there. */
+  /* All instruments, about 14 MB: one after the other, once the song of this run is there. */
   async fetchMusic() {
     if (this.ready || this.busy) return;
     this.busy = true;

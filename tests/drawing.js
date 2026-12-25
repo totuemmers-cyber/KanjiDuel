@@ -3,7 +3,7 @@ module.exports = ({ test, makePage, mark, read, root, fs, path }) => {
 /* --- the enemies --- */
 test("every level has enemies enough, each complete", (ok, is) => {
   const p = makePage(), hex = /^#[0-9a-f]{6}$/i, poses = ["idle", "coil", "dash", "strike", "follow", "hit", "win", "fall"];
-  for (const l of p.LEVELS) ok(p.FOES.filter((f) => f.level === l.id).length >= 16, `${l.id}: fewer than sixteen enemies`);
+  for (const l of p.LEVELS) ok(p.FOES.filter((f) => f.level === l.id).length >= 24, `${l.id}: fewer than 24 enemies`);
   for (const what of ["id", "name", "sub", "intro"]) is(new Set(p.FOES.map((f) => f[what])).size, p.FOES.length, "different " + what);
   for (const f of p.FOES) {
     ok(p.TEMPER[f.temper] && ["HIM", "HER", "IT"].includes(f.call) && f.size >= 0.8 && f.size <= 1.25, `${f.id}: temper, call or size`);

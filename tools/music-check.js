@@ -19,10 +19,11 @@ const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
 const { Music, SONGS } = new Function("window", "document", `${read("music/engine.js")}\n${which.map((w) => read(`music/songs/${w}.js`)).join("\n")}\nreturn { Music, SONGS };`)({}, {});
 if (which.length === 1 && SONGS[which[0]].levels) levels = levels.slice(0, SONGS[which[0]].levels);      // the title theme has only one
 const NAMES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"], name = (m) => NAMES[m % 12] + (Math.floor(m / 12) - 1);
-const HELD = new Set(["kototrem", "flute", "shinobue", "ocarina", "violin", "strings", "stringtrem", "cello", "bass", "horn", "trombone", "sho", "oboe", "bassoon", "clarinet", "trumpet", "kokyu", "glass"]);
+const HELD = new Set(["kototrem", "flute", "shinobue", "ocarina", "violin", "strings", "stringtrem", "cello", "bass", "horn", "trombone", "sho", "oboe", "bassoon", "clarinet", "trumpet", "kokyu", "glass", "organ", "recorder", "harmonica", "bowvibes", "viola", "tuba", "mutetrumpet"]);
 /* lowest and highest note that still sounds natural */
 const RANGE = { koto: [43, 86], kototrem: [48, 83], shamisen: [47, 82], flute: [59, 91], shinobue: [72, 103], ocarina: [66, 87], harp: [40, 96], pizz: [35, 86], violin: [55, 88], strings: [53, 86], stringtrem: [53, 82], stringspic: [55, 86], cello: [35, 69], cellospic: [35, 63], bass: [28, 48], horn: [41, 76], trombone: [38, 68], brass: [33, 67],
-  marimba: [38, 98], vibes: [50, 91], glock: [74, 110], sho: [45, 90], oboe: [58, 90], bassoon: [40, 74], clarinet: [48, 89], trumpet: [52, 86], tubular: [57, 79], kalimba: [56, 84], kokyu: [68, 90], glass: [73, 88], timpani: [40, 57] };
+  marimba: [38, 98], vibes: [50, 91], glock: [74, 110], sho: [45, 90], oboe: [58, 90], bassoon: [40, 74], clarinet: [48, 89], trumpet: [52, 86], tubular: [57, 79], kalimba: [56, 84], kokyu: [68, 90], glass: [73, 88], timpani: [40, 57],
+  harpsi: [33, 91], piano: [29, 100], psaltery: [66, 94], organ: [33, 88], recorder: [58, 85], harmonica: [46, 88], xylo: [64, 108], balafon: [57, 92], handchime: [56, 94], bowvibes: [54, 91], viola: [46, 83], tuba: [31, 56], mutetrumpet: [55, 85] };
 
 for (const w of which) {
   console.log(`\n${w}: ${SONGS[w].title}   instruments ${new Set([0, 1, 2, 3, 4].flatMap((l) => Music.instruments(w, l))).size}, ${(([...new Set([0, 1, 2, 3, 4].flatMap((l) => Music.instruments(w, l)))].reduce((t, i) => t + fs.statSync(path.join(root, "music/bank", i + ".js")).size, 0)) / 1e6).toFixed(1)} MB`);
