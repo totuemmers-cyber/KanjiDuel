@@ -72,10 +72,8 @@
 #titleScreen .veil{background:linear-gradient(90deg,transparent 60%,rgba(18,12,18,.35));}
 
 /* ----- enemy intro: the name falls between the two fighters ----- */
-#msgScreen[data-foe="0"]{--slab:#8f1920; --under:#120c12;}
-#msgScreen[data-foe="1"]{--slab:#1f3a63; --under:#0d1220;}
-#msgScreen[data-foe="2"]{--slab:#0f0b14; --under:#c79a3c;}
-#msgScreen[data-foe="2"][data-kind="intro"] h1{color:#f0c872;}
+#msgScreen[data-kind="intro"]{--slab:var(--foe-slab); --under:var(--foe-under);}
+#msgScreen[data-kind="intro"] h1{color:var(--foe-name);}
 #msgScreen svg[data-ink], #msgScreen .veil{display:none;}
 [data-kind="intro"] .veil{background:linear-gradient(100deg,rgba(10,7,18,.6) 38%,transparent 52%);}
 #msgScreen[data-kind="intro"] .veil, #msgScreen[data-kind="intro"] svg.band, #msgScreen[data-kind="intro"] svg.strip{display:block;}
@@ -85,7 +83,7 @@
 #msgScreen svg.strip{top:auto; bottom:0; height:max(18.5vh,112px); fill:#120c12;}
 #msgScreen.hidden svg.strip{transform:translateY(110%);}
 [data-kind="intro"] h1{left:50%; top:calc((100vh - max(18.5vh,112px)) / 2); transform:translate(-50%,-50%); font-size:min(48vh,28vw);}
-[data-kind="intro"] h1[data-len="2"]{font-size:min(37vh,24vw); letter-spacing:-.04em;}
+[data-kind="intro"] h1[data-len="2"]{font-size:min(37vh,24vw,calc((100vh - 112px) * .47)); letter-spacing:-.04em;}
 #msgScreen[data-kind="intro"].hidden h1{transform:translate(-50%,-90%);}
 [data-kind="intro"] .copy{
   left:max(3vw,env(safe-area-inset-left)); right:max(3vw,env(safe-area-inset-right)); bottom:0; height:max(16vh,98px);
@@ -95,6 +93,7 @@
 [data-kind="intro"] .btn{grid-column:3; grid-row:1 / 3;}
 [data-kind="intro"] #msgBody{grid-column:2; max-width:62ch; line-height:1.4;}
 [data-kind="intro"] .subtitle{font-size:clamp(16px,3vh,28px);}
+.subtitle .level{display:inline-block; margin-right:.7em; padding:.1em .5em .08em; background:var(--gold); color:#120c12; letter-spacing:.06em; transform:skewX(-10deg);}
 
 /* ----- victory and defeat: a page from a practice book ----- */
 .end{--text:#1a1410; --slab:#f1e6cd; --under:#b3242b;}

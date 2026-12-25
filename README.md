@@ -1,8 +1,8 @@
 # 漢字決闘 · Kanji Duel
 
-A browser-based 2D turn-based dueling game, inspired by classics like *International Karate +* and *Barbarian*, in the look of old woodblock prints. You face **three increasingly powerful warriors**. Each one "attacks" by hurling a **kanji** — choose the correct meaning from three options to land your blow. Answer wrong, or run out of time, and the blade falls on you.
+A browser-based 2D turn-based dueling game, inspired by classics like *International Karate +* and *Barbarian*, in the look of old woodblock prints. You face **five enemies, one for each JLPT level from N5 to N1**, drawn at random from twenty for every run. Each one "attacks" by hurling a **kanji** — choose the correct meaning from three options to land your blow. Answer wrong, or run out of time, and the blade falls on you.
 
-260 kanji from **JLPT N5 & N4**. The game remembers what you know and brings back what you miss.
+**2,148 kanji from JLPT N5 to N1.** The game remembers what you know and brings back what you miss.
 
 **Play it:** https://totuemmers-cyber.github.io/KanjiDuel/ — or just open `index.html` in a browser. No build step, no dependencies.
 
@@ -19,7 +19,7 @@ A browser-based 2D turn-based dueling game, inspired by classics like *Internati
 
 - **Which kanji:** mostly new ones and ones you missed last time, now and then one you know. A missed kanji can come back later in the same run; others are not repeated.
 - **Known** means right twice in a row. A miss sets a kanji back to the start.
-- **Wrong answers** come from the enemy's own levels and never mean the same as the right one (思 and 考 are not offered together). The Rōnin uses one look-alike — a kanji sharing a component — and the Dragon Lord two.
+- **Wrong answers** come from the same level and never mean the same as the right one (思 and 考 are not offered together). From N4 on one of them is a look-alike — a kanji sharing a component — and from N2 on both, where there are any.
 
 Progress, best streak and the mute setting are stored in your browser only.
 
@@ -27,18 +27,27 @@ Progress, best streak and the mute setting are stored in your browser only.
 
 Fighters and places are drawn procedurally on the canvas; there are no image files. The light changes with every hit you land.
 
-- **You** — a samurai in blue armour, with a crescent on the helmet and a long red scarf.
-- **鬼 Oni** — a red-skinned, horned ogre with wild hair and fangs, swinging a studded iron *kanabō* club. You meet him under the great gate of an autumn pass at sunset.
-- **牢人 Rōnin** — a masterless swordsman under a conical straw hat, in a tattered indigo cape, his sword still in its sheath. He waits on a bridge in the midnight rain.
-- **龍王 Dragon Lord** — black-and-gold lamellar armour, a dragon-horned helm with glowing eyes, a flowing cape and a glowing katana. He stands on a summit above the clouds as the sun rises.
+You are a samurai in blue armour, with a crescent on the helmet and a long red scarf. A run is a night's journey through five places; in each waits one of four enemies, never the same as in the run before.
 
-| # | Enemy | Pool | Hits to defeat | Timer | Damage | Look-alike answers |
-|---|-------|------|----------------|-------|--------|--------------------|
-| 1 | 鬼 Oni — the Ogre | N5 | 3 | 9.0s | 18 | 0 |
-| 2 | 牢人 Rōnin — the Wanderer | N5 + N4 | 4 | 7.5s | 24 | 1 |
-| 3 | 龍王 Ryū-Ō — the Dragon Lord | N4 | 5 | 6.0s | 32 | 2 |
+| Level | Place | Who may be waiting |
+|-------|-------|--------------------|
+| N5 | mountain pass at sunset | 鬼 Oni · 河童 Kappa · 狸 Tanuki · 唐傘 Karakasa |
+| N4 | bridge in the midnight rain | 牢人 Rōnin · 妖狐 Yōko · 忍者 Ninja · 僧兵 Sōhei |
+| N3 | moonlit bamboo grove | 天狗 Tengu · 雪女 Yuki-onna · 化猫 Bakeneko · 蜘蛛 Kumo |
+| N2 | burning castle | 般若 Hannya · 骸骨 Gaikotsu · 鎌鼬 Kamaitachi · 蝦蟇 Gama |
+| N1 | summit at sunrise | 龍王 Ryū-Ō · 雷神 Raijin · 閻魔 Enma · 死神 Shinigami |
 
-You start with 100 vigor and recover +20 between victories.
+| Level | Kanji | Hits to defeat | Timer | Damage | Look-alike answers |
+|-------|-------|----------------|-------|--------|--------------------|
+| N5 | 80 | 3 | 9.0 s | 15 | 0 |
+| N4 | 180 | 3 | 8.5 s | 18 | 1 |
+| N3 | 360 | 4 | 8.0 s | 21 | 1 |
+| N2 | 435 | 4 | 7.5 s | 24 | 2 |
+| N1 | 1093 | 5 | 7.0 s | 28 | 2 |
+
+Quick enemies leave one second less and hit 3 softer; heavy ones leave one second more and hit 4 harder.
+
+You start with 100 vigor and recover +25 between victories.
 
 ## Files
 
@@ -46,17 +55,20 @@ You start with 100 vigor and recover +20 between victories.
 - `kanji.js` — the kanji data. Generated, do not edit.
 - `learn.js` — progress, the choice of kanji and of wrong answers.
 - `screens.css`, `ink.js` — the title, enemy, victory and defeat screens; `ink.js` draws their brushed edges.
-- `world.js` — the three places behind the duel, and their weather.
-- `game.js` — the fighters, audio, controls and game flow.
-- `tools/build-kanji.js` — builds `kanji.js` from [Nihongo Explorer](https://github.com/totuemmers-cyber/Nihongo-Explorer)'s data; the short meanings and the choice of readings are kept in it. Expects that project next to this one: `node tools/build-kanji.js`.
-- `test_harness.js` — tests of the rules, the learning logic and the game flow on a simulated clock: `node test_harness.js` (about 3 seconds).
+- `world.js` — the five places behind the duel, and their weather.
+- `fighter.js` — how fighters move and are drawn, the samurai, and the numbers of the five levels.
+- `foes/` — the twenty enemies: the first three in `classics.js`, the others in one file per level.
+- `game.js` — audio, controls and game flow.
+- `tools/build-kanji.js` — builds `kanji.js` from [Nihongo Explorer](https://github.com/totuemmers-cyber/Nihongo-Explorer)'s data; the short meanings, the choice of readings and the kanji too close in meaning are kept in `tools/kanji/`. Expects that project next to this one: `node tools/build-kanji.js`.
+- `test_harness.js` — tests of the rules, the learning logic and the game flow on a simulated clock: `node test_harness.js` (about 10 seconds).
 - `tools/browser-check.js` — checks layout on ten screen sizes, contrast, clicks and keys in Chrome or Edge: `node tools/browser-check.js` (under half a minute, nothing to install).
-- `render_preview.js` — renders the player + three enemies to `preview_fighters.png` (`npm i canvas && node render_preview.js`). Dev-only.
+- `tools/foe-sheet.js` — pictures of enemies in every pose, for drawing new ones: `node tools/foe-sheet.js sheet.png --level n3`.
+- `render_preview.js` — renders the player + one enemy per level to `preview_fighters.png` (`npm i canvas && node render_preview.js`). Dev-only.
 
 ## Extending
 
-Add enemies to the `ENEMIES` array in `game.js`, a place for each to `PLACES` in `world.js`, a crest to `index.html` and their colours to `index.html` (`#hud[data-foe]`) and `screens.css` (`#msgScreen[data-foe]`). Add kanji or change a meaning in `tools/build-kanji.js`, then run it.
+Add an enemy with `defineFoe({ … })` in `foes/`: level, temper, texts, colours, crest, poses and its own drawing. It joins the draw for its level by itself. Add kanji or change a meaning in `tools/kanji/`, then run `node tools/build-kanji.js`.
 
 ## Data
 
-Levels, readings, example words and components come from Nihongo Explorer, whose `CONTENT-SOURCES.md` names its sources, among them KANJIDIC2 and JMdict (EDRDG, CC BY-SA 4.0) and KanjiVG (Ulrich Apel, CC BY-SA 3.0). JLPT publishes no official kanji lists; the levels are the usual approximation. 14 kanji often listed above N4 (耳, 県, 軽 …) are part of the N4 pool.
+Levels, readings, example words and components come from Nihongo Explorer, whose `CONTENT-SOURCES.md` names its sources, among them KANJIDIC2 and JMdict (EDRDG, CC BY-SA 4.0) and KanjiVG (Ulrich Apel, CC BY-SA 3.0). JLPT publishes no official kanji lists; the levels are the usual approximation. 14 kanji often listed above N4 (耳, 県, 軽 …) are part of the N4 pool. N1 holds the remaining common-use (Jōyō) kanji; rarer characters are left out.

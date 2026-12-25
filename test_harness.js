@@ -2,20 +2,26 @@
 
      node test_harness.js
 
-   Runs the real kanji.js, learn.js, world.js and game.js on a stand-in page with a simulated clock, so
+   Runs the real scripts, as index.html lists them, on a stand-in page with a simulated clock, so
    countdowns and pauses take their full time in the game and none here. What only a browser can
    show (layout, contrast, real taps) is in tools/browser-check.js. */
 "use strict";
 const fs = require("fs"), path = require("path");
 const read = (f) => fs.readFileSync(path.join(__dirname, f), "utf8");
-const code = ["kanji.js", "learn.js", "world.js", "game.js"].map(read).join("\n");
 const html = read("index.html");
+const scripts = [...html.matchAll(/<script src="([^"?]+)\?v=(\d+)"/g)].map((m) => m[1]).filter((f) => f !== "ink.js");
+const code = scripts.map(read).join("\n");
+
+const game = new Function("window", "document", "performance", "requestAnimationFrame", "setTimeout", "setInterval", "clearInterval", "Math",
+  code + `;return {G, D, World, KANJI, FOES, LEVELS, TEMPER, POSES, BUILDS, CLOSE_MEANINGS, Progress, Picker, Audio0, Fighter, player, get enemy() { return enemy; },
+    buildAnswers, sameMeaning, looksAlike, PACE, TAP_GUARD, startGame};`);
 
 /* ---------------- Stand-in page ---------------- */
-function makePage({ storage = {}, blocked = false, seed = 1 } = {}) {
+function makePage({ storage = {}, blocked = false, seed = 1, record = false } = {}) {
+  const nothing = () => {}, gradient = () => ({ addColorStop: nothing });
   let now = 0, timers = [], frame = null, order = 0;
   const ctx = new Proxy({}, {
-    get: (t, p) => (/^create.*Gradient$/.test(p) ? () => ({ addColorStop() {} }) : (...a) => { calls.push([p, ...a]); }),
+    get: (t, p) => (/^create.*Gradient$/.test(p) ? gradient : record ? (...a) => { calls.push([p, ...a]); } : nothing),
     set: () => true,
   });
   const calls = [];
@@ -23,7 +29,7 @@ function makePage({ storage = {}, blocked = false, seed = 1 } = {}) {
     const cls = new Set(), handlers = {}, attrs = {};
     let text = "";
     const e = {
-      tagName: tag.toUpperCase(), id, style: {}, children: [], disabled: false, offsetWidth: 1, parent: null, attrs,
+      tagName: tag.toUpperCase(), id, style: { setProperty(k, v) { this[k] = v; } }, children: [], disabled: false, offsetWidth: 1, parent: null, attrs,
       classList: {
         add: (...c) => c.forEach((x) => cls.add(x)), remove: (...c) => c.forEach((x) => cls.delete(x)),
         contains: (c) => cls.has(c), toggle: (c, on) => (on ? cls.add(c) : cls.delete(c)),
@@ -42,7 +48,7 @@ function makePage({ storage = {}, blocked = false, seed = 1 } = {}) {
   }
   const ids = {};
   const doc = Object.assign(el("document"), {
-    hidden: false, activeElement: null, createElement: (t) => el(t),
+    hidden: false, activeElement: null, createElement: (t) => el(t), createElementNS: (ns, t) => el(t),
     getElementById(id) {
       if (!html.includes(`id="${id}"`)) throw new Error(`index.html has no #${id}`);
       if (!ids[id]) { ids[id] = el(/Btn$/.test(id) ? "button" : "div", id); if (id !== "app") ids[id].parent = doc.getElementById("app"); }
@@ -65,9 +71,7 @@ function makePage({ storage = {}, blocked = false, seed = 1 } = {}) {
   let s = seed;                                      // repeatable randomness
   const math = Object.create(Math, { random: { value: () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; } } });
 
-  const G = new Function("window", "document", "performance", "requestAnimationFrame", "setTimeout", "setInterval", "clearInterval", "Math",
-    code + `;return {G, D, World, KANJI, ENEMIES, CLOSE_MEANINGS, Progress, Picker, Audio0, Fighter, player, get enemy() { return enemy; },
-      buildAnswers, sameMeaning, looksAlike, PACE, TAP_GUARD, startGame};`)(
+  const G = game(
     win, doc, { now: () => now }, (f) => { frame = f; return 1; },
     (f, ms) => { timers.push({ at: now + (ms || 0), f, n: order++ }); }, () => 1, () => {}, math);
 
@@ -119,10 +123,11 @@ test("every kanji has a meaning, readings, example words and components", (ok, i
   const { KANJI, CLOSE_MEANINGS } = makePage();
   is(new Set(KANJI.map((x) => x.k)).size, KANJI.length, "different kanji");
   is(KANJI.filter((x) => x.lvl === "n5").length, 80, "N5 kanji");
+  for (const [l, n] of [["n4", 180], ["n3", 360], ["n2", 435], ["n1", 1093]]) is(KANJI.filter((x) => x.lvl === l).length, n, l.toUpperCase() + " kanji");
   for (const x of KANJI) {
-    ok(x.m && x.p && /^n[45]$/.test(x.lvl), `${x.k}: meaning, components or level missing`);
+    ok(x.m && x.m.length <= 22 && x.p && /^n[1-5]$/.test(x.lvl), `${x.k}: meaning, components or level missing`);
     ok(x.kun.length + x.on.length > 0 && [...x.kun, ...x.on].length <= 4, `${x.k}: needs 1 to 4 readings`);
-    ok(x.kun.every((r) => /^[ぁ-ん]+(\.[ぁ-ん]+)?$/.test(r)) && x.on.every((r) => /^[ァ-ヶ]+$/.test(r)), `${x.k}: odd reading`);
+    ok(x.kun.every((r) => /^[ぁ-んー]+(\.[ぁ-ん]+)?$/.test(r)) && x.on.every((r) => /^[ァ-ヶー]+$/.test(r)), `${x.k}: odd reading`);
     ok(x.w.length > 0 && x.w.every((w) => w.length === 3 && w.every(Boolean) && w[0].includes(x.k)), `${x.k}: odd example word`);
   }
   for (const k of "一二三四五六七八九十外休秋朝買") ok(KANJI.some((x) => x.k === k), `${k} is missing`);
@@ -137,17 +142,20 @@ test("wrong answers are never also right, and get harder with each enemy", (ok, 
   for (const [a, b] of ["思考", "小少", "右正", "店屋", "夜夕", "取受", "強力"]) ok(p.sameMeaning(get(a), get(b)) && p.sameMeaning(get(b), get(a)), `${a} and ${b} count as different`);
   ok(!p.sameMeaning(get("売"), get("買")), "売 and 買 should be allowed together");
   ok(p.looksAlike(get("待"), get("持")), "待 and 持 share a component");
-  is(p.ENEMIES.map((e) => e.alike).join(), "0,1,2", "look-alike answers per enemy");
-  for (const e of p.ENEMIES) for (const x of p.KANJI.filter((x) => e.levels.includes(x.lvl))) {
+  is(p.LEVELS.map((e) => e.alike).join(), "0,1,1,2,2", "look-alike answers per level");
+  let few = 0;
+  for (const e of p.G.lineup) for (const x of p.KANJI.filter((x) => e.levels.includes(x.lvl))) {
     const possible = p.KANJI.filter((y) => y !== x && e.levels.includes(y.lvl) && !p.sameMeaning(x, y) && p.looksAlike(x, y)).length;
     for (let i = 0; i < 5; i++) {
       const a = p.buildAnswers(x, e.levels, e.alike), others = a.filter((y) => y !== x);
       ok(a.length === 3 && others.length === 2 && new Set(a.map((y) => y.m)).size === 3, `${x.k}: not three different answers`);
       ok(others.every((y) => !p.sameMeaning(x, y)), `${x.k}: ${others.map((y) => y.m)} could be right too`);
       ok(others.every((y) => e.levels.includes(y.lvl)), `${x.k}: answer from another level`);
-      ok(others.filter((y) => p.looksAlike(x, y)).length >= Math.min(e.alike, possible), `${x.k}: too few look-alikes`);
+      ok(!p.sameMeaning(...others), `${x.k}: the two wrong answers mean the same`);
+      if (others.filter((y) => p.looksAlike(x, y)).length < Math.min(e.alike, possible)) few++;
     }
   }
+  ok(few < 100, `${few} questions with too few look-alikes`);   // now and then two look-alikes mean the same
 });
 
 /* --- which kanji comes next --- */
@@ -172,25 +180,55 @@ test("the choice favours missed and new kanji over known ones", (ok) => {
   for (let i = 0; i < 1000; i++) { p.Picker.startRun(); n[p.Progress.status(p.Picker.pick(["n5"]).k)]++; }
   ok(n.missed > 350 && n.new > 450 && n.known > 20 && n.known < 100, JSON.stringify(n));
 });
-/* Picking at random (the first version) took 12 and 49 games. Repeating missed kanji costs a little
-   at the start and pays off later. */
-test("half the kanji come up within 14 games, 95% within 30", (ok) => {
-  let half = 0, most = 0; const RUNS = 15;
+/* Of the big levels a run shows only a handful, so what counts is that nothing is asked in vain. */
+test("the kanji of a level come up steadily", (ok) => {
+  let games = 0; const RUNS = 5;
   for (let r = 1; r <= RUNS; r++) {
-    const p = makePage({ seed: r * 7919 }), seen = () => Object.keys(p.Progress.kanji).length / p.KANJI.length;
-    let games = 0, h = 0, rnd = r;
-    while (seen() < 0.95 && games < 200) {
-      games++; p.Picker.startRun();
-      for (const e of p.ENEMIES) for (let hits = 0; hits < e.hits;) {
-        rnd = (rnd * 48271) % 2147483647;
-        const right = rnd / 2147483647 < 0.9; p.Progress.record(p.Picker.pick(e.levels).k, right); if (right) hits++;
-      }
-      if (!h && seen() >= 0.5) h = games;
+    const p = makePage({ seed: r * 7919 }), all = p.KANJI.filter((x) => x.lvl === "n5"), seen = () => all.filter((x) => p.Progress.kanji[x.k]).length / all.length;
+    let rnd = r, n = 0;
+    while (seen() < 0.8 && n < 200) {
+      n++; p.Picker.startRun();
+      for (let hits = 0; hits < 3;) { rnd = (rnd * 48271) % 2147483647; const right = rnd / 2147483647 < 0.9; p.Progress.record(p.Picker.pick(["n5"]).k, right); if (right) hits++; }
     }
-    half += h / RUNS; most += games / RUNS;
+    games += n / RUNS;
   }
-  console.log(`      at 90% right answers: half after ${half.toFixed(1)} games, 95% after ${most.toFixed(1)}`);
-  ok(half <= 14 && most <= 30, "too slow");
+  console.log(`      at 90% right answers: 80% of the N5 kanji after ${games.toFixed(1)} games`);
+  ok(games <= 40, "too slow");
+});
+
+/* --- the enemies --- */
+test("every level has enemies enough, each complete", (ok, is) => {
+  const p = makePage(), hex = /^#[0-9a-f]{6}$/i, poses = ["idle", "coil", "dash", "strike", "follow", "hit", "win", "fall"];
+  for (const l of p.LEVELS) ok(p.FOES.filter((f) => f.level === l.id).length >= 4, `${l.id}: fewer than four enemies`);
+  for (const what of ["id", "name", "sub", "intro"]) is(new Set(p.FOES.map((f) => f[what])).size, p.FOES.length, "different " + what);
+  for (const f of p.FOES) {
+    ok(p.TEMPER[f.temper] && ["HIM", "HER", "IT"].includes(f.call) && f.size >= 0.8 && f.size <= 1.25, `${f.id}: temper, call or size`);
+    ok(f.name.length <= 2 && f.sub.length <= 30 && / · /.test(f.sub) && f.intro.length <= 175, `${f.id}: a text is too long`);
+    ok(["foe", "deep", "glow", "slab", "under", "name"].every((k) => hex.test(f.colors[k])) && f.crest.length >= 5, `${f.id}: colours or crest`);
+    ok(poses.every((k) => p.POSES[f.id][k] && Object.values(p.POSES[f.id][k]).every(Number.isFinite)), `${f.id}: a pose is missing or broken`);
+  }
+});
+test("a run meets one random enemy per level, N5 to N1, and other ones next time", (ok, is) => {
+  const met = new Set(), storage = {}; let before = [];
+  for (let seed = 1; seed <= 40; seed++) {
+    const p = makePage({ seed: seed * 7919, storage }), ids = p.G.lineup.map((f) => f.id);
+    is(p.G.lineup.map((f) => f.level).join(), "n5,n4,n3,n2,n1", "levels in order");
+    ok(!ids.some((x) => before.includes(x)), `${ids} follows ${before}`); before = ids; ids.forEach((x) => met.add(x));
+  }
+  is(met.size, p20().FOES.length, "enemies met in 40 runs");
+  const p = makePage({ seed: 5 }), first = p.G.lineup; p.begin(); is(p.G.lineup, first, "the enemy on the title screen is the first one");
+  while (p.G.scene === "duel") { p.wrong(); p.goOn(); } p.face(); ok(first.every((f, i) => f.id !== p.G.lineup[i].id), "the next run draws again");
+  function p20() { return makePage(); }
+});
+test("every enemy stands, strikes, is hit, wins and falls without breaking the drawing", (ok) => {
+  const p = makePage({ record: true }); p.begin();
+  for (const foe of p.FOES) {
+    const f = new p.Fighter("R"), n = p.calls.length; f.foe = foe; f.palette = foe.palette;
+    for (const [state, t] of [["idle", 1], ["attack", 0.9], ["hit", 0.6], ["win", 1], ["defeat", 1.2]]) { f.trigger(state); for (let k = 0; k < t * 20; k++) { f.update(0.05); f.draw(p.D.app.getContext("2d"), 800, 600); } }
+    const bad = p.calls.slice(n).find((c) => c.slice(1).some((x) => typeof x === "number" && !Number.isFinite(x)));
+    ok(!bad, `${foe.id}: ${bad}`);
+    const depth = p.calls.slice(n).reduce((d, c) => d + (c[0] === "save") - (c[0] === "restore"), 0); ok(depth === 0, `${foe.id}: save without restore`);
+  }
 });
 
 /* --- progress --- */
@@ -212,33 +250,37 @@ test("progress survives a reload; damaged or blocked storage does no harm", (ok,
 });
 
 /* --- the duel --- */
-test("a full run: three enemies, healing, victory", (ok, is) => {
+test("a full run: five enemies, healing, victory", (ok, is) => {
   const p = makePage(); p.begin();
   p.wrong(); p.goOn(); p.wrong(); p.goOn();
-  is(p.G.playerHp, 64, "vigor after two hits by the Oni"); is(p.D.playerHp.style.width, "64%", "its bar");
-  p.ENEMIES.forEach((e, i) => {
+  let hp = 100 - 2 * p.G.lineup[0].dmg; const all = p.KANJI.length, hits = p.G.lineup.reduce((n, e) => n + e.hits, 0);
+  is(p.G.playerHp, hp, "vigor after two hits"); is(p.D.playerHp.style.width, hp + "%", "its bar");
+  p.G.lineup.forEach((e, i) => {
     is(p.G.enemyIndex, i, "enemy"); is(p.D.enemyHp.style.width, "100%", "enemy bar at the start");
     ok(p.D.answers.children.length === 3, "three answers");
-    ok(p.D.answers.children.every((b) => e.levels.includes(b.kanji.lvl)), "answers from this enemy's levels");
+    ok(p.D.answers.children.every((b) => b.kanji.lvl === p.LEVELS[i].id && e.level === p.LEVELS[i].id), "answers from this enemy's level");
     p.beatEnemy();
-    if (i < 2) is(p.G.playerHp, [84, 100][i], "vigor after the rest");
+    if (i < 4) is(p.G.playerHp, hp = Math.min(100, hp + 25), "vigor after the rest");
   });
-  is(p.G.scene, "victory", "end"); is(p.G.right, 12, "right answers"); is(p.G.asked, 14, "questions");
+  is(p.G.scene, "victory", "end"); is(p.G.right, hits, "right answers"); is(p.G.asked, hits + 2, "questions");
   const met = Object.keys(p.Progress.kanji).length, t = p.D.msgBody.textContent;
-  ok(t.includes("12 of 14 right") && t.includes(`Kanji met: ${met} of 260 (+${met})`), t);
-  ok(makePage({ storage: p.storage }).D.titleStats.textContent.includes(`Kanji met: ${met} of 260`), "progress on the title screen");
+  ok(t.includes(`${hits} of ${hits + 2} right`) && t.includes(`Kanji met: ${met} of ${all} (+${met})`), t);
+  ok(makePage({ storage: p.storage }).D.titleStats.textContent.includes(`Kanji met: ${met} of ${all}`), "progress on the title screen");
 });
-test("each enemy deals its own damage", (ok, is) => {
-  [18, 24, 32].forEach((dmg, i) => {
-    const p = makePage(); p.begin(); for (let n = 0; n < i; n++) p.beatEnemy();
-    p.wrong(); is(p.G.playerHp, 100 - dmg, p.ENEMIES[i].sub);
-  });
+test("harder levels hit harder, and temper counts", (ok, is) => {
+  for (let seed = 1; seed <= 4; seed++) {
+    const p = makePage({ seed: seed * 7919 }); p.begin();
+    p.G.lineup.forEach((e, i) => {
+      const l = p.LEVELS[i], t = p.TEMPER[e.temper]; is(e.dmg, l.dmg + t.dmg, e.id + " damage"); is(e.timer, l.timer + t.timer, e.id + " time");
+      p.G.playerHp = 100; p.G.enemyHits = 1; p.wrong(); is(p.G.playerHp, 100 - e.dmg, e.sub); p.goOn(); p.beatEnemy();
+    });
+  }
 });
 test("the countdown runs its time, then counts as a miss", (ok, is) => {
   const p = makePage(); p.begin();
-  p.wait(8300); is(p.G.scene, "duel", "after 8.8 of 9 seconds"); is(p.G.playerHp, 100, "vigor");
+  p.wait(p.G.enemy.timer * 1000 - 700); is(p.G.scene, "duel", "shortly before the end"); is(p.G.playerHp, 100, "vigor");
   p.wait(300 + p.PACE.lesson + 100);
-  is(p.G.scene, "lesson", "after 9 seconds"); is(p.G.playerHp, 82, "vigor");
+  is(p.G.scene, "lesson", "when time is up"); is(p.G.playerHp, 100 - p.G.enemy.dmg, "vigor");
   ok(p.D.answers.children.every((b) => mark(b) === (b.kanji === p.G.current ? "right" : "")), "only the right answer is marked");
   ok(p.D.lessonPicked.textContent.includes("Time ran out"), "the lesson says why");
 });
@@ -268,12 +310,12 @@ test("a lesson goes on by itself, unless it is paused or time ran out", (ok, is)
   p.wait(p.PACE.study - 700); is(p.G.scene, "lesson", "just before"); p.wait(400); is(p.G.scene, "duel", "after its time"); p.wait(500);
   p.wrong(); p.click(p.D.holdBtn); is(p.G.scene, "lesson", "paused"); p.wait(60000); is(p.G.scene, "lesson", "a minute later");
   p.click(p.D.quiz); is(p.G.scene, "duel", "a tap anywhere goes on");
-  p.wait(9000 + 60000); is(p.G.scene, "lesson", "nobody there: waits after the first missed countdown"); is(p.G.playerHp, 100 - 3 * 18, "vigor");
+  p.wait(60000); is(p.G.scene, "lesson", "nobody there: waits after the first missed countdown"); is(p.G.playerHp, 100 - 3 * p.G.enemy.dmg, "vigor");
 });
 test("a miss shows a lesson", (ok, is) => {
   const p = makePage(); p.begin(); const x = p.G.current, b = p.button(false);
   p.click(b); is(mark(b), "wrong", "chosen answer"); is(mark(p.button(true)), "right", "right answer");
-  p.wait(2000); is(p.G.scene, "lesson", "scene"); is(p.G.playerHp, 82, "vigor");
+  p.wait(2000); is(p.G.scene, "lesson", "scene"); is(p.G.playerHp, 100 - p.G.enemy.dmg, "vigor");
   ok(p.D.quiz.classList.contains("teaching"), "lesson is visible");
   is(p.D.lessonKanji.textContent, x.k, "kanji"); is(p.D.lessonMeaning.textContent, x.m, "meaning");
   ok(x.w.every((w) => w.every((s) => p.D.lessonWords.textContent.includes(s))), "example words");
@@ -283,18 +325,19 @@ test("a miss shows a lesson", (ok, is) => {
 });
 test("defeat: last lesson first, then every missed kanji is listed", (ok, is) => {
   const p = makePage(); p.begin(); const missed = [];
-  for (let i = 0; i < 6; i++) { is(p.G.scene, "duel", `question ${i + 1}`); missed.push(p.G.current); p.wrong(); is(p.G.scene, "lesson", `lesson ${i + 1}`); if (i < 5) p.goOn(); }
+  for (let i = 0; p.G.playerHp > 0 && i < 20; i++) { is(p.G.scene, "duel", `question ${i + 1}`); missed.push(p.G.current); p.wrong(); is(p.G.scene, "lesson", `lesson ${i + 1}`); if (p.G.playerHp > 0) p.goOn(); }
   is(p.G.playerHp, 0, "vigor"); p.goOn(); is(p.G.scene, "gameover", "end");
   ok(missed.every((x) => p.D.msgBody.textContent.includes(x.k) && p.D.msgBody.textContent.includes(x.m)), "missed kanji are listed");
   p.face(); is(p.G.scene, "intro", "try again");
   is(p.G.playerHp, 100, "vigor in the new run"); is(p.G.missed.size, 0, "missed list in the new run");
 });
 test("the best streak is kept, also after a miss, a defeat and a reload", (ok, is) => {
-  const p = makePage(); p.begin(); p.beatEnemy(); p.beatEnemy();
-  for (let i = 0; i < 4; i++) p.right();
+  const p = makePage(); p.begin(); const hits = p.G.lineup.reduce((n, e) => n + e.hits, 0);
+  for (let i = 0; i < 4; i++) p.beatEnemy();
+  while (p.G.enemyHits > 1) p.right();
   p.wrong(); p.goOn(); p.right(); p.wait(3000);
-  is(p.G.scene, "victory", "end"); ok(p.D.msgBody.textContent.includes("Best streak: 11"), p.D.msgBody.textContent);
-  is(p.storage.kanjiDuelBest, "11", "stored"); is(makePage({ storage: p.storage }).G.best, 11, "after a reload");
+  is(p.G.scene, "victory", "end"); ok(p.D.msgBody.textContent.includes(`Best streak: ${hits - 1}`), p.D.msgBody.textContent);
+  is(p.storage.kanjiDuelBest, String(hits - 1), "stored"); is(makePage({ storage: p.storage }).G.best, hits - 1, "after a reload");
   const q = makePage(); q.begin(); q.right(); q.right(); while (q.G.scene === "duel") { q.wrong(); q.goOn(); }
   is(q.G.scene, "gameover", "end"); is(q.storage.kanjiDuelBest, "2", "stored after a defeat");
 });
@@ -358,16 +401,16 @@ test("the scarf trails behind and never curls round to the front", (ok) => {
 });
 test("each enemy has a place of its own, and its light follows the hits", (ok, is) => {
   const p = makePage(); p.begin(); const places = [], first = p.World.layers;
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 5; i++) {
     places.push(p.World.layers.p); const before = p.World.light; p.right(); p.wait(3000 - p.PACE.right);
     ok(before < 0.05 && p.World.light > 0.1, `enemy ${i + 1}: light ${before} -> ${p.World.light}`);
-    if (p.G.scene === "lesson") p.goOn(); if (i < 2) p.beatEnemy();
+    if (p.G.scene === "lesson") p.goOn(); if (i < 4) p.beatEnemy();
   }
-  is(new Set(places).size, 3, "different places"); is(first.sky.c.width, 0, "memory of the first place is given back");
+  is(new Set(places).size, 5, "different places"); is(first.sky.c.width, 0, "memory of the first place is given back");
 });
 test("the bars show one segment per hit, the flame counts the streak", (ok, is) => {
   const p = makePage(); p.begin();
-  is(p.D.enemyCuts.children.length, p.ENEMIES[0].hits, "segments"); ok(!p.D.streak.classList.contains("on"), "no flame at the start");
+  is(p.D.enemyCuts.children.length, p.G.lineup[0].hits, "segments"); ok(!p.D.streak.classList.contains("on"), "no flame at the start");
   p.right(); p.right(); ok(p.D.streak.classList.contains("on"), "flame from two on"); is(p.D.streakNum.textContent, "2", "number");
   p.click(p.button(false)); p.wait(p.PACE.impact + 40); ok(!p.D.streak.classList.contains("on"), "gone after a miss");
   is(p.D.flash.style.left, "27%", "the word stands above the one who was hit");

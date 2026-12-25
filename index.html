@@ -24,7 +24,7 @@
     --font-read:"Avenir Next","Segoe UI",Roboto,system-ui,sans-serif;
     --gold-light:#f3d58c;
     --night:#100b14;
-    /* the two duellists; #hud[data-foe] swaps the second set */
+    /* the two duellists; the game puts the enemy's own colours into the second set */
     --self:#3ccf9f; --self-deep:#157a66; --self-glow:#d4ffee;
     --foe:#ea4a33;  --foe-deep:#961b1b;  --foe-glow:#ffb37a;
   }
@@ -60,8 +60,6 @@
     --crest:clamp(46px,min(9.8vh,8vw),86px);
     --hud-top:max(2.4vh,12px,env(safe-area-inset-top)); --hud-side:max(2.4vw,12px,env(safe-area-inset-left),env(safe-area-inset-right));
   }
-  #hud[data-foe="1"]{--foe:#6fa3e6; --foe-deep:#2a5596; --foe-glow:#dcebff;}
-  #hud[data-foe="2"]{--foe:#f0b93e; --foe-deep:#a0660f; --foe-glow:#fff3c4;}
 
   .nameTag{
     --c:var(--self); --c-deep:var(--self-deep); --c-glow:var(--self-glow); --lean:24deg;
@@ -115,10 +113,8 @@
   @keyframes crestLow{from{opacity:.15;} to{opacity:1;}}
   .nameTag.out .crest .slash{opacity:1;}
   .nameTag.out .crest .face{opacity:.45;}
-  .face[data-is]{display:none;}
-  #hud[data-foe="0"] .face[data-is="0"], #hud[data-foe="1"] .face[data-is="1"], #hud[data-foe="2"] .face[data-is="2"]{display:inline;}
 
-  /* Which of the three duels this is */
+  /* Which of the five duels this is */
   #roundBanner{
     position:absolute; top:var(--hud-top); left:50%; transform:translateX(-50%); text-align:center; white-space:nowrap;
     font:700 clamp(15px,calc(var(--crest)*.32),26px)/1 var(--font-ja); color:var(--paper); text-shadow:0 1px 0 var(--night),0 0 10px var(--night),0 0 4px var(--night);
@@ -126,6 +122,7 @@
   #roundBanner .pips{display:flex; justify-content:center; gap:clamp(7px,calc(var(--crest)*.13),12px); margin-top:clamp(9px,calc(var(--crest)*.17),14px);}
   #roundBanner i{width:clamp(9px,calc(var(--crest)*.15),13px); aspect-ratio:1; transform:rotate(45deg); background:var(--night); box-shadow:0 0 0 1.5px var(--gold);}
   #roundBanner i.won{background:var(--gold);}
+  @media (max-width:679px) and (orientation:portrait){ #roundBanner .pips{gap:4px;} #roundBanner i{width:6px;} #enemyLabel.long span:last-child{display:none;} }
   #roundBanner i.now{background:var(--foe); box-shadow:0 0 0 2px var(--paper);}
 
   /* Hits in a row. It shows from two on, burns hotter at 5 and 9, and is cut in two by a miss. */
@@ -445,14 +442,14 @@
     @keyframes popCalm{0%,80%{opacity:1; transform:translate(-50%,-50%);}100%{opacity:0; transform:translate(-50%,-50%);}}
   }
 </style>
-<link rel="stylesheet" href="screens.css?v=4" />
+<link rel="stylesheet" href="screens.css?v=5" />
 </head>
 <body>
 <div id="app">
   <canvas id="scene" aria-hidden="true"></canvas>
 
   <!-- HUD -->
-  <div id="hud" data-foe="0">
+  <div id="hud">
     <!-- The crests: a diamond tile, a head that stands out of its top edge. All drawn here, no image files. -->
     <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
       <clipPath id="crestCut"><path d="M-30-40H130V50H98L50 98 2 50H-30Z"/></clipPath>
@@ -479,30 +476,7 @@
       <span class="label" id="enemyLabel"></span>
       <div class="crest"><svg viewBox="0 0 100 100" aria-hidden="true">
         <use href="#crestTile"/>
-        <g class="face" data-is="0" clip-path="url(#crestCut)">
-          <path fill="#160d08" d="M50 14 36 20 24 18 24 30 12 36 20 46 10 58 22 62 20 74 80 74 78 62 90 58 80 46 88 36 76 30 76 18 64 20Z"/>
-          <path fill="#fff3d6" d="M34 32Q14 16 20-12 26 8 46 24ZM66 32Q86 16 80-12 74 8 54 24Z"/>
-          <path fill="#d8402c" d="M26 44Q30 26 50 26 70 26 74 44L72 66Q64 86 50 88 36 86 28 66Z"/>
-          <path fill="#a32318" d="M50 26Q70 26 74 44L72 66Q64 86 50 88Z" opacity=".55"/>
-          <path fill="#160d08" d="M28 40 48 50 47 56 28 48ZM72 40 52 50 53 56 72 48Z"/>
-          <path fill="#ffd94a" d="M32 50 46 56 42 60 33 57ZM68 50 54 56 58 60 67 57Z"/>
-          <path fill="#2a0807" d="M34 68Q50 62 66 68 62 80 50 80 38 80 34 68Z"/><path fill="#fff3d6" d="M36 72 39 58 44 70ZM64 72 61 58 56 70Z"/>
-        </g>
-        <g class="face" data-is="1" clip-path="url(#crestCut)">
-          <path fill="#1c2f52" d="M8 100 26 74H74L92 100Z"/><path fill="#cdbb93" d="M34 74 50 92 66 74Z"/>
-          <path fill="#c99d74" d="M32 46H68V64Q64 80 50 82 36 80 32 64Z"/><path fill="#1a1410" d="M30 44H70V61H30Z"/>
-          <path fill="#ff5a45" d="M34 53 46 56 45 59 35 57Z"/><path fill="#5b3a26" d="M36 68Q50 62 64 68 60 82 50 83 40 82 36 68Z"/>
-          <path fill="#e2cf9f" d="M50-10 108 50Q50 62-8 50Z"/><path fill="#a98f5c" d="M50-10 108 50Q80 56 50 56Z"/>
-          <path fill="none" stroke="#6d5630" stroke-width="2" d="M50-10 14 52M50-10 34 55M50-10V56M50-10 67 55M50-10 87 52"/>
-        </g>
-        <g class="face" data-is="2" clip-path="url(#crestCut)">
-          <path fill="#241a33" d="M8 100 24 74H76L92 100Z"/>
-          <path fill="#0f0a1a" d="M20 54Q18 20 50 18 82 20 80 54L88 72 74 74 50 66 26 74 12 72Z"/>
-          <path fill="#f3cf6a" d="M44 30Q10 22-6-16 20 6 48 16ZM56 30Q90 22 106-16 80 6 52 16Z"/>
-          <path fill="#c98a1e" d="M46 26 36 2 50 14 64 2 54 26 50 36Z"/>
-          <path fill="#fff0b0" d="M28 46 47 53 44 58 30 54ZM72 46 53 53 56 58 70 54Z"/>
-          <path fill="#e0a93a" d="M24 58 50 64 76 58Q74 80 50 92 26 80 24 58Z"/><path fill="#1a1322" d="M34 72H66L60 80 56 74 50 82 44 74 40 80Z"/>
-        </g>
+        <g class="face" id="enemyFace" clip-path="url(#crestCut)"></g>
         <path class="slash" d="M8 86 92 14"/>
       </svg></div>
     </div>
@@ -568,13 +542,13 @@
       <button class="btn" id="startBtn" type="button"><span lang="ja">始</span> · BEGIN</button>
       <div>
         <div class="credit" id="titleStats"></div>
-        <div class="credit">JLPT N5 &amp; N4<span class="hint"> · best played in landscape</span></div>
+        <div class="credit">JLPT N5 to N1<span class="hint"> · best played in landscape</span></div>
       </div>
     </div>
   </div>
 
   <!-- Enemy intro, victory, defeat: data-kind picks the layout -->
-  <div class="overlay hidden" id="msgScreen" data-kind="intro" data-foe="0">
+  <div class="overlay hidden" id="msgScreen" data-kind="intro">
     <div class="veil"></div>
     <svg data-ink="band" class="band under"></svg>
     <svg data-ink="band" class="band"></svg>
@@ -595,10 +569,17 @@
 </div>
 
 <!-- Raise the number with every release, so no browser mixes old and new files. -->
-<script src="kanji.js?v=4"></script>
-<script src="learn.js?v=4"></script>
-<script src="world.js?v=4"></script>
-<script src="ink.js?v=4"></script>
-<script src="game.js?v=4"></script>
+<script src="kanji.js?v=5"></script>
+<script src="learn.js?v=5"></script>
+<script src="world.js?v=5"></script>
+<script src="ink.js?v=5"></script>
+<script src="fighter.js?v=5"></script>
+<script src="foes/classics.js?v=5"></script>
+<script src="foes/n5.js?v=5"></script>
+<script src="foes/n4.js?v=5"></script>
+<script src="foes/n3.js?v=5"></script>
+<script src="foes/n2.js?v=5"></script>
+<script src="foes/n1.js?v=5"></script>
+<script src="game.js?v=5"></script>
 </body>
 </html>

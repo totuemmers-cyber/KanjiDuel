@@ -110,6 +110,14 @@ async function main() {
     await want("intro cut off", "inside('#msgTitle') && inside('#msgBtn')");
     await want("mute not reachable on the intro", "hits('#muteBtn')");
     await p.shot(name + "-2-intro");
+    // name, epithet, story and button of every enemy, not only of the one drawn for this run
+    const cramped = await p.eval(`(async () => { const mine = G.lineup, bad = [], calm = document.createElement('style'); calm.textContent = '*{transition:none!important;animation:none!important}'; document.head.append(calm);
+      for (const f of FOES) { G.lineup = [{ ...mine[0], ...f, hits: 3, dmg: 15, timer: 9 }, ...mine.slice(1)]; beginEnemy(0); await new Promise(requestAnimationFrame);
+        const t = box('#msgBody'), b = box('#msgBtn'), l = box('#enemyLabel');
+        if (!['#msgTitle', '#msgSub', '#msgBody', '#msgStamp', '#msgBtn', '#enemyLabel'].every(inside) || over(t, b) || over(box('#msgSub'), b) || over(box('#msgSub'), t) || over(l, box('#roundBanner'))) bad.push(f.id); }
+      G.lineup = mine; beginEnemy(0); await new Promise(requestAnimationFrame); calm.remove(); return bad.join(' '); })()`);
+    if (cramped) bad.push("intro or name does not fit: " + cramped);
+    await p.until("ready()");
     await p.click("#msgBtn"); await sleep(700);
     await want("duel does not start", "G.scene === 'duel'");
     await want("card or answers cut off", "inside('#kanjiCard') && [1,2,3].every((n) => inside(`.answer:nth-child(${n})`) && hits(`.answer:nth-child(${n})`))");
@@ -121,6 +129,7 @@ async function main() {
     await want("talisman hides the blow", "inside('#kanjiCard') && (box('#kanjiCard').b < GROUND - 75 * FIGHTER_SCALE || box('#kanjiCard').t > GROUND - 15) && !over(box('#kanjiCard'), box('#roundBanner'))");
     await want("reading cut off", "inside('#reading') && !over(box('#reading'), box('#answers'))");
     await p.shot(name + "-3b-hit");
+    await p.until("document.getAnimations().every((a) => a.playState !== 'running' || a.effect.target.id !== 'kanjiCard')");     // it has landed
     const tight = await p.eval(`KANJI.filter((t) => {       // the longest readings push the talisman up
       const w = t.w.find((w) => w[0] !== t.k) || t.w[0], e = en("", "example"); fill(e, ja(w[0] + " " + w[1]), en(" " + w[2]));
       fill(D.reading, ...readingNodes(t), en(t.m, "gloss"), e);
@@ -169,7 +178,7 @@ async function main() {
     check("Space and Enter do not restart a duel", await p.eval("G.scene==='duel' && G.run===1 && G.enemyHits===2"));
     const n = await p.eval("[...D.answers.children].findIndex((b) => b.kanji !== G.current) + 1");
     await p.key(String(n), "Digit" + n, 48 + n); await p.until("G.scene==='lesson'&&ready()");
-    check("number keys answer", await p.eval("G.playerHp === 82"));
+    check("number keys answer", await p.eval("G.playerHp === 100 - G.enemy.dmg"));
     await p.key("Enter", "Enter", 13); await sleep(100);
     check("Enter ends the lesson", await p.eval("G.scene==='duel'"));
   });
@@ -177,7 +186,7 @@ async function main() {
     const p = await open(1180, 820); await p.begin();
     const r = await p.eval(`(() => {
       const cv = document.createElement('canvas'); cv.width = cv.height = 600; const real = DPR; DPR = 1;
-      const c = cv.getContext('2d'), f = new Fighter('R'); f.palette = ENEMIES[0].palette; f.body = 'oni'; f.scale = 1.5;
+      const c = cv.getContext('2d'), f = new Fighter('R'); f.foe = FOES.find((x) => x.id === 'oni'); f.palette = f.foe.palette; f.scale = 1.5;
       // beside the fighter, well clear of the bobbing club, inside the box that used to turn white
       const at = (x, y) => [...c.getImageData(x, y, 1, 1).data].slice(0, 3).join();
       const draw = (flash) => { c.fillStyle = '#204060'; c.fillRect(0, 0, 600, 600); f.trigger('idle'); f.flash = flash; f.draw(c, 300, 500); return { sky: [at(180, 470), at(425, 480), at(425, 240)].join(' '), body: at(300, 380) }; };

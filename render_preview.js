@@ -1,4 +1,4 @@
-/* Render the player + 3 enemies to a PNG using node-canvas, reusing the real Fighter draw code.
+/* Render the player + one enemy per level to a PNG using node-canvas, reusing the real Fighter draw code.
    Needs node-canvas (npm i canvas). */
 const fs = require("fs");
 const { createCanvas } = require("canvas");
@@ -21,11 +21,11 @@ global.document = { getElementById: () => noEl, createElement: () => noEl, addEv
 let code = fs.readFileSync("./game.js", "utf8");
 // stop before the boot/`requestAnimationFrame` driving so nothing auto-runs hard
 const api = eval(
-  fs.readFileSync("./kanji.js", "utf8") + "\n" + fs.readFileSync("./learn.js", "utf8") + "\n" + code +
-  "\n; ({ Fighter, ENEMIES })"
+  ["kanji", "learn", "fighter", "foes/classics", "foes/n5", "foes/n4", "foes/n3", "foes/n2", "foes/n1"].map((f) => fs.readFileSync(`./${f}.js`, "utf8")).join("\n") + "\n" + code +
+  "\n; ({ Fighter, lineup: G.lineup })"
 );
 
-const { Fighter, ENEMIES } = api;
+const { Fighter, lineup } = api;
 
 // background wash so silhouettes read
 const g = c.createLinearGradient(0, 0, 0, ch);
@@ -34,19 +34,13 @@ c.fillStyle = g; c.fillRect(0, 0, cw, ch);
 c.fillStyle = "rgba(0,0,0,0.25)"; c.fillRect(0, ch * 0.82, cw, ch * 0.18);
 
 const groundY = ch * 0.80;
-const slots = [
-  { f: makePlayer(), x: cw * 0.12, label: "YOU" },
-  { f: makeEnemy(0), x: cw * 0.37, label: "ONI" },
-  { f: makeEnemy(1), x: cw * 0.62, label: "RONIN" },
-  { f: makeEnemy(2), x: cw * 0.86, label: "DRAGON" },
-];
+const slots = [{ f: makePlayer(), x: cw * 0.09, label: "YOU" }, ...lineup.map((cfg, i) => ({ f: makeEnemy(cfg), x: cw * (0.26 + i * 0.165), label: cfg.sub.split(" · ")[0] }))];
 
-function makePlayer() { const f = new Fighter("L"); f.scale = 1.4; f.trigger("idle"); return f; }
-function makeEnemy(i) {
-  const cfg = ENEMIES[i];
+function makePlayer() { const f = new Fighter("L"); f.scale = 1.1; f.trigger("idle"); return f; }
+function makeEnemy(cfg) {
   const f = new Fighter("L");           // face right so all face same way for the sheet
-  f.palette = cfg.palette; f.body = cfg.body || "samurai"; f.headgear = cfg.headgear || "kabuto";
-  f.scale = 1.4 * (cfg.size || 1); f.trigger("idle");
+  f.foe = cfg; f.palette = cfg.palette;
+  f.scale = 1.1 * (cfg.size || 1); f.trigger("idle");
   return f;
 }
 

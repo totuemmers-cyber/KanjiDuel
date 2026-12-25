@@ -88,12 +88,14 @@ const Picker = {
 };
 
 /* ---------------- Wrong answers ---------------- */
-const glosses = (m) => m.replace(/\(.*?\)/g, "").split("/").map((s) => s.trim());
+const glosses = new Map(KANJI.map((x) => [x, x.m.replace(/\(.*?\)/g, "").split("/").map((s) => s.trim())]));
+/* kanji -> all kanji that share a group with it; built once, as there are more than a thousand groups */
+const closeTo = new Map();
+for (const group of CLOSE_MEANINGS) for (const k of group) closeTo.set(k, (closeTo.get(k) || "") + group);
 
 /* True when b's meaning could also be right for a. */
 function sameMeaning(a, b) {
-  if (glosses(a.m).some((g) => glosses(b.m).includes(g))) return true;
-  return CLOSE_MEANINGS.some((group) => group.includes(a.k) && group.includes(b.k));
+  return glosses.get(a).some((g) => glosses.get(b).includes(g)) || (closeTo.get(a.k) || "").includes(b.k);
 }
 function looksAlike(a, b) {
   const parts = Array.from(a.p);
@@ -102,8 +104,14 @@ function looksAlike(a, b) {
 /* Three kanji whose meanings go on the buttons: the target and two wrong ones from the same
    levels, `alike` of them sharing a component with the target when there are any. */
 function buildAnswers(target, levels, alike) {
-  const others = shuffle(KANJI.filter((x) => x !== target && levels.includes(x.lvl) && !sameMeaning(target, x)));
-  const similar = others.filter((x) => looksAlike(target, x)).slice(0, alike);
-  const rest = others.filter((x) => !similar.includes(x));
-  return shuffle([target, ...similar, ...rest].slice(0, 3));
+  const pool = shuffle(KANJI.filter((x) => x !== target && levels.includes(x.lvl))), options = [target];
+  const add = (count, fits) => {
+    for (const x of pool) {
+      if (options.length > count) return;
+      if (!options.includes(x) && fits(x) && !options.some((o) => sameMeaning(o, x))) options.push(x);
+    }
+  };
+  add(alike, (x) => looksAlike(target, x));
+  add(2, () => true);
+  return shuffle(options);
 }
