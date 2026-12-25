@@ -39,10 +39,11 @@ const Progress = {
   KEY: "kanjiDuelProgress",
   count: 0,               // answers given so far; orders "last seen"
   kanji: {},              // kanji -> { level, right, wrong, seen, day: of the last answer, due: day, miss: "" or the kind of question missed last }
+  reset: 0,               // when the player erased everything last; what was saved before that no longer counts
   stored: null,           // the text in storage that is already in here
   newer: false,           // storage holds a save of a newer version: play on, but never write over it
   load() {
-    this.count = 0; this.kanji = {}; this.stored = null; this.newer = false;
+    this.count = 0; this.kanji = {}; this.reset = 0; this.stored = null; this.newer = false;
     this.sync();
   },
   /* Another tab may have saved more since. Reading a big save takes a moment, so only when it has changed. */
@@ -52,7 +53,9 @@ const Progress = {
     this.stored = text;
     const saved = readSave(text);
     this.newer = saved === "newer";
-    if (saved && !this.newer) this.merge(saved);
+    if (!saved || this.newer || saved.reset < this.reset) return;
+    if (saved.reset > this.reset) { this.reset = saved.reset; this.count = 0; this.kanji = {}; }      // erased in another tab
+    this.merge(saved);
   },
   /* Adds a save to this one and never takes anything away: of each kanji the entry with more answers wins. */
   merge(saved) {
@@ -71,7 +74,14 @@ const Progress = {
     const text = this.text();
     if (Store.set(this.KEY, text)) this.stored = text;
   },
-  text() { return JSON.stringify({ v: SAVE_VERSION, count: this.count, kanji: this.kanji }); },
+  text() { return JSON.stringify({ v: SAVE_VERSION, count: this.count, ...(this.reset ? { reset: this.reset } : {}), kanji: this.kanji }); },
+  /* Forgets every kanji. The time is kept, so that another tab does not bring the old progress back. */
+  erase() {
+    this.sync();
+    if (this.newer) throw new Error("Your progress comes from a newer Kanji Duel. Close the game and open it again, then try once more.");
+    this.reset = Math.max(Clock.now(), this.reset + 1); this.count = 0; this.kanji = {};
+    this.save();
+  },
   /* A saved text, from a file or pasted -> { added, updated }; throws an Error whose message is for the player. */
   restore(text) {
     const saved = readSave(String(text).replace(/^\uFEFF/, ""));
@@ -132,7 +142,7 @@ const Progress = {
   missed(level) { return this.of(level).filter((x) => this.status(x.k) === "missed").sort((a, b) => this.kanji[b.k].seen - this.kanji[a.k].seen); },
 };
 
-/* A saved text -> { count, kanji } with every entry in order, null when it is none, "newer" when it
+/* A saved text -> { count, reset, kanji } with every entry in order, null when it is none, "newer" when it
    comes from a later version. Kanji this version does not have stay in: another one may know them. */
 function readSave(text) {
   let saved = null;
@@ -146,7 +156,7 @@ function readSave(text) {
       day: whole(v.day), due: whole(v.due), miss: ASKED.includes(v.miss) ? v.miss : "" };
   }
   if (!(saved.v >= 2)) giveDays(Object.values(kanji));
-  return { count: whole(saved.count), kanji };
+  return { count: whole(saved.count), reset: whole(saved.reset), kanji };
 }
 /* A save from before there were days. What was missed last or not seen for longest comes first,
    and only so many a day: nobody shall open the game to hundreds of due kanji. */

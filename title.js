@@ -81,9 +81,9 @@ const Book = {
   STATES: [["known", "Known"], ["learning", "Learning"], ["missed", "Missed"], ["new", "New"]],
   show() {
     this.open = true; this.level = null;
-    this.counts = node("div"); this.list = node("div"); this.safe = node("div");
-    fill(byId("bookBody"), this.counts, this.list, this.safe);
-    this.drawCounts(); this.drawList(); this.drawSafe();
+    this.counts = node("div"); this.list = node("div"); this.safe = node("div"); this.over = node("div");
+    fill(byId("bookBody"), this.counts, this.list, this.safe, this.over);
+    this.drawCounts(); this.drawList(); this.drawSafe(); this.drawReset();
     byId("titleScreen").classList.add("hidden");          // not to be seen, tapped or reached by Tab meanwhile
     byId("bookScreen").classList.remove("hidden");
     const body = byId("bookBody"); body.tabIndex = 0; body.scrollTop = 0;
@@ -225,6 +225,33 @@ const Book = {
     this.tell(done.added || done.updated ? `${done.added} kanji added, ${done.updated} updated.` : "Nothing new: you already have all of this.");
     if (!Store.ok) this.tell("Restored, but this browser cannot keep it after you close the game.", true);
     this.restoreBtn.focus({ preventScroll: true });
+  },
+
+  /* start over: asks once more before anything is erased */
+  drawReset() {
+    const button = (text, look, step) => { const b = node("button", "btn " + look, text); b.type = "button"; b.addEventListener("click", step); return b; };
+    const row = node("div", "msgBtns"), sure = node("div", "sure"), note = node("p", "note"); note.setAttribute("role", "status");
+    const say = (text, bad) => { note.textContent = text; note.classList.toggle("bad", !!bad); };
+    const ask = button("Reset all progress", "quiet", () => {
+      if (sure.children.length) { close(); return; }
+      const met = Progress.met();
+      if (!met && !G.best && !G.streak) { say("There is nothing to erase yet."); return; }
+      say(""); ask.setAttribute("aria-expanded", "true");
+      const keep = button("Keep it", "quiet", close), row = node("div", "msgBtns");
+      fill(row, keep, button("Erase everything", "danger", erase));
+      fill(sure, node("p", "", `Erase ${met} met kanji, everything to put right and your ${G.best ? `best streak of ${G.best}` : "streak"}? This cannot be undone. If you may want them back, save them to a file first.`), row);
+      if (sure.scrollIntoView) sure.scrollIntoView({ block: "nearest" });
+      keep.focus({ preventScroll: true });
+    });
+    const close = () => { fill(sure); ask.setAttribute("aria-expanded", "false"); ask.focus({ preventScroll: true }); };
+    const erase = () => {
+      try { Progress.erase(); } catch (e) { close(); say(e.message, true); return; }
+      forgetStreak();
+      close(); this.tell(""); this.drawCounts(); this.drawList(); Title.refresh();
+      if (Store.ok) say("Everything is erased. A fresh start!"); else say("Erased for now, but this browser could not save that.", true);
+    };
+    ask.setAttribute("aria-expanded", "false"); fill(row, ask);
+    fill(this.over, node("h2", "", "Start over"), node("p", "", "Forget every kanji and streak on this device, as if you had never played."), row, sure, note);
   },
 };
 document.getElementById("bookBtn").addEventListener("click", () => { if (G.scene === "title") Book.show(); });

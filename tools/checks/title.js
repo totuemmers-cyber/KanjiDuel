@@ -56,7 +56,7 @@ module.exports = ({ open, check, sleep, jobs, sizes }) => {
     await p.click("#bookBtn"); await calm(); await look("empty book", book);
     await p.click("#bookCloseBtn"); await calm(); await p.eval(missSome); await p.click("#bookBtn"); await calm();
     await look("full book", book); await p.shot(name + "-book");
-    await p.eval("Book.togglePanel(true); Book.tell('1684 kanji added, 1055 updated.'); document.querySelector('.more').click(); byId('bookBody').scrollTop = 1e6; ''"); await sleep(60); await p.shot(name + "-book-end");
+    await p.eval("Book.togglePanel(true); Book.tell('1684 kanji added, 1055 updated.'); document.querySelector('.more').click(); Book.over.querySelector('.btn').click(); byId('bookBody').scrollTop = 1e6; ''"); await sleep(60); await p.shot(name + "-book-end");
     await look("book with everything open", book);
     await p.eval("Book.hide()"); await calm();
     for (const n of [0, 8, 20]) for (const end of ["gameOver", "victory"]) {
@@ -91,6 +91,8 @@ module.exports = ({ open, check, sleep, jobs, sizes }) => {
     await want("text cannot be selected", "['#bookBody textarea', '#bookBody'].every((s) => getComputedStyle(document.querySelector(s)).userSelect === 'text') && getComputedStyle(byId('bookBody')).touchAction === 'pan-y'");
     await p.eval("document.querySelector('#bookBody textarea').value = JSON.stringify({ v: 2, count: 3, kanji: { [KANJI[0].k]: { level: 0, right: 0, wrong: 1, seen: 3, due: 1, miss: 'meaning' } } }); ''");
     await p.click("#bookBody .restore .btn:last-child"); await want("restore", "Progress.met() === 1 && byId('bookBody').textContent.includes('1 kanji added')");
+    await p.eval("byId('bookBody').scrollTop = 1e6; ''"); await sleep(60); await p.click("#bookBody > :last-child .btn"); await sleep(60); await want("the reset asks first", "Progress.met() === 1 && document.activeElement.textContent === 'Keep it' && inside('.sure .danger') && hits('.sure .danger')");
+    await p.click(".sure .danger"); await want("the reset", "Progress.met() === 0 && byId('bookBody').textContent.includes('Everything is erased')");
     await p.key("Escape", "Escape", 27); await sleep(500); await want("Escape", "!Book.open && shown('#titleScreen') && !shown('#bookScreen') && document.activeElement.id === 'bookBtn'");
     await p.click(".road:nth-child(2)"); await sleep(50); await want("a click on the chosen road does not start", "G.scene === 'intro' && G.lineup[4].levels[0] === 'n4'");
     check("title and book with keys and clicks", !bad.length, bad.join("; "));
@@ -115,8 +117,8 @@ module.exports = ({ open, check, sleep, jobs, sizes }) => {
     low.push(...await measure([["#titleScreen .copy > p", sun], ["#titleScreen .copy > p b", sun], [".road .name"], [".road .count"], [".climb .name"], [".climb .count"], [".climb .name", "rgb(217,178,90)"], [".climb .count", "rgb(235,212,160)"], [".roadLine", night], ["#bookBtn", night]]));
     await p.eval(master); await p.eval(missSome); await p.eval("Roads.choose('n3')"); await sleep(400);
     low.push(...await measure([[".chosen .name"], [".chosen .count"], [".climb .name", "rgb(61,81,131)"], [".climb .count", "rgb(61,81,131)"], [".road .due"], [".roadLine .one", night], ["#titleStats", night]]));
-    await p.click("#bookBtn"); await sleep(700); await p.eval("Book.togglePanel(true); Book.tell('No.', true); ''");
-    low.push(...await measure([[".counts th", paper], [".counts thead th:last-child", paper], [".counts .none", paper], [".tab[aria-pressed=true]"], [".tab[aria-pressed=false]"], [".missedReading .one", paper], [".missedMeaning", paper], [".missedWord", paper], [".missedWord .kana", paper], [".note", paper], ["#bookBody .btn", paper], ["#bookBody textarea"]]));
+    await p.click("#bookBtn"); await sleep(700); await p.eval("Book.togglePanel(true); Book.tell('No.', true); Book.over.querySelector('.btn').click(); ''");
+    low.push(...await measure([[".counts th", paper], [".counts thead th:last-child", paper], [".counts .none", paper], [".tab[aria-pressed=true]"], [".tab[aria-pressed=false]"], [".missedReading .one", paper], [".missedMeaning", paper], [".missedWord", paper], [".missedWord .kana", paper], [".note", paper], ["#bookBody .btn", paper], [".sure p", paper], [".sure .danger", "rgb(125,20,24)"], ["#bookBody textarea"]]));
     await p.eval("Book.hide(); startGame(); KANJI.slice(120, 128).forEach((x) => G.missed.set(x.k, x)); gameOver(); ''"); await sleep(700);
     low.push(...await measure([[".stat b", "rgb(223,220,211)"], [".stat .of", "rgb(223,220,211)"], [".end .missedReading .one", "rgb(223,220,211)"], [".end .oku", "rgb(223,220,211)"], ["#homeBtn", "rgb(223,220,211)"]]));
     check("title, book and end screens: contrast and size of the text", !low.length, JSON.stringify(low));

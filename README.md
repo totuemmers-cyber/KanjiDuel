@@ -17,7 +17,7 @@ A browser-based 2D turn-based dueling game, inspired by classics like *Internati
 - **Title theme:** 門前, *Before the Gate*, a calm piece of three minutes for flute, koto, cello, horn and strings. Browsers allow no sound before the first tap or key press: until then the ♪ button glows, and any tap starts the music from its first note.
 - **Background music:** sixteen songs, one for each N1 boss. The boss waiting at the end of your run decides which one you hear from the first duel on, and it grows with every level: more instruments, more drums, a faster tempo. It is played live from recordings of real instruments. The ♪ button below the enemy's bar mutes everything and is remembered.
 - **The bars:** the enemy's has one segment per hit it takes. From two right answers in a row a flame counts your streak; it burns hotter at 5 and 9, and carries on from run to run.
-- **Progress** (帳) opens your practice book: every level, every kanji still to put right, and saving.
+- **Progress** (帳) opens your practice book: every level, every kanji still to put right, saving, and at the very end **Reset all progress**, which asks once more before it erases every kanji and the streak.
 
 ## How it chooses kanji
 

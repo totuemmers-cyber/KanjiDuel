@@ -488,6 +488,9 @@ function setStreak(n) {
   if (G.streak > G.best) { G.best = G.streak; Store.set(BEST_KEY, String(G.best)); }
 }
 
+/* for the reset in the progress book */
+function forgetStreak() { G.best = G.streak = 0; Store.set(BEST_KEY, "0"); Store.set(STREAK_KEY, "0"); }
+
 /* The strip after a right answer: first what was asked, then the rest about the kanji. */
 function stripNodes(target) {
   const { kind, word } = G.question;

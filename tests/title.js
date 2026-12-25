@@ -60,6 +60,22 @@ test("the book lists missed kanji, latest first, by level and page by page", (ok
   p.click(find(p, "button", "Show")); is(list().length, 60, "the second page"); p.click(find(p, "button", "Show")); is(list().length, 102, "all"); ok(find(p, "button", "Show").classList.contains("gone"), "no more to show");
   p.click(find(p, "button", "N5 2")); is(list().length, 2, "only N5"); is(find(p, "button", "N5 2").attrs["aria-pressed"], "true", "the filter is marked");
 });
+test("the reset asks first, then erases kanji and streak, and a file brings them back", (ok, is) => {
+  const p = makePage(), body = openBook(p), press = (t) => p.click(find(p, "button", t));
+  press("Reset all progress"); ok(body.textContent.includes("nothing to erase yet") && !find(p, "button", "Erase everything"), "a new player has nothing to erase");
+  p.Progress.record("日", true); p.Progress.record("月", false); p.G.best = 7; p.G.streak = 3; p.Audio0.muted = true; p.Roads.choose("n3"); const copy = p.Progress.text();
+  press("Reset all progress"); ok(body.textContent.includes("Erase 2 met kanji") && body.textContent.includes("best streak of 7"), "says what goes"); ok(p.doc.activeElement === find(p, "button", "Keep it"), "the focus is on the harmless one"); is(p.Progress.met(), 2, "nothing is gone yet");
+  press("Keep it"); ok(!find(p, "button", "Erase everything"), "closed again"); is(p.Progress.met(), 2, "kept");
+  press("Reset all progress"); press("Erase everything"); is(p.Progress.met(), 0, "kanji"); is(p.Progress.count, 0, "answers"); is(p.G.best + p.G.streak, 0, "streaks"); ok(body.textContent.includes("Everything is erased") && body.textContent.includes("Nothing to put right"), "the book shows it"); is(p.Roads.current, "n3", "the road stays");
+  p.key("Escape"); is(p.doc.getElementById("titleStats").textContent, "", "the title shows it");
+  const again = makePage({ storage: p.storage }); is(again.Progress.met() + again.G.best + again.G.streak, 0, "after a reload"); is(again.Progress.restore(copy).added, 2, "the saved copy comes back"); is(makePage({ storage: p.storage }).Progress.met(), 2, "and stays");
+});
+test("a reset holds against another tab that still has the old progress", (ok, is) => {
+  const a = makePage(); a.Progress.record("日", true); const b = makePage({ storage: a.storage }); is(b.Progress.met(), 1, "both tabs know it");
+  a.Progress.erase(); b.Progress.record("月", true); is(b.Progress.met(), 1, "the other tab forgets too"); is(b.Progress.status("日"), "new", "the old kanji");
+  a.Progress.record("火", true); is(a.Progress.met(), 2, "both go on together"); a.Progress.erase(); is(makePage({ storage: a.storage }).Progress.met(), 0, "a second reset");
+  const newer = makePage({ storage: { kanjiDuelProgress: '{"v":99,"kanji":{}}' } }); let said = ""; try { newer.Progress.erase(); } catch (e) { said = e.message; } ok(said.includes("newer"), "a newer save is not touched"); ok(newer.storage.kanjiDuelProgress.includes("99"), "it is still there");
+});
 test("restore merges, says what it did, and the title follows", async (ok, is) => {
   const far = makePage(); miss(far, far.KANJI.slice(0, 5)); far.KANJI.slice(5, 9).forEach((x) => far.Progress.record(x.k, true, "meaning"));
   const p = makePage(); miss(p, p.KANJI.slice(20, 22)); p.Progress.record(p.KANJI[5].k, true, "meaning"); far.Progress.record(far.KANJI[5].k, false, "meaning");
