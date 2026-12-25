@@ -31,16 +31,20 @@ test("a run climbs from N5 to the chosen level, and the answers are of the kanji
     is(p.G.scene, "victory", id); is(seen.map((s) => [...s].join("+")).join(), way, "levels asked up to " + id);
   }
 });
-test("the steps show how much is known, the chosen one all that is due up to it", (ok, is) => {
+test("the steps show how much is met and known, the chosen one all that is due up to it", (ok, is) => {
   const p = makePage(), day = p.today(), n5 = p.KANJI.filter((x) => x.lvl === "n5"), n1 = p.KANJI.filter((x) => x.lvl === "n1");
   const put = (x, level, due) => (p.Progress.kanji[x.k] = { level, right: 2, wrong: 0, seen: ++p.Progress.count, due, miss: "" });
   n5.slice(0, 7).forEach((x, i) => put(x, 3, i < 2 ? day : day + 3)); n1.slice(0, 150).forEach((x) => put(x, 1, day - 1)); p.Roads.choose("n1");
-  is(slab(p, "n5").textContent, "N59%", "7 of 80"); is(slab(p, "n4").textContent, "N40%", "N4"); is(slab(p, "n1").textContent, "N10%99+", "the seal of the chosen one");
-  ok(slab(p, "n1").attrs["aria-label"].includes("152 due today") && slab(p, "n1").attrs["aria-label"].includes("0 of 1758"), slab(p, "n1").attrs["aria-label"]);
-  put(n1[0], 3, day + 9); p.Title.refresh(); is(slab(p, "n1").textContent, "N11%99+", "one is more than nothing");
-  tap(p, slab(p, "n4")); ok(p.doc.getElementById("roads").textContent.includes("2 due today"), "only what is due up to N4"); is(slab(p, "n1").textContent, "N11%", "no seal above");
+  const layers = (id) => slab(p, id).children[0].children.map((e) => ["met", "known"].filter((c) => e.classList.contains(c)) + " " + e.style.transform).join();
+  is(layers("n5"), "met scaleY(0.0875),known scaleY(0.0875)", "7 met, all known"); is(layers("n4"), "met scaleY(0),known scaleY(0)", "nothing yet"); is(layers("n1"), `met scaleY(${150 / n1.length}),known scaleY(0)`, "met, none known");
+  is(slab(p, "n5").textContent, "N59%", "7 of 80"); is(slab(p, "n4").textContent, "N40%", "N4"); is(slab(p, "n1").textContent, "N19%99+", "what is met counts; the seal of the chosen one");
+  ok(slab(p, "n1").attrs["aria-label"].includes("152 due today") && slab(p, "n1").attrs["aria-label"].includes("150 of 1758 N1 kanji met, 0 known"), slab(p, "n1").attrs["aria-label"]);
+  put(n1[0], 3, day + 9); p.Title.refresh(); is(layers("n1").split(",")[1], "known scaleY(0.04)", "a first known one is seen");
+  put(p.KANJI.find((x) => x.lvl === "n2"), 1, day + 9); p.Title.refresh(); is(slab(p, "n2").textContent, "N21%", "one is more than nothing");
+  tap(p, slab(p, "n4")); ok(p.doc.getElementById("roads").textContent.includes("2 due today"), "only what is due up to N4"); is(slab(p, "n1").textContent, "N19%", "no seal above");
   p.Clock.now = () => Date.now() + 3 * 864e5; p.fire(p.doc, "visibilitychange"); is(slab(p, "n4").textContent, "N40%7", "three days later, the page still open");
-  n5.forEach((x, i) => put(x, i < 79 ? 3 : 1, day + 9)); p.Roads.choose("n5"); is(slab(p, "n5").textContent, "N599%", "not all of them"); ok(p.doc.getElementById("roads").textContent.includes("You know most of N5. Ready for N4?"), "the next step is offered");
+  n5.slice(0, 79).forEach((x) => put(x, 1, day + 9)); p.Roads.choose("n5"); is(slab(p, "n5").textContent, "N599%", "not all of them"); ok(!p.doc.getElementById("roads").textContent.includes("Ready for"), "met is not known");
+  n5.forEach((x, i) => put(x, i < 79 ? 3 : 1, day + 9)); p.Title.refresh(); is(slab(p, "n5").textContent, "N5100%", "all met"); ok(p.doc.getElementById("roads").textContent.includes("You know most of N5. Ready for N4?"), "the next step is offered");
 });
 
 /* --- progress book --- */

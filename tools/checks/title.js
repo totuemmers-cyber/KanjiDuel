@@ -110,13 +110,13 @@ module.exports = ({ open, check, sleep, jobs, sizes }) => {
     const measure = (list) => p.eval(`(() => {
       const nums = (c) => c.match(/[\\d.]+/g).map(Number), lum = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
       return ${JSON.stringify(list)}.map(([s, on]) => { const e = document.querySelector(s); if (!e) return [s, 'missing'];
-        const css = getComputedStyle(e), slab = e.closest('.road,.tab'), back = nums(on === 'fill' ? getComputedStyle(slab.querySelector('.fill i')).backgroundColor : on || (slab ? getComputedStyle(slab, '::before').backgroundColor : css.backgroundColor)).slice(0, 3);
+        const css = getComputedStyle(e), slab = e.closest('.road,.tab'), back = nums(/^(met|known)$/.test(on) ? getComputedStyle(slab.querySelector('.fill .' + on)).backgroundColor : on || (slab ? getComputedStyle(slab, '::before').backgroundColor : css.backgroundColor)).slice(0, 3);
         const text = nums(css.color).map((v, i) => i < 3 ? v * css.opacity + back[i] * (1 - css.opacity) : 0).slice(0, 3), a = lum(text), b = lum(back);
         return [s, Math.round((Math.max(a, b) + .05) / (Math.min(a, b) + .05) * 10) / 10, parseFloat(css.fontSize)]; }).filter((r) => !(r[1] >= 4.5 && r[2] >= 14)); })()`);
     const night = "rgb(18,12,18)", sun = "rgb(179,36,43)", paper = "rgb(241,230,205)";
     low.push(...await measure([["#titleScreen .copy > p", sun], ["#titleScreen .copy > p b", sun], [".chosen .name"], [".chosen .count"], [".road:not(.chosen) .name"], [".road:not(.chosen) .count"], [".roadLine", night], ["#bookBtn", night]]));
     await p.eval(master); await p.eval(missSome); await p.eval("Roads.choose('n3')"); await sleep(400);
-    low.push(...await measure([[".chosen .name", "fill"], [".chosen .count", "fill"], [".below .name"], [".below .count"], [".below .name", "fill"], [".below .count", "fill"], [".road:last-of-type .name", "fill"], [".road:last-of-type .count", "fill"], [".road .due", sun], [".roadLine .one", night], ["#titleStats", night]]));
+    low.push(...await measure([[".below .name"], [".below .count"], ...[".chosen", ".below", ".road:last-of-type"].flatMap((s) => ["met", "known"].flatMap((on) => [[s + " .name", on], [s + " .count", on]])), [".road .due", sun], [".roadLine .one", night], ["#titleStats", night]]));
     await p.click("#bookBtn"); await sleep(700); await p.eval("Book.togglePanel(true); Book.tell('No.', true); Book.over.querySelector('.btn').click(); ''");
     low.push(...await measure([[".counts th", paper], [".counts thead th:last-child", paper], [".counts .none", paper], [".tab[aria-pressed=true]"], [".tab[aria-pressed=false]"], [".missedReading .one", paper], [".missedMeaning", paper], [".missedWord", paper], [".missedWord .kana", paper], [".note", paper], ["#bookBody .btn", paper], [".sure p", paper], [".sure .danger", "rgb(125,20,24)"], ["#bookBody textarea"]]));
     await p.eval("Book.hide(); startGame(); KANJI.slice(120, 128).forEach((x) => G.missed.set(x.k, x)); gameOver(); ''"); await sleep(700);

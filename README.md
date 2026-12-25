@@ -9,7 +9,7 @@ A browser-based 2D turn-based dueling game, inspired by classics like *Internati
 ## Playing
 
 - Made for **Safari on iPad in landscape**; phones, upright screens, iPad Split View and computers work too.
-- **Choose how high to climb** on the title screen: N3 means N5, N4 and N3. The first enemy throws N5 kanji, every next one a level more, and from your level on they stay there; up to N1 that is one level per enemy. Levels you clearly know share the first enemy, so that more of the run is left for the others. Each step fills up with what you know, and a red seal counts all that is due today.
+- **Choose how high to climb** on the title screen: N3 means N5, N4 and N3. The first enemy throws N5 kanji, every next one a level more, and from your level on they stay there; up to N1 that is one level per enemy. Levels you clearly know share the first enemy, so that more of the run is left for the others. Each step fills up twice, pale with the kanji you have met (the percentage) and strong with those you know, and a red seal counts all that is due today.
 - Tap an answer to strike, or press **1–3**. **Enter** or **Space** goes on, **P** pauses. A fuse burning around the slip is your timer.
 - **Pause** (the ⏸ diamond, or P) also works in the middle of a question: the kanji is covered and the fuse stands still. From there you can leave for the title screen; what you learned is kept. The game pauses by itself when you switch away.
 - **After every answer** the options and the solution stay for a moment, with a **Pause** button whose fuse burns down. Leave it and the duel goes on by itself, or tap to go on at once; press Pause and everything stays, with readings and example words, until you continue.

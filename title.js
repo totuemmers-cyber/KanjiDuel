@@ -54,15 +54,15 @@ const Title = {
     this.measure();
     const all = upTo(Roads.current), due = Progress.summary(all).due;
     this.slabs.forEach((b, i) => {
-      const id = b.road, on = id === Roads.current, name = id.toUpperCase(), s = Progress.summary(id), fillUp = node("span", "fill"), done = node("i");
-      const share = s.known / s.total, percent = share === 1 ? 100 : s.known ? Math.min(99, Math.max(1, Math.round(100 * share))) : 0;
+      const id = b.road, on = id === Roads.current, name = id.toUpperCase(), s = Progress.summary(id), met = s.total - s.new, fillUp = node("span", "fill");
+      const percent = met === s.total ? 100 : met ? Math.min(99, Math.max(1, Math.round(100 * met / s.total))) : 0;
+      const layer = (kind, n) => { const e = node("i", kind); e.style.transform = `scaleY(${n ? Math.max(0.04, n / s.total) : 0})`; return e; };      // a first kanji among 1758 must be seen too
       b.className = "road" + (on ? " chosen" : all.includes(id) ? " below" : "") + (on && due ? " sealed" : "");
       b.style.setProperty("--n", i);
       b.setAttribute("aria-checked", String(on));
-      b.setAttribute("aria-label", `Up to ${name}. ${s.known} of ${s.total} ${name} kanji known.${on && due ? ` ${due} due today.` : ""}`);
+      b.setAttribute("aria-label", `Up to ${name}. ${met} of ${s.total} ${name} kanji met, ${s.known} known.${on && due ? ` ${due} due today.` : ""}`);
       b.tabIndex = on ? 0 : -1;
-      done.style.transform = `scaleY(${s.known ? Math.max(0.04, share) : 0})`;         // a first known kanji among 1758 must be seen too
-      fill(fillUp, done);
+      fill(fillUp, layer("met", met), layer("known", s.known));
       fill(b, fillUp, en(name, "name"), en(percent + "%", "count"), ...(on && due ? [dueSeal(due > 99 ? "99+" : due)] : []));
     });
     fill(this.line, en(Roads.about(Roads.current) + " "), ...(due ? [en(`${due} due today.`, "one")] : []));
