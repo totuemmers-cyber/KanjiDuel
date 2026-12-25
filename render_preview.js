@@ -1,6 +1,12 @@
-/* Render the player + 3 enemies to a PNG using node-canvas, reusing the real Fighter draw code. */
+/* Render the player + 3 enemies to a PNG using node-canvas, reusing the real Fighter draw code.
+   Needs node-canvas (npm i canvas). */
 const fs = require("fs");
 const { createCanvas } = require("canvas");
+
+// real canvas; game.js gets its context, because the fighters keep their gradients
+const cw = 1280, ch = 720;
+const out = createCanvas(cw, ch);
+const c = out.getContext("2d");
 
 // --- minimal globals the game.js needs at eval time ---
 global.window = { innerWidth: 1280, innerHeight: 720, devicePixelRatio: 1, addEventListener() {} };
@@ -8,8 +14,7 @@ global.performance = { now: () => Date.now() };
 global.requestAnimationFrame = () => 1;
 global.localStorage = { getItem: () => null, setItem() {} };
 global.AudioContext = undefined; global.webkitAudioContext = undefined;
-const noopCtx = new Proxy({}, { get: (t, p) => (p === "createLinearGradient" || p === "createRadialGradient") ? () => ({ addColorStop() {} }) : () => {}, set: () => true });
-const noEl = new Proxy({ style: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, children: [], addEventListener() {}, appendChild() {}, getContext: () => noopCtx }, { get(t, p) { return p in t ? t[p] : () => {}; } });
+const noEl = new Proxy({ style: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, children: [], addEventListener() {}, appendChild() {}, getContext: () => c }, { get(t, p) { return p in t ? t[p] : () => {}; } });
 global.document = { getElementById: () => noEl, createElement: () => noEl, addEventListener() {} };
 
 // Pull just the pieces we need out of game.js without running its boot loop:
@@ -21,11 +26,6 @@ const api = eval(
 );
 
 const { Fighter, ENEMIES } = api;
-
-// real canvas + 2d context, override the module-scoped ctx/DPR/W/H via a fresh draw context
-const cw = 1280, ch = 720;
-const out = createCanvas(cw, ch);
-const c = out.getContext("2d");
 
 // background wash so silhouettes read
 const g = c.createLinearGradient(0, 0, 0, ch);
@@ -46,7 +46,7 @@ function makeEnemy(i) {
   const cfg = ENEMIES[i];
   const f = new Fighter("L");           // face right so all face same way for the sheet
   f.palette = cfg.palette; f.body = cfg.body || "samurai"; f.headgear = cfg.headgear || "kabuto";
-  f.scale = 1.4 * cfg.size; f.trigger("idle");
+  f.scale = 1.4 * (cfg.size || 1); f.trigger("idle");
   return f;
 }
 

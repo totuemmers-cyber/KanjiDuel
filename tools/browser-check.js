@@ -106,6 +106,7 @@ async function main() {
     await want("mute not reachable on the title", "hits('#muteBtn')");
     await p.shot(name + "-1-title");
     await p.click("#startBtn"); await sleep(600);
+    await p.until("document.getAnimations().every((a) => a.playState !== 'running' || a.effect.getTiming().iterations === Infinity)");
     await want("intro cut off", "inside('#msgTitle') && inside('#msgBtn')");
     await want("mute not reachable on the intro", "hits('#muteBtn')");
     await p.shot(name + "-2-intro");
@@ -115,6 +116,17 @@ async function main() {
     await want("mute covers an answer", "hits('#muteBtn') && ![1,2,3].some((n) => over(box('#muteBtn'), box(`.answer:nth-child(${n})`)))");
     await want("card covers a fighter", "[.27, .73].every((x) => Math.abs(W * x - W / 2) - 40 * FIGHTER_SCALE > (box('#kanjiCard').r - box('#kanjiCard').l) / 2 || box('#kanjiCard').t > GROUND - 15)");
     await p.shot(name + "-3-duel");
+    await p.answer(true); await sleep(520);          // the word is at its largest, the talisman has moved
+    await want("hit word cut off or on top of something", "D.flash.classList.contains('show') && inside('#flash') && !['#kanjiCard','#muteBtn','#enemyTag .hpbar','#roundBanner'].some((s) => over(box('#flash'), box(s)))");
+    await want("talisman hides the blow", "inside('#kanjiCard') && (box('#kanjiCard').b < GROUND - 75 * FIGHTER_SCALE || box('#kanjiCard').t > GROUND - 15) && !over(box('#kanjiCard'), box('#roundBanner'))");
+    await want("reading cut off", "inside('#reading') && !over(box('#reading'), box('#answers'))");
+    await p.shot(name + "-3b-hit");
+    const tight = await p.eval(`KANJI.filter((t) => {       // the longest readings push the talisman up
+      const w = t.w.find((w) => w[0] !== t.k) || t.w[0], e = en("", "example"); fill(e, ja(w[0] + " " + w[1]), en(" " + w[2]));
+      fill(D.reading, ...readingNodes(t), en(t.m, "gloss"), e);
+      const c = box("#kanjiCard"); return over(c, box("#roundBanner")) || !(c.b < GROUND - 75 * FIGHTER_SCALE || c.t > GROUND - 15);
+    }).map((t) => t.k).join("")`);
+    if (tight) bad.push("no room for the readings of " + tight);
     await p.answer(false); await p.until("G.scene==='lesson'"); await sleep(500);
     await want("lesson cut off", "inside('#lesson') && inside('#lessonBtn') && hits('#lessonBtn')");
     await want("lesson overlaps the answers", "!over(box('#lesson'), box('#answers'))");

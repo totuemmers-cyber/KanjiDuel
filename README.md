@@ -1,6 +1,6 @@
 # 漢字決闘 · Kanji Duel
 
-A browser-based 2D turn-based dueling game, inspired by classics like *International Karate +* and *Barbarian*, in a Japanese sunset aesthetic. You face **three increasingly powerful warriors**. Each one "attacks" by hurling a **kanji** — choose the correct meaning from three options to land your blow. Answer wrong, or run out of time, and the blade falls on you.
+A browser-based 2D turn-based dueling game, inspired by classics like *International Karate +* and *Barbarian*, in the look of old woodblock prints. You face **three increasingly powerful warriors**. Each one "attacks" by hurling a **kanji** — choose the correct meaning from three options to land your blow. Answer wrong, or run out of time, and the blade falls on you.
 
 260 kanji from **JLPT N5 & N4**. The game remembers what you know and brings back what you miss.
 
@@ -9,9 +9,10 @@ A browser-based 2D turn-based dueling game, inspired by classics like *Internati
 ## Playing
 
 - Made for **Safari on iPad in landscape**; phones, upright screens, iPad Split View and computers work too.
-- Tap an answer to strike, or press **1–3**. **Enter** or **Space** goes on. A timer ring around the kanji adds pressure.
+- Tap an answer to strike, or press **1–3**. **Enter** or **Space** goes on. A fuse burning around the kanji is your timer.
 - **After a miss** the duel waits and shows the kanji with its readings, two example words and the kanji you mixed it up with. At the end of a run you get a list of everything you missed.
 - **Background music** (a looping hirajoshi-scale koto line over a taiko pulse) is synthesised live in the browser — no audio files — and intensifies with each enemy. The ♪ button below the enemy's bar mutes everything and is remembered.
+- **The bars:** the enemy's has one segment per hit it takes. From two right answers in a row a flame counts your streak; it burns hotter at 5 and 9.
 
 ## How it chooses kanji
 
@@ -23,12 +24,12 @@ Progress, best streak and the mute setting are stored in your browser only.
 
 ## The combatants
 
-Each fighter is drawn procedurally on the canvas, so they match their descriptions:
+Fighters and places are drawn procedurally on the canvas; there are no image files. The light changes with every hit you land.
 
-- **You** — a blue-clad samurai in a horned kabuto with a crescent crest.
-- **鬼 Oni** — a red-skinned, horned ogre with wild hair and fangs, swinging a studded iron *kanabō* club.
-- **牢人 Rōnin** — a masterless swordsman under a conical straw hat, in a tattered indigo kimono.
-- **龍王 Dragon Lord** — black-and-gold lamellar armour, a dragon-horned helm with glowing eyes, a flowing cape and a glowing katana.
+- **You** — a samurai in blue armour, with a crescent on the helmet and a long red scarf.
+- **鬼 Oni** — a red-skinned, horned ogre with wild hair and fangs, swinging a studded iron *kanabō* club. You meet him under the great gate of an autumn pass at sunset.
+- **牢人 Rōnin** — a masterless swordsman under a conical straw hat, in a tattered indigo cape, his sword still in its sheath. He waits on a bridge in the midnight rain.
+- **龍王 Dragon Lord** — black-and-gold lamellar armour, a dragon-horned helm with glowing eyes, a flowing cape and a glowing katana. He stands on a summit above the clouds as the sun rises.
 
 | # | Enemy | Pool | Hits to defeat | Timer | Damage | Look-alike answers |
 |---|-------|------|----------------|-------|--------|--------------------|
@@ -40,10 +41,12 @@ You start with 100 vigor and recover +20 between victories.
 
 ## Files
 
-- `index.html` — markup, styling, and the HUD/overlays. Raise the `?v=` number of the scripts with every release.
+- `index.html` — markup, and the styling of the bars, the kanji and the answers. Raise the `?v=` number of the scripts and of `screens.css` with every release.
 - `kanji.js` — the kanji data. Generated, do not edit.
 - `learn.js` — progress, the choice of kanji and of wrong answers.
-- `game.js` — canvas rendering, animation, audio, controls and game flow.
+- `screens.css`, `ink.js` — the title, enemy, victory and defeat screens; `ink.js` draws their brushed edges.
+- `world.js` — the three places behind the duel, and their weather.
+- `game.js` — the fighters, audio, controls and game flow.
 - `tools/build-kanji.js` — builds `kanji.js` from [Nihongo Explorer](https://github.com/totuemmers-cyber/Nihongo-Explorer)'s data; the short meanings and the choice of readings are kept in it. Expects that project next to this one: `node tools/build-kanji.js`.
 - `test_harness.js` — tests of the rules, the learning logic and the game flow on a simulated clock: `node test_harness.js` (about 3 seconds).
 - `tools/browser-check.js` — checks layout on ten screen sizes, contrast, clicks and keys in Chrome or Edge: `node tools/browser-check.js` (under half a minute, nothing to install).
@@ -51,7 +54,7 @@ You start with 100 vigor and recover +20 between victories.
 
 ## Extending
 
-Add enemies to the `ENEMIES` array in `game.js`. Add kanji or change a meaning in `tools/build-kanji.js`, then run it.
+Add enemies to the `ENEMIES` array in `game.js`, a place for each to `PLACES` in `world.js`, a crest to `index.html` and their colours to `index.html` (`#hud[data-foe]`) and `screens.css` (`#msgScreen[data-foe]`). Add kanji or change a meaning in `tools/build-kanji.js`, then run it.
 
 ## Data
 
