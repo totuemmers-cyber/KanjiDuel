@@ -81,37 +81,31 @@
 #titleScreen .veil{background:linear-gradient(90deg,transparent 60%,rgba(18,12,18,.35));}
 
 #titleScreen .copy b{color:#ffe08a;}      /* it stands on the red sun */
-/* who has played knows the rules; the roads and what is due matter more then */
+/* who has played knows the rules; the steps and what is due matter more then */
 .played .copy > p{display:none;}
-/* the six roads: lacquer slabs; the chosen one is turned to its paper side, comes forward and gets the diamond of the round banner */
-#roads{display:grid; grid-template-columns:repeat(3,1fr); gap:calc(var(--v)*1.5) 13px; width:100%; line-height:1.1;}
+/* Five steps from N5 up to N1: those up to the chosen one are lit, and each fills up with what is known of its level.
+   The chosen one is turned to its paper side, comes forward and gets the diamond of the round banner, or the seal with what is due. */
+#roads{--low:max(56px,calc(var(--v)*7.6)); --rise:max(9px,calc(var(--v)*1.75)); --lean:-9deg; display:grid; grid-template-columns:repeat(5,1fr); align-items:end; gap:calc(var(--v)*1.3) 7px; width:100%; line-height:1.1;}
 .road{
-  position:relative; z-index:0; min-width:0; min-height:max(48px,calc(var(--v)*7.4)); padding:0 4px 9px 15px; border:0; border-radius:3px; background:none; cursor:pointer; line-height:1.1;
-  display:flex; flex-direction:column; justify-content:center; align-items:flex-start; gap:2px; text-align:left; font-family:inherit; color:var(--paper);
+  position:relative; z-index:0; min-width:0; height:calc(var(--low) + var(--n)*var(--rise)); padding:0 2px 7px 6px; border:0; border-radius:3px; background:none; cursor:pointer; line-height:1.1;
+  display:flex; flex-direction:column; justify-content:flex-end; align-items:center; gap:3px; font-family:inherit; color:#d9cbb0;
   transition:transform .16s ease-out;
 }
-.road::before, .road::after{content:""; position:absolute; inset:0; z-index:-1; transform:skewX(-11deg); background-color:#2c1c22; box-shadow:inset 0 0 0 1.5px #7a6440;}
-.road::after{z-index:-2; display:none; background:var(--crimson); box-shadow:none; transform:skewX(-11deg) translate(5px,5px);}
-.road .name{font-weight:700; font-size:clamp(17px,calc(var(--v)*2.7),25px); letter-spacing:.03em;}
-.road .count{font:700 clamp(13px,calc(var(--v)*1.85),16px)/1 var(--font-display); letter-spacing:.03em; white-space:nowrap; color:#d9cbb0;}
-.road .bar{position:absolute; left:8px; right:8px; bottom:4px; height:4px; transform:skewX(-11deg); background:rgba(243,233,210,.2);}
-.road .bar i{display:block; height:100%; background:var(--gold); transform-origin:0 50%;}
-.road.climb::before{background-color:#23304f; box-shadow:inset 0 0 0 1.5px var(--gold);}
-.road.climb{color:var(--gold-light); padding-bottom:0; padding-right:2px;}
-.road.climb .name{font-size:clamp(15px,calc(var(--v)*2.05),19px); letter-spacing:0;}
-.road .steps{position:absolute; inset:1.5px; z-index:-1; transform:skewX(-11deg); background:#3d5183; clip-path:polygon(0 100%,0 88%,20% 88%,20% 70%,40% 70%,40% 52%,60% 52%,60% 34%,80% 34%,80% 16%,100% 16%,100% 100%); opacity:.55;}
-.road.chosen{color:var(--ink); transform:translate(-2px,-2px);}
-.road.chosen::before{background-color:#fff3d8; box-shadow:none;}
-.road.chosen::after{display:block;}
-.road.chosen .count{color:#4d3d2c;}
-.road.chosen .bar{background:rgba(26,20,16,.2);} .road.chosen .bar i{background:var(--crimson);}
-.road.chosen .steps{background:var(--gold); opacity:.5;}
-.road.chosen .name::before{content:""; position:absolute; left:-9px; top:calc(50% - 6px); width:11px; height:11px; transform:rotate(45deg); background:var(--crimson); box-shadow:0 0 0 2px #fff3d8, 0 0 0 4px #120c12;}
+.road::before, .road::after, .road .fill{content:""; position:absolute; inset:0; z-index:-1; transform:skewX(var(--lean)); transform-origin:50% 100%; background-color:#2c1c22; box-shadow:inset 0 0 0 1.5px #7a6440;}
+.road::after{z-index:-2; display:none; background:var(--crimson); box-shadow:none; transform:translate(5px,5px) skewX(var(--lean));}
+.road .fill{inset:1.5px; overflow:hidden; background:none; box-shadow:none;}
+.road .fill i{display:block; height:100%; background:#4a323b; transform-origin:50% 100%;}
+.road .name{font-weight:700; font-size:clamp(17px,calc(var(--v)*2.6),25px); letter-spacing:.02em;}
+.road .count{font:700 clamp(13px,calc(var(--v)*1.75),16px)/1 var(--font-display); letter-spacing:.02em; white-space:nowrap;}
+.road.below{color:#fff3d8;} .road.below::before{background-color:#4a2a1c; box-shadow:inset 0 0 0 2px var(--gold);} .road.below .fill i{background:#7d4e16;}
+.road.chosen{z-index:1; color:var(--ink); transform:translate(-2px,-2px);}
+.road.chosen::before{background-color:#fff3d8; box-shadow:none;}   .road.chosen::after{display:block;}   .road.chosen .fill i{background:#f0c768;}
+.road.chosen .name::before{content:""; position:absolute; left:50%; top:-7px; width:11px; height:11px; margin-left:calc(var(--n)*1px - 7px); transform:rotate(45deg); background:var(--crimson); box-shadow:0 0 0 2px #fff3d8, 0 0 0 4px #120c12;}
 .due{
   display:inline-block; min-width:1.75em; padding:.24em .36em .2em; border-radius:4px; text-align:center; background:var(--crimson); color:#fff6e4;
   font:700 14px/1.1 var(--font-display); letter-spacing:.02em; box-shadow:inset 0 0 0 1px rgba(255,246,228,.6);
 }
-.road .due{position:absolute; right:-5px; top:-7px; transform:rotate(4deg);}
+.road .due{position:absolute; left:calc(50% + var(--n)*1px); top:-15px; transform:translateX(-50%) rotate(4deg);}   .road.sealed .name::before{display:none;}      /* the seal takes the place of the diamond */
 .roadLine{grid-column:1 / -1; font-size:clamp(15px,calc(var(--v)*2.05),19px); line-height:1.35; min-height:1.35em;}
 .roadLine .one{color:var(--gold-light);}
 
@@ -252,7 +246,7 @@
   #titleScreen .subtitle{font-size:min(7vw,calc(var(--v)*10.5));}
   #titleStats, #bookBtn [lang=ja]{display:none;}   #bookScreen .copy{left:47%; right:calc(max(2vw,env(safe-area-inset-right)) + 50px);}
   #bookBody{padding-left:8px;}   .counts thead th{font-size:13px;} .counts th, .counts td{padding-left:4px;}
-  #roads{gap:7px 11px;}   .road{padding-left:13px;}   .titleBtns{gap:14px; flex-wrap:nowrap;}
+  #roads{--low:54px; --rise:9px; gap:7px 6px;}   .titleBtns{gap:14px; flex-wrap:nowrap;}
   .overlay .btn.quiet{font-size:15px; letter-spacing:.08em; padding:.6em 1.1em;}
   [data-kind="intro"] #msgBody{font-size:14px; line-height:1.32;}
   .overlay .btn{font-size:16px; padding:.6em 1.3em;}
@@ -274,7 +268,7 @@
   .overlay svg.side{transform:skewX(-5deg);} .overlay svg.side.under{transform:translateX(1.8vw) skewX(-5deg);}
   #titleScreen h1{font-size:18vw;}
   #titleScreen .copy{left:24vw; width:26vw; bottom:calc(var(--v)*8); font-size:16px; gap:calc(var(--v)*1.8);}
-  #roads{grid-template-columns:repeat(2,1fr); gap:12px 14px;}   .road{min-height:66px;}
+  #roads{--low:70px; --rise:16px; gap:12px 3px; width:31.5vw;}
   #titleScreen .credit{max-width:22vw;}   .disc{left:22vw;}
   .overlay .btn{font-size:20px; padding:.7em 1.3em;}
   #msgScreen svg.band{width:36vw; transform:translateX(-50%) skewX(-6deg);} #msgScreen svg.band.under{transform:translateX(-46%) skewX(-6deg);}
@@ -290,7 +284,7 @@
   .overlay svg.side, #msgScreen[data-kind="victory"] svg.stroke, #msgScreen[data-kind="intro"] svg.band, #msgScreen[data-kind="intro"] svg.strip, #msgScreen.end svg.page, #bookScreen svg.page{display:none;}
   .overlay svg.up, #msgScreen svg.up{display:block; height:calc(var(--v)*64);}
   .disc{left:auto; right:6vw; top:calc(var(--v)*7); width:min(calc(var(--v)*24),46vw); display:none;}
-  #titleScreen:not(.played) .copy{gap:calc(var(--v)*1.35);}
+  #titleScreen:not(.played) .copy{gap:calc(var(--v)*1.35);}   #roads{--rise:max(8px,calc(var(--v)*1.3)); margin-top:9px;}
   #titleScreen .subtitle{font-size:min(calc(var(--v)*6),9.4vw); white-space:nowrap;} .subtitle br{display:none;}
   #titleScreen h1, #msgScreen[data-kind="intro"] h1{left:5vw; top:auto; bottom:calc(var(--v)*4.5); transform:none; font-size:min(calc(var(--v)*11.6),22vw); letter-spacing:.02em;}
   #titleScreen .copy, [data-kind="intro"] .copy{display:flex; left:calc(8.5vw + min(calc(var(--v)*11.6),22vw)); right:5vw; bottom:calc(var(--v)*4.5); width:auto; height:auto; gap:calc(var(--v)*1.7); font-size:clamp(15px,calc(var(--v)*1.9),18px); line-height:1.45;}
@@ -320,9 +314,8 @@
   .stat b{font-size:12px;}
   .missed{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));}
 }
-/* the slabs of the six roads get small: The Ascent takes two lines and does without its "N5 → N1" */
 @media (max-width:479px) and (orientation:portrait), (max-height:500px) and (max-width:759px){
-  #roads{gap:9px 9px;}   .road{padding:0 2px 9px 11px;}   .road .count{letter-spacing:0; font-size:13px;} .road.climb .count{display:none;}   .road .due{right:-3px;}
+  #roads{--lean:-7deg; gap:9px 4px;}   .road{padding:0 0 6px 2px;}   .road .count{letter-spacing:0; font-size:13px;}
   #homeBtn [lang=ja]{display:none;}
   #titleScreen:not(.played) .subtitle{white-space:nowrap;} #titleScreen:not(.played) .subtitle br{display:none;}
 }
@@ -330,7 +323,8 @@
   .counts thead .chip{display:block; margin:0 0 2px auto;} .counts th, .counts td{padding-left:4px;}
 }
 @media (max-width:359px){
-  #roads{grid-template-columns:repeat(2,1fr);}   #titleScreen .copy > p{display:none;}
+  #roads{gap:9px 0;}   .road.chosen{transform:none;}   .road::before, .road::after{inset:0 1.5px;}   .road .fill{inset:1.5px 3px;}   #titleScreen .copy > p{display:none;}
+  #titleScreen h1{font-size:min(calc(var(--v)*11.6),18vw);}   #titleScreen .copy{left:calc(7.5vw + min(calc(var(--v)*11.6),18vw));}
   .overlay .btn{padding:.7em 1em; letter-spacing:.06em;} [data-kind="intro"] .subtitle{font-size:16px;}
 }
 /* A phone held upright with the bars of its browser: only what is needed. title.js measures it, see Title.measure. */

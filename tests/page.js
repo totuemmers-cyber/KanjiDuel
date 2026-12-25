@@ -9,7 +9,7 @@ const code = scripts.map(read).join("\n");
 
 const game = new Function("window", "document", "performance", "requestAnimationFrame", "setTimeout", "setInterval", "clearInterval", "Math",
   code + `;return {G, D, World, KANJI, FOES, LEVELS, TEMPER, POSES, BUILDS, CLOSE_MEANINGS, Progress, Picker, Audio0, Fighter, player, get enemy() { return enemy; },
-    buildAnswers, question, readingWord, Clock, today, Store, Roads, Title, Book, Offline, toTitle, fillSlip, sameMeaning, looksAlike, PACE, TAP_GUARD, startGame, Music, SONGS, SoundBank};`);
+    buildAnswers, question, readingWord, climb, upTo, Clock, today, Store, Roads, Title, Book, Offline, toTitle, fillSlip, sameMeaning, looksAlike, PACE, TAP_GUARD, startGame, Music, SONGS, SoundBank};`);
 
 /* ---------------- Stand-in page ---------------- */
 /* sound: "on"; "held" as in browsers, until the first tap or key; "none" where there is no AudioContext */

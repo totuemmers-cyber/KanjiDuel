@@ -12,14 +12,14 @@ const ask = (p, k, kind) => { next(p, k, kind); p.G.enemyHits = p.G.enemyMaxHits
 
 /* --- the duel --- */
 test("a full run: five enemies, healing, victory", (ok, is) => {
-  const p = makePage(); p.begin();
+  const p = makePage(); p.Roads.choose("n1"); p.begin();
   p.wrong(); p.goOn(); p.wrong(); p.goOn();
   let hp = 100 - 2 * p.G.lineup[0].dmg; const all = p.KANJI.length, hits = p.G.lineup.reduce((n, e) => n + e.hits, 0);
   is(p.G.playerHp, hp, "vigor after two hits"); is(p.D.playerHp.style.width, hp + "%", "its bar");
   p.G.lineup.forEach((e, i) => {
     is(p.G.enemyIndex, i, "enemy"); is(p.D.enemyHp.style.width, "100%", "enemy bar at the start");
     ok(p.D.answers.children.length === 3, "three answers");
-    ok(p.D.answers.children.every((b) => b.option.x.lvl === p.LEVELS[i].id && e.level === p.LEVELS[i].id), "answers from this enemy's level");
+    ok(p.D.answers.children.every((b) => b.option.x.lvl === p.G.current.lvl), "answers of the kanji's own level"); is(e.level, p.LEVELS[i].id, "the enemy's strength");
     p.beatEnemy();
     if (i < 4) is(p.G.playerHp, hp = Math.min(100, hp + 25), "vigor after the rest");
   });
@@ -225,14 +225,15 @@ test("sound switched off stays off from the first note of a saved game", (ok, is
 });
 
 /* --- roads, enemies, the end --- */
-test("a road asks its own level against all five enemies, and the end screen names it", (ok, is) => {
-  const p = makePage(); p.Roads.choose("n3"); p.begin();
+test("the banner follows the climb, the enemies stay their own strength, and the end screen names the road", (ok, is) => {
+  const p = makePage(); p.Roads.choose("n3"); p.begin(); let again;
   for (let i = 0; i < 5; i++) {
-    is(p.G.current.lvl, "n3", "kanji of enemy " + (i + 1)); ok(p.D.roundBanner.textContent.startsWith("N3"), "banner"); is(p.G.enemy.level, p.LEVELS[i].id, "its strength");
-    if (i === 1) { p.wrong(); p.goOn(); } p.beatEnemy();
+    if (i === 2) { is(p.G.current, again, "the missed one comes back at the next enemy"); ok(p.D.roundBanner.textContent.startsWith("N4"), "and the banner says its level"); p.right(); }
+    const own = ["n5", "n4", "n3", "n3", "n3"][i]; is(p.G.current.lvl, own, "kanji of enemy " + (i + 1)); ok(p.D.roundBanner.textContent.startsWith(own.toUpperCase()), "banner"); is(p.G.enemy.level, p.LEVELS[i].id, "its strength");
+    if (i === 1) { again = p.G.current; p.wrong(); p.goOn(); } p.beatEnemy();
   }
   is(p.G.scene, "victory", "end"); const t = p.D.msgBody.textContent;
-  ok(t.includes("The N3 road is yours") && t.includes(`N3, this run: ${p.G.right} of ${p.G.asked} right`) && t.includes(`Kanji met: ${p.Progress.met("n3")} of ${p.KANJI.filter((x) => x.lvl === "n3").length} (+${p.Progress.met("n3")})`), t);
+  ok(t.includes("From N5 to N3, all five have fallen") && t.includes(`Up to N3, this run: ${p.G.right} of ${p.G.asked} right`) && t.includes(`Kanji met: ${p.Progress.met()} of 620 (+${p.Progress.met()})`), t);
 });
 test("the end screen is honest: known can go down, and it says what was put right and what is due", (ok, is) => {
   const day = makePage().today(), kanji = {}; "一二三四五六七八九十".split("").forEach((k, i) => (kanji[k] = { level: 3, right: 3, wrong: 0, seen: i + 1, day: day - 1, due: day + 1, miss: "" }));

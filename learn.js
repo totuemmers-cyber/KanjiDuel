@@ -129,7 +129,8 @@ const Progress = {
     const e = this.kanji[k];
     return !!e && (e.due <= day || e.day > day + 1 || e.due > day + REST[TOP_LEVEL] + 1);
   },
-  of(level) { return level ? kanjiIn.get(level) : KANJI; },
+  /* level: one, a list of them, or none for all */
+  of(level) { return Array.isArray(level) ? level.flatMap((id) => kanjiIn.get(id)) : level ? kanjiIn.get(level) : KANJI; },
   met(level) { return this.of(level).filter((x) => this.kanji[x.k]).length; },
   known(level) { return this.of(level).filter((x) => this.status(x.k) === "known").length; },
   /* new + missed + learning + known = total; due = those whose day has come, missed ones among them */
@@ -180,6 +181,20 @@ const COMES_BACK_AFTER = 3;   // a kanji missed in this run returns after this m
 
 const first = (list, value) => list.reduce((a, b) => (value(b) < value(a) ? b : a));     // the smallest value wins
 
+/* The climb to a level: what each of the five enemies may throw. The first one throws N5, every next one a level
+   more, and from the chosen level on they stay there. Levels the player clearly knows share one enemy, so that
+   more of the run is left for the others.
+   -> for each enemy the levels in the order in which it turns to them, [["n5", "n4"], ["n3"]] */
+function climb(top) {
+  const stages = [];
+  for (const id of upTo(top)) {
+    const easy = id !== top && Progress.easy(id), before = stages[stages.length - 1];
+    if (easy && before && before.easy) before.push(id); else { stages.push([id]); stages[stages.length - 1].easy = easy; }
+  }
+  return [0, 1, 2, 3, 4].map((place) => { const own = Math.min(place, stages.length - 1); return [...stages.slice(own), ...stages.slice(0, own).reverse()]; });
+}
+const upTo = (top) => LEVEL_IDS.slice(0, LEVEL_IDS.indexOf(top) + 1);
+
 const Picker = {
   turn: 0,
   quota: NEW_PER_RUN,
@@ -192,28 +207,41 @@ const Picker = {
     const due = [...new Set(levels)].reduce((n, id) => n + Progress.summary(id).due, 0);
     this.quota = Math.max(1, NEW_PER_RUN - due / BACKLOG);
   },
-  /* -> { x: kanji, kind: "meaning" | "reading" | "kanji", word: [word, reading, meaning] for a reading } */
-  next(levels) {
-    const x = this.pick(levels.flatMap((id) => kanjiIn.get(id)));
+  /* levels: whose kanji this enemy may throw, its own level first; place: 0 the first enemy of the run, 4 the last
+     -> { x: kanji, kind: "meaning" | "reading" | "kanji", word: [word, reading, meaning] for a reading } */
+  next(levels, place = 2) {
+    const x = this.pick(levels, place);
     if (!Progress.kanji[x.k]) this.fresh.push(x.k);
     this.asked.set(x.k, this.turn++);
     return question(x);
   },
-  pick(all) {
-    const day = today(), entry = (x) => Progress.kanji[x.k];
+  pick(levels, place) {
+    const day = today(), entry = (x) => Progress.kanji[x.k], all = Progress.of(levels.flat());
     /* 1. missed in this run, a few questions ago */
     const again = all.filter((x) => this.asked.has(x.k) && entry(x) && entry(x).miss && this.turn - this.asked.get(x.k) > COMES_BACK_AFTER);
     if (again.length) return first(again, (x) => this.asked.get(x.k));
     const open = shuffle(all.filter((x) => !this.asked.has(x.k)));
     const due = open.filter((x) => Progress.isDue(x.k, day)), fresh = open.filter((x) => !entry(x));
-    /* 2. a new one, common ones first; spread over the run, so that every enemy of The Ascent has some */
-    if (fresh.length && (!due.length || this.newOnes() + 1 <= this.quota * (this.turn + 1) / RUN_LENGTH)) return first(fresh, (x) => x.f || 2);
-    /* 3. a due one, longest waiting first, with a start for common ones. Missed ones take turns with the
-          others, so that a run after a long break is not all hard ones. */
-    const wait = (x) => entry(x).due + 3 * (x.f || 2);
-    if (due.length) return first(due, (x) => wait(x) + (!!entry(x).miss === (this.turn % 2 === 0) ? 0 : 1e6));
+    const pace = this.quota * (this.turn + 1) / RUN_LENGTH, met = this.newOnes();
+    /* longest waiting first, with a start for common ones. The first enemy warms up with those that sit, the
+       last one asks for those missed last; in between they take turns, so that a run is not all hard ones. */
+    const hard = place === 4 || (place > 0 && this.turn % 2 === 0);
+    const wait = (x) => entry(x).due + 3 * (x.f || 2) + (!!entry(x).miss === hard ? 0 : 1e6);
+    /* The enemy's own level first, then the next ones, as soon as there is nothing left to do in it: */
+    for (const stage of levels) {
+      const mine = due.filter((x) => stage.includes(x.lvl)), unmet = fresh.filter((x) => stage.includes(x.lvl));
+      /* 2. a new one, common ones first; spread over the run, so that every enemy has some */
+      if (unmet.length && (!due.length || met + 1 <= pace || (!mine.length && met < pace))) return first(unmet, (x) => x.f || 2);
+      /* 3. a due one */
+      if (mine.length) return first(mine, wait);
+    }
     /* 4. nothing due, nothing new: the weakest, and of those the longest unseen */
     return open.length ? first(open, (x) => entry(x).level * 1e9 + entry(x).seen) : first(all, (x) => this.asked.get(x.k));
+  },
+  /* what stands over an enemy: the first of its levels in which there is something to do, "N3" or "N5–N4" */
+  title(levels) {
+    const own = levels.find((stage) => { const s = Progress.summary(stage); return s.due || s.new; }) || levels[0];
+    return [...new Set([own[0], own[own.length - 1]])].join("–").toUpperCase();
   },
   /* Those known at first sight count less than half: who knows a lot meets more new ones. */
   newOnes() { return this.fresh.reduce((n, k) => n + (Progress.kanji[k] && !Progress.kanji[k].wrong ? 0.4 : 1), 0); },

@@ -82,7 +82,7 @@ const G = {
   missed: new Map(),     // kanji missed in this run, in order
   missedWords: new Map(),         // and the word, where its reading was missed
   mended: new Set(),     // missed before, right in this run
-  road: "climb",
+  road: "n5",
   before: { met: 0, known: 0, best: 0 },   // to show what the run added
   // round
   current: null,         // the kanji asked
@@ -285,7 +285,7 @@ function showEnemyHud(i) {
   fill(D.enemyCuts, ...Array.from({ length: cfg.hits }, () => node("i")));
   const pips = node("div", "pips");
   fill(pips, ...G.lineup.map((_, n) => node("i", n < i ? "won" : n === i ? "now" : "")));
-  fill(D.roundBanner, node("div", "", cfg.levels[0].toUpperCase()), pips);
+  fill(D.roundBanner, D.roundLevel = node("div", "", Picker.title(cfg.levels)), pips);
 }
 /* ---------------- Flow ---------------- */
 function later(ms, step) {
@@ -310,17 +310,14 @@ function startGame() {
   G.asked = 0; G.right = 0; G.longest = 0;
   G.missed = new Map(); G.missedWords = new Map(); G.mended = new Set();
   G.road = Roads.current;
-  G.before = { met: Progress.met(roadLevel()), known: Progress.known(roadLevel()), best: G.best };
-  Picker.startRun(G.lineup.map((_, i) => Roads.levels(i)).flat());
+  G.before = { met: Progress.met(upTo(G.road)), known: Progress.known(upTo(G.road)), best: G.best };
+  Picker.startRun(upTo(G.road));
   player.trigger("idle");
   D.title.classList.add("hidden");
-  G.lineup.forEach((e, i) => { e.levels = Roads.levels(i); });
+  const way = climb(G.road);
+  G.lineup.forEach((e, i) => { e.levels = way[i]; });
   beginEnemy(0);
 }
-/* the level whose kanji this run asks; undefined on The Ascent, which asks all */
-const roadLevel = () => (G.road === "climb" ? undefined : G.road);
-const roadName = () => (G.road === "climb" ? "The Ascent" : G.road.toUpperCase());
-
 /* The theme of the title screen. A browser gives out no sound before the first tap or key: until then the
    song waits at its first note, and the note button glows. The song of the coming run is loaded meanwhile. */
 function titleMusic() {
@@ -352,7 +349,7 @@ function drawLineup() {
   const lineup = LEVELS.map((level) => {
     const all = FOES.filter((f) => f.level === level.id), fresh = all.filter((f) => !last.includes(f.id));
     const foe = choice(fresh.length ? fresh : all), t = TEMPER[foe.temper];
-    return { ...foe, hits: level.hits, dmg: level.dmg + t.dmg, timer: level.timer + t.timer, alike: level.alike, levels: [level.id] };
+    return { ...foe, hits: level.hits, dmg: level.dmg + t.dmg, timer: level.timer + t.timer, alike: level.alike, levels: [[level.id]] };
   });
   Store.set(FOES_KEY, lineup.map((f) => f.id).join());
   return lineup;
@@ -398,7 +395,7 @@ function beginEnemy(i) {
   showEnemyHud(i);
   updateHpBars();
   enter("intro");
-  showMessage({ kind: "intro", stamp: ["第一", "第二", "第三", "第四", "最後"][i] + "の敵", level: cfg.levels[0].toUpperCase(), title: cfg.name, sub: cfg.sub, button: ["参", `FACE ${cfg.call}`], body: [node("p", "", cfg.intro)] });
+  showMessage({ kind: "intro", stamp: ["第一", "第二", "第三", "第四", "最後"][i] + "の敵", level: Picker.title(cfg.levels), title: cfg.name, sub: cfg.sub, button: ["参", `FACE ${cfg.call}`], body: [node("p", "", cfg.intro)] });
   Audio0.gong();
 }
 
@@ -407,11 +404,12 @@ function startRound() {
   G.answered = false;
   D.msg.classList.add("hidden");
   const cfg = G.enemy;
-  const q = G.question = Picker.next(cfg.levels);
+  const q = G.question = Picker.next(cfg.levels, G.enemyIndex);
   G.current = q.x;
+  D.roundLevel.textContent = q.x.lvl.toUpperCase();
   fillSlip(q);
   D.reading.innerHTML = "";
-  const options = buildAnswers(q, cfg.levels, cfg.alike);
+  const options = buildAnswers(q, [q.x.lvl], cfg.alike);
   fill(D.answers, ...options.map((option, i) => {
     const b = node("button", "answer");
     b.type = "button";
@@ -623,10 +621,10 @@ function enemyDefeated() {
 
 /* "3 due now · 12 due tomorrow", for the kanji of this road */
 function dueText() {
-  const now = Progress.summary(roadLevel()).due, day = today(), days = new Map();
-  for (const x of KANJI) {
+  const now = Progress.summary(upTo(G.road)).due, day = today(), days = new Map();
+  for (const x of Progress.of(upTo(G.road))) {
     const e = Progress.kanji[x.k];
-    if (e && e.due > day && (!roadLevel() || x.lvl === roadLevel())) days.set(e.due, (days.get(e.due) || 0) + 1);
+    if (e && e.due > day) days.set(e.due, (days.get(e.due) || 0) + 1);
   }
   const next = Math.min(...days.keys()), wait = next - day;
   return [now && `${now} due now`, days.size && `${days.get(next)} due ${wait === 1 ? "tomorrow" : `in ${wait} days`}`].filter(Boolean);
@@ -634,12 +632,12 @@ function dueText() {
 
 /* The end of a run: what it brought, and every kanji missed in it. */
 function runSummary(...lines) {
-  const met = Progress.met(roadLevel()), known = Progress.known(roadLevel()), total = Progress.summary(roadLevel()).total;
+  const all = upTo(G.road), met = Progress.met(all), known = Progress.known(all), total = Progress.of(all).length;
   const change = (n) => (n > 0 ? ` (+${n})` : n < 0 ? ` (−${-n})` : "");
   const stat = (label, n, of = "") => { const p = node("p", "stat"), v = node("span"); fill(v, en(String(n), "n"), en(of, "of")); fill(p, node("b", "", label + " "), v); return p; };
   const stats = node("div", "stats");
   fill(stats,
-    stat(`${roadName()}, this run:`, G.right, ` of ${G.asked} right`),
+    stat(`${G.road === "n5" ? "" : "Up to "}${G.road.toUpperCase()}, this run:`, G.right, ` of ${G.asked} right`),
     stat("Longest streak:", G.longest, G.best > G.before.best ? " a new record" : ` record ${G.best}`),
     stat("Kanji met:", met, ` of ${total}${change(met - G.before.met)}`),
     stat("Known:", known, change(known - G.before.known)));
@@ -667,9 +665,9 @@ function victory() {
   player.trigger("win");
   Audio0.win(); Music.stop(4);
   showMessage({ kind: "victory", stamp: "勝利", title: "天下無双", sub: "VICTORY · UNRIVALLED", button: ["再", "DUEL AGAIN"],
-    body: runSummary(node("p", "", G.road === "climb"
-      ? `From N5 to N1, all five have fallen. The Ascent is yours, samurai — with ${G.playerHp} vigor left.`
-      : `All five have fallen. The ${roadName()} road is yours, samurai — with ${G.playerHp} vigor left.`)) });
+    body: runSummary(node("p", "", G.road === "n5"
+      ? `All five have fallen. The first step is yours, samurai — with ${G.playerHp} vigor left.`
+      : `From N5 to ${G.road.toUpperCase()}, all five have fallen. The ascent is yours, samurai — with ${G.playerHp} vigor left.`)) });
 }
 
 function gameOver() {

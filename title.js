@@ -1,21 +1,28 @@
-/* The title screen: which road to take, and the progress book. */
+/* The title screen: how high to climb, and the progress book. */
 "use strict";
 
 /* ---------------- Roads ---------------- */
-/* A road decides whose kanji the five enemies throw. "climb" is The Ascent: N5 to N1, one level per enemy. */
+/* Every road begins at N5; the player chooses the level it leads up to. A run asks all of them, see climb in learn.js. */
 const Roads = {
-  KEY: "kanjiDuelRoad", LIST: ["n5", "n4", "n3", "n2", "n1", "climb"], current: "climb",
-  load() { const id = Store.get(this.KEY); if (this.LIST.includes(id)) this.current = id; },
+  KEY: "kanjiDuelRoad", LIST: LEVEL_IDS, current: "n5",
+  /* before the first choice: the highest level met so far. "climb" is from the time when N5 to N1 was a road of its own. */
+  load() {
+    const id = Store.get(this.KEY);
+    this.current = this.LIST.includes(id) ? id : id === "climb" ? "n1" : this.LIST.filter((l) => Progress.met(l)).pop() || "n5";
+  },
   choose(id) { this.current = id; Store.set(this.KEY, id); Title.refresh(); },
-  levels(i) { return [this.current === "climb" ? LEVEL_IDS[i] : this.current]; },      // of enemy i, 0 to 4
-  about(id) { return id === "climb" ? "Each foe throws harder kanji, N5 to N1." : `All five foes throw ${id.toUpperCase()} kanji.`; },
+  about(id) {
+    const all = upTo(id).map((l) => l.toUpperCase()), next = this.LIST[all.length], top = Progress.summary(id);
+    if (next && top.known >= top.total * 0.8) return `You know most of ${id.toUpperCase()}. Ready for ${next.toUpperCase()}?`;
+    return all.length === 1 ? "N5 only, the first step." : `${all.length < 4 ? all.join(" + ") : `${all[0]} to ${all[all.length - 1]}`}, harder with every foe.`;
+  },
 };
 /* a red seal with the number of kanji due today */
 const dueSeal = (text) => node("span", "due", String(text));
 
 /* ---------------- Title screen ---------------- */
 const Title = {
-  slabs: null, line: null,        // the six choices and the sentence under them; built once, so the focus stays
+  slabs: null, line: null,        // the five steps and the sentence under them; built once, so the focus stays
   begin() { if (G.scene === "title" && ready()) startGame(); },
   build() {
     this.slabs = Roads.LIST.map((id) => {
@@ -45,25 +52,19 @@ const Title = {
   refresh() {
     if (!this.slabs) this.build();
     this.measure();
-    let due = 0;
-    for (const b of this.slabs) {
-      const id = b.road, on = id === Roads.current, name = id.toUpperCase();
-      b.className = "road" + (id === "climb" ? " climb" : "") + (on ? " chosen" : "");
+    const all = upTo(Roads.current), due = Progress.summary(all).due;
+    this.slabs.forEach((b, i) => {
+      const id = b.road, on = id === Roads.current, name = id.toUpperCase(), s = Progress.summary(id), fillUp = node("span", "fill"), done = node("i");
+      const share = s.known / s.total, percent = share === 1 ? 100 : s.known ? Math.min(99, Math.max(1, Math.round(100 * share))) : 0;
+      b.className = "road" + (on ? " chosen" : all.includes(id) ? " below" : "") + (on && due ? " sealed" : "");
+      b.style.setProperty("--n", i);
       b.setAttribute("aria-checked", String(on));
+      b.setAttribute("aria-label", `Up to ${name}. ${s.known} of ${s.total} ${name} kanji known.${on && due ? ` ${due} due today.` : ""}`);
       b.tabIndex = on ? 0 : -1;
-      if (id === "climb") {
-        b.setAttribute("aria-label", "The Ascent. " + Roads.about(id));
-        fill(b, node("span", "steps"), en("The Ascent", "name"), en("N5 → N1", "count"));
-      } else {
-        const s = Progress.summary(id), bar = node("span", "bar"), done = node("i");
-        // a first known kanji among 1684 must be seen too
-        done.style.transform = `scaleX(${s.known ? Math.max(0.04, s.known / s.total) : 0})`;
-        fill(bar, done);
-        b.setAttribute("aria-label", `${name}: ${s.known} of ${s.total} known${s.due ? `, ${s.due} due today` : ""}. ${Roads.about(id)}`);
-        fill(b, en(name, "name"), en(`${s.known}/${s.total}`, "count"), bar, ...(s.due ? [dueSeal(s.due > 99 ? "99+" : s.due)] : []));
-        if (on) due = s.due;
-      }
-    }
+      done.style.transform = `scaleY(${s.known ? Math.max(0.04, share) : 0})`;         // a first known kanji among 1758 must be seen too
+      fill(fillUp, done);
+      fill(b, fillUp, en(name, "name"), en(percent + "%", "count"), ...(on && due ? [dueSeal(due > 99 ? "99+" : due)] : []));
+    });
     fill(this.line, en(Roads.about(Roads.current) + " "), ...(due ? [en(`${due} due today.`, "one")] : []));
     byId("titleScreen").classList.toggle("played", Progress.count > 0);       // small screens then drop the rules
     byId("titleStats").textContent = Progress.count ? `Kanji met: ${Progress.met()} of ${KANJI.length} · known: ${Progress.known()} · best streak: ${G.best}` : "";

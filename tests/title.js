@@ -5,36 +5,42 @@ const slab = (p, id) => p.doc.getElementById("roads").children.find((b) => b.roa
 const tap = (p, e) => p.fire(e, "click", { detail: 1 });
 const checked = (p) => p.Roads.LIST.filter((id) => slab(p, id).attrs["aria-checked"] === "true").join();
 test("a road is chosen with one tap and remembered", (ok, is) => {
-  const p = makePage(); is(checked(p), "climb", "at first");
+  const p = makePage(); is(checked(p), "n5", "a new player begins at the first step");
   tap(p, slab(p, "n3")); is(checked(p), "n3", "after a tap"); is(p.G.scene, "title", "the tap does not start");
   is(p.Roads.LIST.filter((id) => slab(p, id).tabIndex === 0).join(), "n3", "one tab stop");
-  ok(p.doc.getElementById("roads").textContent.includes("All five foes throw N3 kanji."), "the line says what it means");
+  ok(p.doc.getElementById("roads").textContent.includes("N5 + N4 + N3, harder with every foe."), "the line says what it means");
+  is(p.Roads.LIST.map((id) => ["below", "chosen"].find((c) => slab(p, id).classList.contains(c)) || "dark").join(), "below,below,chosen,dark,dark", "lit up to the chosen one");
   const again = makePage({ storage: p.storage }); is(checked(again), "n3", "after a reload");
   tap(again, slab(again, "n3")); is(again.G.scene, "intro", "a second tap on the chosen road starts");
-  is(checked(makePage({ storage: { kanjiDuelRoad: "n9" } })), "climb", "a damaged choice");
+  is(checked(makePage({ storage: { kanjiDuelRoad: "n9" } })), "n5", "a damaged choice");
+  is(checked(makePage({ storage: { kanjiDuelRoad: "climb" } })), "n1", "The Ascent of older versions went up to N1");
+  const met = { v: 2, count: 2, kanji: Object.fromEntries(["n5", "n3"].map((l) => [p.KANJI.find((x) => x.lvl === l).k, { level: 2, right: 2, wrong: 0, seen: 1, day: 1, due: 1, miss: "" }])) };
+  is(checked(makePage({ storage: { kanjiDuelProgress: JSON.stringify(met) } })), "n3", "who has played but never chosen: the highest level met");
 });
 test("roads with the keyboard: arrows choose, Space only chooses, Enter starts", (ok, is) => {
-  const p = makePage(), focused = () => p.doc.activeElement; slab(p, "climb").focus();
+  const p = makePage(), focused = () => p.doc.activeElement; p.Roads.choose("n1"); slab(p, "n1").focus();
   p.key("ArrowRight", focused()); is(checked(p), "n5", "right of the last"); ok(focused() === slab(p, "n5"), "the focus goes along");
-  p.key("ArrowDown", focused()); is(checked(p), "n4", "down"); p.key("ArrowLeft", focused()); p.key("ArrowUp", focused()); is(checked(p), "climb", "left and up");
+  p.key("ArrowDown", focused()); is(checked(p), "n4", "down"); p.key("ArrowLeft", focused()); p.key("ArrowUp", focused()); is(checked(p), "n1", "left and up");
   p.key("ArrowUp", focused()); p.key(" ", focused()); p.click(focused()); is(p.G.scene, "title", "Space on the chosen road");
-  p.key("Enter", focused()); is(p.G.scene, "intro", "Enter"); is(p.G.lineup[0].levels.join(), "n1", "the road taken");
+  p.key("Enter", focused()); is(p.G.scene, "intro", "Enter"); is(p.G.road, "n2", "the road taken");
 });
-test("each road decides whose kanji the enemies ask", (ok, is) => {
-  for (const id of ["n5", "n2", "climb"]) {
+test("a run climbs from N5 to the chosen level, and the answers are of the kanji's own level", (ok, is) => {
+  for (const [id, way] of [["n5", "n5,n5,n5,n5,n5"], ["n4", "n5,n4,n4,n4,n4"], ["n3", "n5,n4,n3,n3,n3"], ["n2", "n5,n4,n3,n2,n2"], ["n1", "n5,n4,n3,n2,n1"]]) {
     const p = makePage({ seed: 11 }); tap(p, slab(p, id)); p.begin(); const seen = [];
     while (p.G.scene === "duel") { seen[p.G.enemyIndex] = (seen[p.G.enemyIndex] || new Set()).add(p.G.current.lvl); p.D.answers.children.forEach((b) => seen[p.G.enemyIndex].add(b.option.x.lvl)); if (p.G.enemyHits === 1) p.beatEnemy(); else p.right(); }
-    is(p.G.scene, "victory", id); is(seen.map((s) => [...s].join("+")).join(), id === "climb" ? "n5,n4,n3,n2,n1" : Array(5).fill(id).join(), "levels asked on " + id);
+    is(p.G.scene, "victory", id); is(seen.map((s) => [...s].join("+")).join(), way, "levels asked up to " + id);
   }
 });
-test("the slabs show known, total and what is due", (ok, is) => {
+test("the steps show how much is known, the chosen one all that is due up to it", (ok, is) => {
   const p = makePage(), day = p.today(), n5 = p.KANJI.filter((x) => x.lvl === "n5"), n1 = p.KANJI.filter((x) => x.lvl === "n1");
   const put = (x, level, due) => (p.Progress.kanji[x.k] = { level, right: 2, wrong: 0, seen: ++p.Progress.count, due, miss: "" });
-  n5.slice(0, 7).forEach((x, i) => put(x, 3, i < 2 ? day : day + 3)); n1.slice(0, 150).forEach((x) => put(x, 1, day - 1)); p.Title.refresh();
-  is(slab(p, "n5").textContent, `N57/${n5.length}2`, "N5"); is(slab(p, "n1").textContent, `N10/${n1.length}99+`, "N1"); is(slab(p, "n4").textContent, `N40/${p.KANJI.filter((x) => x.lvl === "n4").length}`, "N4: no seal");
-  ok(slab(p, "n1").attrs["aria-label"].includes("150 due today"), slab(p, "n1").attrs["aria-label"]);
-  tap(p, slab(p, "n5")); ok(p.doc.getElementById("roads").textContent.includes("2 due today"), "the line under the roads");
-  p.Clock.now = () => Date.now() + 3 * 864e5; p.fire(p.doc, "visibilitychange"); is(slab(p, "n5").textContent, `N57/${n5.length}7`, "three days later, the page still open");
+  n5.slice(0, 7).forEach((x, i) => put(x, 3, i < 2 ? day : day + 3)); n1.slice(0, 150).forEach((x) => put(x, 1, day - 1)); p.Roads.choose("n1");
+  is(slab(p, "n5").textContent, "N59%", "7 of 80"); is(slab(p, "n4").textContent, "N40%", "N4"); is(slab(p, "n1").textContent, "N10%99+", "the seal of the chosen one");
+  ok(slab(p, "n1").attrs["aria-label"].includes("152 due today") && slab(p, "n1").attrs["aria-label"].includes("0 of 1758"), slab(p, "n1").attrs["aria-label"]);
+  put(n1[0], 3, day + 9); p.Title.refresh(); is(slab(p, "n1").textContent, "N11%99+", "one is more than nothing");
+  tap(p, slab(p, "n4")); ok(p.doc.getElementById("roads").textContent.includes("2 due today"), "only what is due up to N4"); is(slab(p, "n1").textContent, "N11%", "no seal above");
+  p.Clock.now = () => Date.now() + 3 * 864e5; p.fire(p.doc, "visibilitychange"); is(slab(p, "n4").textContent, "N40%7", "three days later, the page still open");
+  n5.forEach((x, i) => put(x, i < 79 ? 3 : 1, day + 9)); p.Roads.choose("n5"); is(slab(p, "n5").textContent, "N599%", "not all of them"); ok(p.doc.getElementById("roads").textContent.includes("You know most of N5. Ready for N4?"), "the next step is offered");
 });
 
 /* --- progress book --- */

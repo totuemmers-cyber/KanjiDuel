@@ -151,7 +151,38 @@ test("due kanji first, about six new ones in between, more when little is due", 
   ok(known > some && known <= 14, `${known} new ones when every one is known at first sight`);
   fill(30); ok(run(p, ["n2"], () => true)[0].due, "a run starts with a due one");
 });
-test("The Ascent: every enemy asks its own level, due ones and new ones", (ok) => {
+/* the levels each of the five enemies asks for in its first question of n runs */
+const plan = (p, top) => p.climb(top).map((way) => way.map((stage) => stage.join("+")).join(" "));
+test("the climb: a level more with every enemy up to the chosen one; levels clearly known share one enemy", (ok, is) => {
+  const p = page(), know = (l, wrong = 0) => p.of(l).slice(0, 20).forEach((x, i) => { p.Progress.kanji[x.k] = entry({ level: 3, wrong: i < wrong ? 1 : 0, due: p.today() + 5 }); });
+  is(plan(p, "n5").join(), "n5,n5,n5,n5,n5", "N5"); is(plan(p, "n3").join(), "n5 n4 n3,n4 n3 n5,n3 n4 n5,n3 n4 n5,n3 n4 n5", "N3");
+  is(p.climb("n1").map((way) => way[0].join()).join(), "n5,n4,n3,n2,n1", "N1 is the whole way");
+  know("n5"); know("n4", 10); is(plan(p, "n3")[0] + "," + plan(p, "n3")[1], "n5 n4 n3,n4 n3 n5", "N4 with many misses keeps its enemy");
+  know("n4"); is(plan(p, "n3").join(), "n5+n4 n3,n3 n5+n4,n3 n5+n4,n3 n5+n4,n3 n5+n4", "N5 and N4 share the first one");
+  know("n3"); is(plan(p, "n3")[4], "n3 n5+n4", "the chosen level always has its own"); is(p.Picker.title(p.climb("n2")[0]), "N5–N3", "what stands over the shared one");
+});
+test("an enemy turns to the next level when there is nothing to do in its own, and nothing due is forgotten", (ok, is) => {
+  const p = page(), P = p.Progress; p.of("n5").forEach((x) => { P.kanji[x.k] = entry({ level: 3, wrong: 1, due: p.today() + 5 }); });
+  const way = p.climb("n3"), ask = (place) => { const q = p.Picker.next(way[place], place); P.record(q.x.k, true, q.kind); return q.x; };
+  p.Picker.startRun(p.upTo("n3")); is(ask(0).lvl, "n4", "N5 rests"); is(p.Picker.title(way[0]), "N4", "and the enemy says so");
+  p.of("n5").slice(0, 3).forEach((x) => { P.kanji[x.k].due = p.today(); }); p.of("n3").forEach((x) => { P.kanji[x.k] = entry({ level: 3, wrong: 1, due: p.today() + 5 }); }); p.of("n4").forEach((x) => { P.kanji[x.k] = P.kanji[x.k] || entry({ level: 3, wrong: 1, due: p.today() + 5 }); });
+  p.Picker.startRun(p.upTo("n3")); is([4, 4, 4].map((i) => ask(i).lvl).join(), "n5,n5,n5", "due ones of N5, though the last enemy asks N3");
+});
+test("the first enemy warms up, the last one asks for what was missed", (ok, is) => {
+  const p = page(), P = p.Progress; p.of("n5").slice(0, 40).forEach((x, i) => { P.kanji[x.k] = entry({ level: i % 2, wrong: 1, due: p.today(), miss: i % 2 ? "" : "meaning" }); });
+  const missed = (place) => { p.Picker.startRun(["n5"]); return Array.from({ length: 6 }, () => p.Picker.next(p.climb("n5")[place], place).x.k).filter((k) => P.status(k) === "missed").length; };
+  is([0, 2, 4].map(missed).join(), "0,3,6", "missed ones among six");
+});
+test("a high ceiling: the own level gets most of the run, the others stay fresh, nothing piles up", (ok) => {
+  const p = page(), knows = (x) => x.lvl !== "n2", share = {}; let most = 0;
+  for (let r = 0; r < 60; r++) {
+    p.day(Math.floor(r / 3)); p.Picker.startRun(p.upTo("n2")); const way = p.climb("n2");
+    [3, 3, 4, 4, 5].forEach((hits, i) => { for (let h = 0; h < hits; h++) { const q = p.Picker.next(way[i], i); share[q.x.lvl] = (share[q.x.lvl] || 0) + 1; p.Progress.record(q.x.k, knows(q.x) || p.Progress.status(q.x.k) !== "new" || h % 3 > 0, q.kind); } });
+    most = Math.max(most, p.Progress.summary(p.upTo("n2")).due);
+  }
+  const own = share.n2 / 1140; ok(own > 0.5 && own < 0.85, `${Math.round(own * 100)} % N2`); ok(share.n5 && share.n4 && share.n3, JSON.stringify(share)); ok(most < 90, `${most} due at once`);
+});
+test("every enemy asks its own level, due ones and new ones", (ok) => {
   const p = page();
   for (const l of LEVELS) p.of(l).slice(0, 12).forEach((x) => { p.Progress.kanji[x.k] = entry({ wrong: 1, level: 2, due: p.today() }); });
   const count = { new: 0, due: 0 };

@@ -16,11 +16,11 @@ module.exports = ({ open, check, sleep, jobs, sizes }) => {
       for (const e of parts) { const id = e.id || e.className || e.tagName; if (!seen(e)) bad.push(id + ' is cut off'); if (over(words(e), name)) bad.push(id + ' runs into 漢字決闘'); }
       parts.forEach((a, i) => parts.slice(i + 1).forEach((b) => { if (over(rect(a), rect(b))) bad.push((a.id || a.className || a.tagName) + ' on ' + (b.id || b.className)); }));
       for (const b of document.querySelectorAll('.road')) {
-        const r = rect(b), inner = [...b.querySelectorAll('.name,.count')].filter((e) => e.getClientRects().length).map(words), due = b.querySelector('.due'), bar = b.querySelector('.bar');
+        const r = rect(b), inner = [...b.querySelectorAll('.name,.count')].filter((e) => e.getClientRects().length).map(words), due = b.querySelector('.due');
         if (r.b - r.t < 44 || r.r - r.l < 44) bad.push(b.road + ' is small');
         if (inner.some((w) => w.l < r.l || w.r > r.r + 2 || w.t < r.t - 4 || w.b > r.b)) bad.push(b.road + ': the text leaves the slab');
-        if (due && inner.some((w) => over(words(due), w))) bad.push(b.road + ': the seal hides text');
-        if (bar && inner.some((w) => w.b > rect(bar).t + 3)) bad.push(b.road + ': the bar strikes the text');
+        if (due && [...document.querySelectorAll('.road .name,.road .count')].some((e) => over(rect(due), words(e)))) bad.push(b.road + ': the seal hides text');
+        if (due && !seen(due)) bad.push(b.road + ': the seal is cut off');
       }
       if (!hits('#startBtn') || !hits('#bookBtn') || !hits('#muteBtn')) bad.push('a button cannot be reached');
       if (innerWidth < 680 && innerHeight >= innerWidth && box('#titleScreen .subtitle').t < GROUND - 8) bad.push('the words stand on the fighters');
@@ -51,7 +51,7 @@ module.exports = ({ open, check, sleep, jobs, sizes }) => {
     await look("new", "titleProblems()"); await p.shot(name + "-title-new");
     await p.eval(master); await p.eval("Roads.choose('n1')"); await calm();
     await look("full", "titleProblems()"); await p.shot(name + "-title-full");
-    for (const id of ["n5", "climb"]) { await p.eval(`Roads.choose('${id}')`); await calm(); await look(id, "titleProblems()"); }
+    for (const id of ["n5", "n4", "n3", "n2"]) { await p.eval(`Roads.choose('${id}')`); await calm(); await look(id, "titleProblems()"); }
     const book = "pageProblems('#bookScreen', '#bookBody', ['#bookCloseBtn'])";
     await p.click("#bookBtn"); await calm(); await look("empty book", book);
     await p.click("#bookCloseBtn"); await calm(); await p.eval(missSome); await p.click("#bookBtn"); await calm();
@@ -79,8 +79,8 @@ module.exports = ({ open, check, sleep, jobs, sizes }) => {
     const p = await open(1180, 820), at = () => p.eval("document.activeElement.road || document.activeElement.id"), bad = [];
     const want = async (what, x) => { if (!(await p.eval(x))) bad.push(what); };
     await p.key("Tab", "Tab", 9); if ((await at()) !== "muteBtn") bad.push("first Tab: " + (await at()));
-    await p.key("Tab", "Tab", 9); if ((await at()) !== "climb") bad.push("Tab does not reach the chosen road: " + (await at()));
-    await p.key("ArrowRight", "ArrowRight", 39); await p.key("ArrowRight", "ArrowRight", 39); if ((await at()) !== "n4") bad.push("arrows: " + (await at()));
+    await p.key("Tab", "Tab", 9); if ((await at()) !== "n5") bad.push("Tab does not reach the chosen road: " + (await at()));
+    await p.key("ArrowLeft", "ArrowLeft", 37); await p.key("ArrowRight", "ArrowRight", 39); await p.key("ArrowRight", "ArrowRight", 39); if ((await at()) !== "n4") bad.push("arrows: " + (await at()));
     await p.key(" ", "Space", 32); await want("Space on the chosen road starts", "G.scene === 'title' && Roads.current === 'n4'");
     await p.key("Tab", "Tab", 9); if ((await at()) !== "startBtn") bad.push("one tab stop for all roads: " + (await at()));
     await p.key("Tab", "Tab", 9); await p.key("Enter", "Enter", 13); await sleep(700);
@@ -94,7 +94,7 @@ module.exports = ({ open, check, sleep, jobs, sizes }) => {
     await p.eval("byId('bookBody').scrollTop = 1e6; ''"); await sleep(60); await p.click("#bookBody > :last-child .btn"); await sleep(60); await want("the reset asks first", "Progress.met() === 1 && document.activeElement.textContent === 'Keep it' && inside('.sure .danger') && hits('.sure .danger')");
     await p.click(".sure .danger"); await want("the reset", "Progress.met() === 0 && byId('bookBody').textContent.includes('Everything is erased')");
     await p.key("Escape", "Escape", 27); await sleep(500); await want("Escape", "!Book.open && shown('#titleScreen') && !shown('#bookScreen') && document.activeElement.id === 'bookBtn'");
-    await p.click(".road:nth-child(2)"); await sleep(50); await want("a click on the chosen road does not start", "G.scene === 'intro' && G.lineup[4].levels[0] === 'n4'");
+    await p.click(".road:nth-child(2)"); await sleep(50); await want("a click on the chosen road does not start", "G.scene === 'intro' && G.road === 'n4'");
     check("title and book with keys and clicks", !bad.length, bad.join("; "));
   });
   jobs.push(async () => {       // saving really writes a file; the clipboard has the text or shows it
@@ -110,13 +110,13 @@ module.exports = ({ open, check, sleep, jobs, sizes }) => {
     const measure = (list) => p.eval(`(() => {
       const nums = (c) => c.match(/[\\d.]+/g).map(Number), lum = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
       return ${JSON.stringify(list)}.map(([s, on]) => { const e = document.querySelector(s); if (!e) return [s, 'missing'];
-        const css = getComputedStyle(e), slab = e.closest('.road,.tab'), back = nums(on || (slab ? getComputedStyle(slab, '::before').backgroundColor : css.backgroundColor)).slice(0, 3);
+        const css = getComputedStyle(e), slab = e.closest('.road,.tab'), back = nums(on === 'fill' ? getComputedStyle(slab.querySelector('.fill i')).backgroundColor : on || (slab ? getComputedStyle(slab, '::before').backgroundColor : css.backgroundColor)).slice(0, 3);
         const text = nums(css.color).map((v, i) => i < 3 ? v * css.opacity + back[i] * (1 - css.opacity) : 0).slice(0, 3), a = lum(text), b = lum(back);
         return [s, Math.round((Math.max(a, b) + .05) / (Math.min(a, b) + .05) * 10) / 10, parseFloat(css.fontSize)]; }).filter((r) => !(r[1] >= 4.5 && r[2] >= 14)); })()`);
     const night = "rgb(18,12,18)", sun = "rgb(179,36,43)", paper = "rgb(241,230,205)";
-    low.push(...await measure([["#titleScreen .copy > p", sun], ["#titleScreen .copy > p b", sun], [".road .name"], [".road .count"], [".climb .name"], [".climb .count"], [".climb .name", "rgb(217,178,90)"], [".climb .count", "rgb(235,212,160)"], [".roadLine", night], ["#bookBtn", night]]));
+    low.push(...await measure([["#titleScreen .copy > p", sun], ["#titleScreen .copy > p b", sun], [".chosen .name"], [".chosen .count"], [".road:not(.chosen) .name"], [".road:not(.chosen) .count"], [".roadLine", night], ["#bookBtn", night]]));
     await p.eval(master); await p.eval(missSome); await p.eval("Roads.choose('n3')"); await sleep(400);
-    low.push(...await measure([[".chosen .name"], [".chosen .count"], [".climb .name", "rgb(61,81,131)"], [".climb .count", "rgb(61,81,131)"], [".road .due"], [".roadLine .one", night], ["#titleStats", night]]));
+    low.push(...await measure([[".chosen .name", "fill"], [".chosen .count", "fill"], [".below .name"], [".below .count"], [".below .name", "fill"], [".below .count", "fill"], [".road:last-of-type .name", "fill"], [".road:last-of-type .count", "fill"], [".road .due", sun], [".roadLine .one", night], ["#titleStats", night]]));
     await p.click("#bookBtn"); await sleep(700); await p.eval("Book.togglePanel(true); Book.tell('No.', true); Book.over.querySelector('.btn').click(); ''");
     low.push(...await measure([[".counts th", paper], [".counts thead th:last-child", paper], [".counts .none", paper], [".tab[aria-pressed=true]"], [".tab[aria-pressed=false]"], [".missedReading .one", paper], [".missedMeaning", paper], [".missedWord", paper], [".missedWord .kana", paper], [".note", paper], ["#bookBody .btn", paper], [".sure p", paper], [".sure .danger", "rgb(125,20,24)"], ["#bookBody textarea"]]));
     await p.eval("Book.hide(); startGame(); KANJI.slice(120, 128).forEach((x) => G.missed.set(x.k, x)); gameOver(); ''"); await sleep(700);
