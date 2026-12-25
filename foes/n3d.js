@@ -235,7 +235,7 @@ defineFoe({
     follow: more(pose(-30, -60, 0.96, 0.12, 90, -122, 0, 92, -48, -62, 0, -26, 0), { kx: 26, ky: -4, jaw: 0.4, tl: 2.9, curl: 0.9 }),
     hit:    more(pose(-64, -62, 1.16, -0.5, 36, -46, 0, 16, -12, -76, 0, -48, 0), { kx: 24, ky: -16, jaw: 0.8, tl: 2.9, curl: 0.6 }),
     win:    more(pose(-48, -42, 0.62, -0.12, 46, -92, 0, 14, 0, -40, 0, -22, 0), { kx: 18, ky: -28, jaw: 0.35, tl: 3.1, curl: 1 }),
-    fall:   more(pose(-100, -27, 1.62, 0.1, 44, 8, 0, 34, 9, -64, 9, -160, 9), { kx: 40, ky: 6, jaw: 0.35, tl: 3.0, curl: 0.12 }),
+    fall:   more(pose(-100, -27, 1.62, 0.1, 44, 8, 0, 34, 9, -64, 9, -160, 9), { kx: 40, ky: 4, jaw: 0, tl: 3.0, curl: 0.12 }),
   },
   draw(c, S) {
     const { r, P, B, spine } = S, lie = lying(r), fur = P.robe, dim = "#cf5f14", far = "#d9721c", farDim = "#96400f", white = P.trim, cream = "#e6c9a0", floor = this.state === "defeat" ? -r.lift : 0, t = this.t;
@@ -291,42 +291,47 @@ defineFoe({
     if (this.holds()) this.at(c, nb[0], nb[1], (r.torso - 1.52) * 0.5 - 0.62, () => this.foe.weapon.call(this, c, 0, 0, 0));
     const over = !won && (r.fy < -30 || lie > 0.5);                  // a raised or outstretched paw passes in front of the face
     let nf = over ? null : front(r.fx, r.fy, 1, fur, dim);
-    const sh = spine(0, 66), hx = sh[0] + kx, hy = Math.min(sh[1] + ky + wave(this, 2.6) * idle, floor - 27);
+    const sh = spine(0, 66), hx = sh[0] + kx, hy = Math.min(sh[1] + ky + wave(this, 2.6) * idle, floor - 31);
     this.at(c, hx, hy, r.head, () => {
       c.scale(1.22, 1.22);
-      const lick = won ? Math.max(0, wave(this, 3)) : 0, j = jaw * 0.6, m = (x, y) => [2 + (x - 2) * Math.cos(j) - (y - 8) * Math.sin(j), 8 + (x - 2) * Math.sin(j) + (y - 8) * Math.cos(j)];
+      // seen from three quarters: the middle of the face runs through x = 17, with an eye, a cheek and an ear on either side
+      const lick = won ? Math.max(0, wave(this, 3)) : 0, drop = jaw * 13;
       const flick = wave(this, 0.8) > 0.93 ? wave(this, 22) * 0.16 : 0, flatEar = clamp(jaw - 0.4, 0, 0.6) * 0.6 + lie * 0.7;
       const ear = (x, y, a, k, col) => this.at(c, x, y, a, () => { c.scale(k, k); this.shape(c, [[-10, 6], [-14, -14, 0, -15], [13, -14, 10, 5]], INK, 3.6); this.flat(c, [[-6, 4], [-8, -9, 0, -10], [8, -9, 6, 4]], col); });
-      ear(13, -25, 0.24 - flatEar, 0.8, "#e6a06a");
-      // ruff, throat, lower jaw
-      this.shape(c, [[2, 5], [31, 5], m(32, 9), m(2, 15)], "#7a1626", 3);
-      this.flat(c, [m(8, 9), [...m(18, 1), ...m(28, 6)], m(28, 11), m(8, 12)], "#ef6a72");
-      this.shape(c, [m(-8, 8), m(8, 10), m(28, 9), [...m(35, 9), ...m(34, 15)], [...m(24, 24), ...m(8, 23)], m(-10, 19)], this.cel(0, 8, 0, 26, white, cream, 0.6), 3.6);
-      this.flat(c, [m(25, 10), m(29.4, -1.6), m(32, 10)], "#fffdf2"); for (const x of [13, 18]) this.flat(c, [m(x - 2.4, 11), m(x, 6), m(x + 2.4, 10.8)], "#fffdf2");
-      this.shape(c, [[-12, 17], [-19, 27], [-22, 17], [-34, 18], [-28, 8], [-39, 2], [-29, -5], [-31, -26, -8, -30], [12, -33, 23, -19], [27, -14, 34, -12], [43, -9, 41, 1], [39, 10, 28, 10], [16, 9, 9, 13], [0, 17, -12, 17]], this.cel(-20, 14, 10, -30, dim, fur, 0.3), 4.4);
-      ear(-15, -26, -0.3 - flatEar + flick, 1, "#ffd9a8");
-      // white: cheek, muzzle, over the eyes
-      this.flat(c, [[40, -2], [40, 9, 28, 8.6], [16, 7.6, 8, 11.6], [0, 15, -11, 15], [-18, 23], [-20, 15], [-30, 16], [-25, 8], [-12, 2], [2, 4, 12, -1], [20, -5, 28, -4]], white);
-      this.flat(c, [[-10, -17], [-4, -25, 6, -18], [0, -15]], white); this.flat(c, [[17, -17], [22, -21, 27, -14], [22, -14]], white);
+      ear(33, -27, 0.42 + flatEar, 0.86, "#e6a06a");
+      // throat, tongue, lower jaw
+      this.shape(c, [[-1, 4], [34, 4], [32, 13 + drop], [2, 13 + drop]], "#7a1626", 3);
+      this.flat(c, [[7, 13 + drop], [17, 3 + drop, 27, 13 + drop]], "#ef6a72");
+      this.shape(c, [[-3, 8 + drop * 0.7], [4, 12 + drop, 17, 12 + drop], [29, 12 + drop, 35, 8 + drop * 0.7], [35, 21 + drop, 18, 22 + drop], [0, 22 + drop, -3, 8 + drop * 0.7]], this.cel(0, 8, 0, 24 + drop, white, cream, 0.6), 3.6);
+      for (const x of [9.5, 25]) this.flat(c, [[x - 2.6, 13 + drop], [x, 5 + drop], [x + 2.6, 13 + drop]], "#fffdf2");
+      this.shape(c, [[-9, 17], [-15, 27], [-20, 18], [-32, 19], [-26, 9], [-38, 3], [-29, -4], [-33, -28, -8, -33], [13, -38, 31, -30], [44, -23, 42, -5], [49, 0], [43, 4], [46, 12], [38, 12], [34, 17], [31, 9], [17, 12, 2, 9]], this.cel(-20, 14, 10, -30, dim, fur, 0.3), 4.4);
+      ear(-15, -28, -0.3 - flatEar + flick, 1, "#ffd9a8");
+      // white: both cheeks, over the eyes
+      this.flat(c, [[0, 2], [2, 9], [-9, 14], [-15, 22], [-18, 15], [-28, 16], [-22, 8], [-10, 5, 0, 2]], white);
+      this.flat(c, [[33, 1], [40, 4], [42, 10], [36, 10], [33, 13], [31, 8]], white);
+      this.flat(c, [[-15, -20], [-6, -31, 4, -21], [-5, -24]], white); this.flat(c, [[24, -21], [32, -29, 38, -20], [32, -23]], white);
       // 王 on the brow
-      for (const [x0, x1, y, w] of [[-2, 14, -29, 3.4], [2, 15, -24.4, 3], [2, 17, -19.6, 3.4]]) this.line(c, [[x0, y + 1], [(x0 + x1) / 2, y - 1.4, x1, y + 1.6]], INK, w); this.line(c, [[7, -30], [10, -19]], INK, 3);
-      stroke(this, c, [-30, -14], [-20, -16], [-13, -10], 6); stroke(this, c, [-33, -2], [-22, -4], [-13, -1], 6); stroke(this, c, [-28, 12], [-20, 6], [-11, 8], 5);
-      // round staring eyes; they blink once in a long while
-      const lid = calm() || won ? 1 : (this.clock * 0.23) % 1;
-      if (hurt) for (const [x, k] of [[2, 1], [22.5, 0.75]]) { this.line(c, [[x - 6 * k, -13], [x + 6 * k, -3]], INK, 4 * k); this.line(c, [[x - 6 * k, -3], [x + 6 * k, -13]], INK, 4 * k); }
-      else if (won || lid < 0.02) { this.line(c, [[-7, -7], [2, -15, 10, -7]], INK, 4); this.line(c, [[17, -8], [22, -14, 28, -8]], INK, 3.4); }
-      else for (const [x, k] of [[2, 1], [22.5, 0.78]]) {
-        this.ball(c, x, -8, 8.4 * k, P.crest, 4.4 * k);
-        if (this.mode === "ink") { c.beginPath(); c.arc(x + 2 * k, -7.6, 3.2 * k, 0, 7); c.fillStyle = INK; c.fill(); c.beginPath(); c.arc(x + 0.6 * k, -10.4, 1.6 * k, 0, 7); c.fillStyle = "#fff"; c.fill(); }
+      for (const [x0, x1, y, w] of [[8, 25, -31.6, 3.4], [10, 24, -27, 3], [8, 25, -22.4, 3.4]]) this.line(c, [[x0, y + 0.8], [(x0 + x1) / 2, y - 1, x1, y + 0.8]], INK, w); this.line(c, [[16.6, -32], [17, -22]], INK, 3);
+      stroke(this, c, [-31, -15], [-24, -17], [-17, -12], 6); stroke(this, c, [-33, -1], [-24, -3], [-15, 1], 6); stroke(this, c, [-28, 13], [-20, 7], [-11, 9], 5);
+      stroke(this, c, [42, -13], [40, -14], [38.6, -11], 4); stroke(this, c, [46, 0], [41, -2], [36, 1], 4.4);
+      // round staring eyes on either side of the nose; they blink once in a long while
+      const lid = calm() || won ? 1 : (this.clock * 0.23) % 1, EYES = [[-5, 1], [31, 0.8]];
+      if (hurt) for (const [x, k] of EYES) { this.line(c, [[x - 6 * k, -16], [x + 6 * k, -6]], INK, 4 * k); this.line(c, [[x - 6 * k, -6], [x + 6 * k, -16]], INK, 4 * k); }
+      else if (won || lid < 0.02) for (const [x, k] of EYES) this.line(c, [[x - 8 * k, -8], [x, -17, x + 8 * k, -8]], INK, 4 * k);
+      else for (const [x, k] of EYES) {
+        this.ball(c, x, -11, 8.6 * k, P.crest, 4.4 * k);
+        if (this.mode === "ink") { c.beginPath(); c.arc(x + 1.8 * k, -10.4, 3.4 * k, 0, 7); c.fillStyle = INK; c.fill(); c.beginPath(); c.arc(x + 0.4 * k, -13.2, 1.6 * k, 0, 7); c.fillStyle = "#fff"; c.fill(); }
       }
-      if (!won && !hurt) { this.line(c, [[-10, -17], [2, -21, 12, -12]], INK, 4.4); this.line(c, [[16, -12], [22, -19, 30, -14]], INK, 3.6); }
-      // nose, whisker pads, upper fangs
-      this.shape(c, [[32, -14], [42, -13, 42, -7], [38, -3], [31, -8]], "#d8566a", 3); this.line(c, [[38, -3], [36, 2, 28, 3]], INK, 2.4);
-      for (const [x, y] of [[20, 1], [24, 4], [17, 5]]) this.flat(c, [[x - 1.3, y], [x, y - 1.3], [x + 1.3, y], [x, y + 1.3]], INK);
-      this.flat(c, [[35, 7], [31.6, 20], [27, 8]], "#fffdf2"); this.line(c, [[35, 8], [31.6, 20], [27, 8.6]], INK, 2);
-      for (const x of [14, 20]) this.flat(c, [[x - 2.4, 8], [x, 13], [x + 2.4, 8]], "#fffdf2");
-      for (const [x, y, qx, qy, ex, ey] of [[16, 3, 2, 4, -10, 0], [16, 6, 4, 10, -8, 9]]) { this.line(c, [[x, y], [qx, qy, ex, ey]], INK, 1.8); }
-      if (won) this.shape(c, [[24, 9], [36, 8 - lick * 2, 40, 14 - lick * 8], [42, 20 - lick * 8, 35, 20 - lick * 4], [28, 18, 24, 9]], "#ef6a72", 3);
+      if (!won && !hurt) { this.line(c, [[-16, -20], [-6, -25, 6, -15]], INK, 4.4); this.line(c, [[24, -15], [32, -23, 39, -18]], INK, 3.8); }
+      // muzzle, upper fangs, nose, whiskers
+      this.flat(c, [[7, 9], [9.4, 21], [13.4, 9.6]], "#fffdf2"); this.line(c, [[7, 9], [9.4, 21], [13.4, 9.6]], INK, 2);
+      this.flat(c, [[21.4, 9.6], [25, 20], [27, 9]], "#fffdf2"); this.line(c, [[21.4, 9.6], [25, 20], [27, 9]], INK, 2);
+      this.flat(c, [[17, -5], [32, -7, 35, 3], [35, 12, 26, 11.4], [20, 11, 17, 7], [13, 12, 6, 12], [-4, 12, -4, 3], [-1, -7, 17, -5]], white);
+      this.line(c, [[-3, 7], [0, 12, 6, 12], [14, 12, 17, 6], [20, 11.4, 26, 11.4], [33, 11, 34.6, 6]], INK, 2.8); this.line(c, [[17, -1], [17, 6]], INK, 2.6);
+      this.shape(c, [[9, -9], [17, -12.6, 25, -9], [24, -3, 17, 0], [10, -3, 9, -9]], "#d8566a", 3);
+      for (const [x, y] of [[7, 3], [3, 5.6], [8, 7], [26, 3], [30, 5.2], [26, 7]]) this.flat(c, [[x - 1.3, y], [x, y - 1.3], [x + 1.3, y], [x, y + 1.3]], INK);
+      for (const [x, y, qx, qy, ex, ey] of [[2, 3, -10, 0, -20, 2], [2, 7, -10, 7, -18, 11], [32, 3, 41, 0, 48, 2], [32, 7, 40, 7, 46, 10]]) this.line(c, [[x, y], [qx, qy, ex, ey]], INK, 1.8);
+      if (won) this.shape(c, [[13, 11], [26, 10, 30, 14 - lick * 4], [35, 20 - lick * 6, 28, 21 - lick * 4], [16, 21, 13, 11]], "#ef6a72", 3);
     });
     if (won) front(r.wx, r.wy + Math.max(0, wave(this, 3)) * -4, 0, fur, dim);
     if (over) nf = front(r.fx, r.fy, 1, fur, dim);
