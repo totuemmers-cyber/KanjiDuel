@@ -26,6 +26,10 @@ const BANK = {
   kotogliss: { lib: V, dir: zither + "Gliss/", files: list("Gliss_Dwn_Med_ff_1 Gliss_Dwn_Slw_mf_2 Gliss_Up_Med_ff_1 Gliss_Up_Slw_mf_1"), len: 3.6, rate: 64, keys: list("down downslow up upslow") },
   shamisen: { lib: V, dir: "Chordophones/Composite Chordophones/Strumstick/Finger/", files: list("Str1_Main_D2_vl3_rr1 Str1_Main_G2_vl3_rr1 Str2_Main_B2_vl3_rr1 Str2_Main_D3_vl3_rr1 Str3_Main_F#3_vl3_rr1 Str3_Main_A3_vl3_rr1 Str3_Main_C#4_vl3_rr1 Str3_Main_E4_vl3_rr1 Str3_Main_G4_vl3_rr1").map((f) => "Strumstick_Finger_" + f), pitch: true, len: 1.6, rate: 64, vel: () => 0.9 },
   flute: { lib: O, dir: "Woodwinds/Flute/expvib/", files: list("C3_v1_1 E3_v1_1 A3_v1_1 C4_v1_1 E4_v1_1 A4_v1_1 C5_v1_1 E5_v1_1").map((f) => "LDFlute_expvib_" + f), pitch: true, len: 4.6, rate: 64, vel: () => 0.8, sus: true },
+  shinobue: { lib: O, dir: "Woodwinds/Piccolo/Sus/", files: list("G4 C5 G5 C6 G6").map((n) => "piccolo_" + n + "_sustain1"), pitch: true, len: 3.6, rate: 64, vel: () => 0.8, sus: true },
+  ocarina: { lib: V, dir: "Aerophones/Edge-blown Aerophones/Ocarina, Typical/Sustains/SusVib/", files: list("A3 C4 D#4 F#4 A4 C5").map((n) => "StdOcarina_SusVib_" + n), pitch: true, len: 4, rate: 64, vel: () => 0.8, sus: true },
+  harp: { lib: O, dir: "Strings/Harp/", files: list("G1 D2 A2 E3 B3 F4 C5 G5 D6 A6").map((n) => "KSHarp_" + n + (n === "G1" ? "_mp" : "_mf")), pitch: true, len: 3.2, rate: 64, vel: () => 0.8 },
+  pizz: { lib: O, dir: "Strings/", files: [...list("C1 G1 D2 A2 E3").flatMap((n) => [1, 2].map((k) => `Cello Section/pizzT/pizzT_${n}_v2_RR${k}`)), ...list("B2 F#3 A3 C4 E4 G4 B4").flatMap((n) => [1, 2].map((k) => `Violin Section/Pizz/VlnEns_Pizz_${n}_v2_rr${k}`))], pitch: true, len: 1, rate: 64, vel: () => 0.8 },
   violin: { lib: O, dir: "Strings/Solo Violin/Arco Vib/", files: list("G3 C4 E4 A4 C5 E5 G5 C6").map((n) => "LLVln_ArcoVib_" + n + "_f"), pitch: true, len: 4, rate: 64, vel: () => 0.9, sus: true },
   strings: { lib: O, dir: "Strings/Violin Section/susVib/", files: list("G2 B2 D3 F#3 A3 C4 E4 G4 B4").map((n) => "VlnEns_susVib_" + n + "_v2"), pitch: true, len: 4.2, rate: 64, vel: () => 0.8, sus: true },
   stringtrem: { lib: O, dir: "Strings/Violin Section/Trem/", files: list("G2 B2 D3 A3 C4 E4 G4").map((n) => "VlnEns_Trem_" + n + "_v2"), pitch: true, len: 3.2, rate: 64, vel: () => 0.8, sus: true },
@@ -47,6 +51,7 @@ const BANK = {
   hyoshigi: { lib: V, dir: idio + "Claves/", files: list("Claves1_Hit_v3_rr1_Mid Claves1_Hit_v2_rr1_Mid"), len: 0.5, rate: 64, vel: (f) => (/v3/.test(f) ? 1 : 0.5) },
   gong: { lib: O, dir: "VSCO 1 Percussion/varMetal/Gong/", files: list("gong_hit_ff gong_hit_mf gong_hit_p"), len: 8, rate: 64, vel: (f) => (/_ff/.test(f) ? 1 : /_mf/.test(f) ? 0.6 : 0.3) },
   bell: { lib: V, dir: idio + "Hand Bells, Nepalese/", files: list("HB_1 HB_3"), len: 4, rate: 64, vel: () => 0.7, keys: ["low", "high"] },
+  kane: { lib: V, dir: idio + "Agogo Bells/", files: list("Agogo_High_v3_rr1_Mid Agogo_High_v2_rr1_Mid Agogo_High_v1_rr1_Mid"), len: 0.6, rate: 64, vel: (f) => (/v3/.test(f) ? 1 : /v2/.test(f) ? 0.65 : 0.35) },
   chime: { lib: V, dir: idio + "Finger Cymbals/", files: ["Fing_Cymb"], len: 4, rate: 64, vel: () => 0.7 },
   cymbal: { lib: V, dir: idio + "Suspended Cymbal 1/", files: list("susCymb1_hit_fff1 susCymb1_hit_mp1 susCymb1_cresc_2s susCymb1_cresc_4s"), len: 5, rate: 64, vel: (f) => (/fff/.test(f) ? 1 : 0.5), keys: ["crash", "soft", "swell", "longswell"] },
 };
@@ -74,11 +79,11 @@ function resample({ x, rate }) {
 }
 const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 /* true pitch: the note's name is known, its octave and its cents are measured */
-function pitch(x, file) {
+function pitch(x, file, octaves = [-12, 0, 12, 24]) {
   const m = file.match(/(?:^|_)([A-Ga-g])(#?)(\d)(?:_|$)/), pc = NOTE[m[1].toUpperCase()] + (m[2] ? 1 : 0), named = 12 * (Number(m[3]) + 1) + pc;
   const from = Math.floor(HZ * 0.25), N = 8192, seg = x.subarray(Math.min(from, Math.max(0, x.length - 2 * N)));
   const nsdf = (lag) => { let ac = 0, e = 0; for (let i = 0; i < N && i + lag + 1 < seg.length; i++) { const a = seg[i], k = Math.floor(lag), f = lag - k, b = seg[i + k] * (1 - f) + seg[i + k + 1] * f; ac += a * b; e += a * a + b * b; } return 2 * ac / (e || 1); };
-  const best = [-12, 0, 12, 24].map((o) => { const mid = named + o; let b = [-2, 0]; for (let c = -70; c <= 70; c += 2) { const v = nsdf(HZ / (440 * 2 ** ((mid + c / 100 - 69) / 12))); if (v > b[0]) b = [v, mid + c / 100]; } return b; });
+  const best = octaves.map((o) => { const mid = named + o; let b = [-2, 0]; for (let c = -70; c <= 70; c += 2) { const v = nsdf(HZ / (440 * 2 ** ((mid + c / 100 - 69) / 12))); if (v > b[0]) b = [v, mid + c / 100]; } return [...b, o]; });
   const top = Math.max(...best.map((b) => b[0]));
   return best.filter((b) => b[0] > top - 0.06).pop();      // the highest octave that fits as well: its multiples always fit too
 }
@@ -98,8 +103,10 @@ async function main() {
       const n = Math.min(x.length - s, Math.round(I.len * HZ)), y = x.slice(s, s + n), fade = Math.round(Math.min(0.35 * n, HZ * (I.len > 1 ? 0.7 : 0.15)));
       for (let i = 0; i < fade; i++) y[n - 1 - i] *= Math.sin(i / fade * Math.PI / 2) ** 2;
       let rms = 0; const m = Math.min(n, HZ); for (let i = 0; i < m; i++) rms += y[i] * y[i];
-      cut.push({ f, y, peak, rms: Math.sqrt(rms / m), p: I.pitch ? pitch(x.subarray(s), f) : null });
+      cut.push({ f, y, peak, rms: Math.sqrt(rms / m), p: I.pitch ? pitch(x.subarray(s), f) : null, x: x.subarray(s) });
     }
+    // a library names its octaves the same way throughout: outvote a single misheard one
+    if (I.pitch) { const votes = {}; for (const c of cut) votes[c.p[2]] = (votes[c.p[2]] || 0) + 1; const o = Number(Object.keys(votes).sort((a, b) => votes[b] - votes[a])[0]); for (const c of cut) if (c.p[2] !== o) c.p = pitch(c.x, c.f, [o]); }
     // tuned: every note equally loud within its layer; drums: as recorded, the loudest at full level
     const top = Math.max(...cut.map((c) => c.peak));
     for (const [i, c] of cut.entries()) {

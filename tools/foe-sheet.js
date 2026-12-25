@@ -19,7 +19,7 @@ const page = `<!DOCTYPE html><meta charset="utf-8"><style>body{margin:0;backgrou
   const easeOut = (t) => 1 - Math.pow(1 - t, 3), easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2), PACE = { impact: 230 };
   window.onerror = (m, f, l) => { const p = document.createElement("pre"); p.textContent = m + "  " + f.split("/").pop() + ":" + l; document.body.prepend(p); };
 </script>
-<script src="${src("fighter.js")}"></script>${["classics", "n5", "n4", "n3", "n2", "n1"].map((f) => `<script src="${src(`foes/${f}.js`)}"></script>`).join("")}
+<script src="${src("fighter.js")}"></script>${fs.readFileSync(path.join(root, "index.html"), "utf8").match(/foes\/\w+\.js/g).map((f) => `<script src="${src(f)}"></script>`).join("")}
 <script>
   const ids = ${JSON.stringify(ids)}, foes = FOES.filter((f) => ${level ? `f.level === "${level}"` : "ids.includes(f.id)"}), strip = ${strip};
   const missing = ${level ? "[]" : "ids.filter((i) => !FOES.some((f) => f.id === i))"}; if (missing.length || !foes.length) throw new Error("unknown: " + missing);

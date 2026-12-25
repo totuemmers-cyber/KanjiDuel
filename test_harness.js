@@ -73,7 +73,7 @@ function makePage({ storage = {}, blocked = false, seed = 1, record = false } = 
     OfflineAudioContext: class { decodeAudioData(b, done) { done({ duration: 3, sampleRate: 100, getChannelData: () => new Float32Array(300).fill(0.5) }); } },
     get localStorage() { if (blocked) throw new Error("SecurityError"); return localStorage; } };
   let s = seed;                                      // repeatable randomness
-  const math = Object.create(Math, { random: { value: () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; } } });
+  const math = Object.create(Math, { random: { value: () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; } } });
 
   const G = game(
     win, doc, { now: () => now }, (f) => { frame = f; return 1; },
@@ -203,7 +203,7 @@ test("the kanji of a level come up steadily", (ok) => {
 /* --- the enemies --- */
 test("every level has enemies enough, each complete", (ok, is) => {
   const p = makePage(), hex = /^#[0-9a-f]{6}$/i, poses = ["idle", "coil", "dash", "strike", "follow", "hit", "win", "fall"];
-  for (const l of p.LEVELS) ok(p.FOES.filter((f) => f.level === l.id).length >= 4, `${l.id}: fewer than four enemies`);
+  for (const l of p.LEVELS) ok(p.FOES.filter((f) => f.level === l.id).length >= 8, `${l.id}: fewer than eight enemies`);
   for (const what of ["id", "name", "sub", "intro"]) is(new Set(p.FOES.map((f) => f[what])).size, p.FOES.length, "different " + what);
   for (const f of p.FOES) {
     ok(p.TEMPER[f.temper] && ["HIM", "HER", "IT"].includes(f.call) && f.size >= 0.8 && f.size <= 1.25, `${f.id}: temper, call or size`);
@@ -214,12 +214,12 @@ test("every level has enemies enough, each complete", (ok, is) => {
 });
 test("a run meets one random enemy per level, N5 to N1, and other ones next time", (ok, is) => {
   const met = new Set(), storage = {}; let before = [];
-  for (let seed = 1; seed <= 40; seed++) {
+  for (let seed = 1; seed <= 80; seed++) {
     const p = makePage({ seed: seed * 7919, storage }), ids = p.G.lineup.map((f) => f.id);
     is(p.G.lineup.map((f) => f.level).join(), "n5,n4,n3,n2,n1", "levels in order");
     ok(!ids.some((x) => before.includes(x)), `${ids} follows ${before}`); before = ids; ids.forEach((x) => met.add(x));
   }
-  is(met.size, p20().FOES.length, "enemies met in 40 runs");
+  is(met.size, p20().FOES.length, "enemies met in 80 runs");
   const p = makePage({ seed: 5 }), first = p.G.lineup; p.begin(); is(p.G.lineup, first, "the enemy on the title screen is the first one");
   while (p.G.scene === "duel") { p.wrong(); p.goOn(); } p.face(); ok(first.every((f, i) => f.id !== p.G.lineup[i].id), "the next run draws again");
   function p20() { return makePage(); }

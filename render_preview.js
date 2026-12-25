@@ -21,7 +21,7 @@ global.document = { getElementById: () => noEl, createElement: () => noEl, addEv
 let code = fs.readFileSync("./game.js", "utf8");
 // stop before the boot/`requestAnimationFrame` driving so nothing auto-runs hard
 const api = eval(
-  ["kanji", "learn", "fighter", "foes/classics", "foes/n5", "foes/n4", "foes/n3", "foes/n2", "foes/n1"].map((f) => fs.readFileSync(`./${f}.js`, "utf8")).join("\n") + "\n" + code +
+  ["kanji", "learn", "fighter", ...fs.readFileSync("./index.html", "utf8").match(/foes\/\w+(?=\.js)/g)].map((f) => fs.readFileSync(`./${f}.js`, "utf8")).join("\n") + "\n" + code +
   "\n; ({ Fighter, lineup: G.lineup })"
 );
 
