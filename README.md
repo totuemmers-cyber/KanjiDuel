@@ -2,15 +2,24 @@
 
 A browser-based 2D turn-based dueling game, inspired by classics like *International Karate +* and *Barbarian*, in a Japanese sunset aesthetic. You face **three increasingly powerful warriors**. Each one "attacks" by hurling a **kanji** — choose the correct meaning from three options to land your blow. Answer wrong, or run out of time, and the blade falls on you.
 
-Kanji are drawn from **JLPT N5 & N4**.
+260 kanji from **JLPT N5 & N4**. The game remembers what you know and brings back what you miss.
 
-## Play
+**Play it:** https://totuemmers-cyber.github.io/KanjiDuel/ — or just open `index.html` in a browser. No build step, no dependencies.
 
-Just open `index.html` in a browser. No build step, no dependencies.
+## Playing
 
-- Optimised for **Safari on iPad in landscape**. (A gentle "please rotate" prompt appears in portrait.)
-- Tap an answer to strike. A timer ring around the kanji adds pressure.
-- **Background music** (a looping hirajoshi-scale koto line over a taiko pulse) is synthesised live in the browser — no audio files — and intensifies with each enemy. Tap the ♪ button (bottom-right) to mute everything.
+- Made for **Safari on iPad in landscape**; phones, upright screens, iPad Split View and computers work too.
+- Tap an answer to strike, or press **1–3**. **Enter** or **Space** goes on. A timer ring around the kanji adds pressure.
+- **After a miss** the duel waits and shows the kanji with its readings, two example words and the kanji you mixed it up with. At the end of a run you get a list of everything you missed.
+- **Background music** (a looping hirajoshi-scale koto line over a taiko pulse) is synthesised live in the browser — no audio files — and intensifies with each enemy. The ♪ button below the enemy's bar mutes everything and is remembered.
+
+## How it chooses kanji
+
+- **Which kanji:** mostly new ones and ones you missed last time, now and then one you know. A missed kanji can come back later in the same run; others are not repeated.
+- **Known** means right twice in a row. A miss sets a kanji back to the start.
+- **Wrong answers** come from the enemy's own levels and never mean the same as the right one (思 and 考 are not offered together). The Rōnin uses one look-alike — a kanji sharing a component — and the Dragon Lord two.
+
+Progress, best streak and the mute setting are stored in your browser only.
 
 ## The combatants
 
@@ -21,24 +30,29 @@ Each fighter is drawn procedurally on the canvas, so they match their descriptio
 - **牢人 Rōnin** — a masterless swordsman under a conical straw hat, in a tattered indigo kimono.
 - **龍王 Dragon Lord** — black-and-gold lamellar armour, a dragon-horned helm with glowing eyes, a flowing cape and a glowing katana.
 
-## The three foes
+| # | Enemy | Pool | Hits to defeat | Timer | Damage | Look-alike answers |
+|---|-------|------|----------------|-------|--------|--------------------|
+| 1 | 鬼 Oni — the Ogre | N5 | 3 | 9.0s | 18 | 0 |
+| 2 | 牢人 Rōnin — the Wanderer | N5 + N4 | 4 | 7.5s | 24 | 1 |
+| 3 | 龍王 Ryū-Ō — the Dragon Lord | N4 | 5 | 6.0s | 32 | 2 |
 
-| # | Enemy | Pool | Hits to defeat | Timer | Damage |
-|---|-------|------|----------------|-------|--------|
-| 1 | 鬼 Oni — the Ogre | N5 | 3 | 9.0s | 18 |
-| 2 | 牢人 Rōnin — the Wanderer | N5 + N4 | 4 | 7.5s | 24 |
-| 3 | 龍王 Ryū-Ō — the Dragon Lord | N4 | 5 | 6.0s | 32 |
-
-You start with 100 vigor and recover +20 between victories. Your best correct-streak is saved locally.
+You start with 100 vigor and recover +20 between victories.
 
 ## Files
 
-- `index.html` — markup, styling, and the HUD/overlays.
-- `kanji.js` — the JLPT N5 & N4 kanji dataset (meaning + reading + level).
-- `game.js` — canvas rendering (fighters, Mt. Fuji, torii, sakura, rising sun), animation, audio, and game flow.
-- `test_harness.js` — a headless Node smoke test that stubs the DOM/canvas and drives the full flow (`node test_harness.js`).
-- `render_preview.js` — renders the player + three enemies to `preview_fighters.png` using the real `Fighter` draw code (`npm i canvas && node render_preview.js`). Dev-only; `canvas` is not a runtime dependency.
+- `index.html` — markup, styling, and the HUD/overlays. Raise the `?v=` number of the scripts with every release.
+- `kanji.js` — the kanji data. Generated, do not edit.
+- `learn.js` — progress, the choice of kanji and of wrong answers.
+- `game.js` — canvas rendering, animation, audio, controls and game flow.
+- `tools/build-kanji.js` — builds `kanji.js` from [Nihongo Explorer](https://github.com/totuemmers-cyber/Nihongo-Explorer)'s data; the short meanings and the choice of readings are kept in it. Expects that project next to this one: `node tools/build-kanji.js`.
+- `test_harness.js` — tests of the rules, the learning logic and the game flow on a simulated clock: `node test_harness.js` (about 3 seconds).
+- `tools/browser-check.js` — checks layout on ten screen sizes, contrast, clicks and keys in Chrome or Edge: `node tools/browser-check.js` (under half a minute, nothing to install).
+- `render_preview.js` — renders the player + three enemies to `preview_fighters.png` (`npm i canvas && node render_preview.js`). Dev-only.
 
 ## Extending
 
-Add more enemies by appending to the `ENEMIES` array in `game.js`, or add kanji to `kanji.js`. Distractor answers are generated automatically from the other kanji meanings.
+Add enemies to the `ENEMIES` array in `game.js`. Add kanji or change a meaning in `tools/build-kanji.js`, then run it.
+
+## Data
+
+Levels, readings, example words and components come from Nihongo Explorer, whose `CONTENT-SOURCES.md` names its sources, among them KANJIDIC2 and JMdict (EDRDG, CC BY-SA 4.0) and KanjiVG (Ulrich Apel, CC BY-SA 3.0). JLPT publishes no official kanji lists; the levels are the usual approximation. 14 kanji often listed above N4 (耳, 県, 軽 …) are part of the N4 pool.

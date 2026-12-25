@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <title>漢字決闘 · Kanji Duel</title>
@@ -36,9 +36,14 @@
     z-index:10; padding:4vh 6vw;
     background:radial-gradient(circle at 50% 38%, rgba(30,20,16,.30), rgba(10,6,4,.86));
     backdrop-filter:blur(2px); -webkit-backdrop-filter:blur(2px);
-    transition:opacity .5s ease;
+    overflow-y:auto; touch-action:pan-y;
+    transition:opacity .5s ease, visibility 0s;
   }
-  .overlay.hidden{opacity:0; pointer-events:none;}
+  /* centred while it fits, scrollable from the top when it does not */
+  .overlay > :first-child{margin-top:auto;}
+  .overlay > :last-child{margin-bottom:auto;}
+  /* visibility also takes the hidden buttons out of the keyboard's reach */
+  .overlay.hidden{opacity:0; visibility:hidden; pointer-events:none; transition:opacity .5s ease, visibility 0s .5s;}
 
   .stamp{
     display:inline-block; color:var(--paper);
@@ -63,10 +68,23 @@
     box-shadow:0 10px 30px var(--shadow), inset 0 0 0 2px rgba(125,20,24,.25);
     font-size:min(4.2vw,20px); line-height:1.7;
   }
-  .scroll b{color:var(--crimson-deep);}
+  .scroll b, .scroll .foe{color:var(--crimson-deep); font-weight:700;}
+  .scroll p + p{margin-top:.35em;}
+  .scroll .stat{line-height:1.45;}
+
+  /* end of a run: the kanji to study */
+  #msgBody{max-width:min(88vw,760px); max-height:50vh; overflow-y:auto; touch-action:pan-y; scrollbar-width:thin; scrollbar-color:rgba(125,20,24,.5) transparent;}
+  .scroll .missedHead{margin-top:1em; font-weight:700;}
+  .missed{list-style:none; width:min(76vw,640px); max-width:100%; display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:8px; margin-top:.5em; text-align:left;}
+  .missed li{display:flex; align-items:center; gap:10px; background:rgba(255,255,255,.45); border-radius:8px; padding:6px 10px; line-height:1.3; font-size:15px;}
+  .missedKanji{font-size:34px; line-height:1; font-weight:700;}
+  .missedText > span{display:block;}
+  .missedReading > span{display:inline;}
+  .missedReading, .oku{color:var(--crimson-deep);}
+  .oku{opacity:.75;}
 
   .btn{
-    cursor:pointer; border:none; outline:none;
+    cursor:pointer;
     font-family:inherit; font-weight:700;
     color:var(--paper);
     background:linear-gradient(180deg,#cf3b3b,var(--crimson-deep));
@@ -76,10 +94,11 @@
     transition:transform .08s ease, box-shadow .08s ease;
   }
   .btn:active{transform:translateY(5px); box-shadow:0 3px 0 #5a0e11, 0 6px 14px var(--shadow);}
-  .btn.ghost{background:linear-gradient(180deg,#36465f,#1a2334); border-color:#8fa0c0; box-shadow:0 8px 0 #0d1422, 0 12px 24px var(--shadow);}
-  .btn.ghost:active{box-shadow:0 3px 0 #0d1422;}
-
   .credit{margin-top:3vh; font-size:min(3.4vw,15px); color:rgba(243,233,210,.6); letter-spacing:.2em;}
+
+  #titleStats{color:var(--gold); min-height:1.3em;}
+  #titleStats:empty{display:none;}
+  button:focus-visible{outline:4px solid #fff; outline-offset:3px;}
 
   /* ---------- Duel HUD ---------- */
   #hud{position:absolute; inset:0; z-index:6; pointer-events:none;}
@@ -88,8 +107,8 @@
     position:absolute; top:2.6vh; font-size:min(4vw,22px); letter-spacing:.25em;
     color:var(--paper); text-shadow:0 2px 6px #000; display:flex; flex-direction:column; gap:.6vh;
   }
-  #playerTag{left:3vw; align-items:flex-start;}
-  #enemyTag{right:3vw; align-items:flex-end;}
+  #playerTag{left:max(3vw,env(safe-area-inset-left)); align-items:flex-start;}
+  #enemyTag{right:max(3vw,env(safe-area-inset-right)); align-items:flex-end;}
   .nameTag .label{font-size:min(2.8vw,15px); color:var(--gold); letter-spacing:.3em;}
 
   .hpbar{
@@ -114,9 +133,9 @@
     position:absolute; left:50%; bottom:3.2vh; transform:translateX(-50%);
     width:min(92vw,900px); z-index:7; pointer-events:auto;
     display:flex; flex-direction:column; align-items:center; gap:1.6vh;
-    transition:opacity .3s ease, transform .3s ease;
+    transition:opacity .3s ease, transform .3s ease, visibility 0s;
   }
-  #quiz.hidden{opacity:0; pointer-events:none; transform:translateX(-50%) translateY(20px);}
+  #quiz.hidden{opacity:0; visibility:hidden; pointer-events:none; transform:translateX(-50%) translateY(20px); transition:opacity .3s ease, transform .3s ease, visibility 0s .3s;}
 
   #kanjiCard{
     position:relative;
@@ -151,11 +170,47 @@
   }
   .answer:active{transform:translateY(4px); box-shadow:0 2px 0 rgba(0,0,0,.4);}
   .answer.correct{background:linear-gradient(180deg,#7fe3a3,#3a9d6a); color:#08240f; border-color:#08240f;}
-  .answer.wrong{background:linear-gradient(180deg,#e88,#b3242b); color:#2a0608; border-color:#2a0608; animation:shake .4s;}
+  .answer.wrong{background:linear-gradient(180deg,#f4aaaa,#dc7272); color:#2a0608; border-color:#2a0608; animation:shake .4s;}
   .answer.locked{pointer-events:none; opacity:.85;}
   @keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
 
-  .reading{font-size:min(3.2vw,15px); color:var(--crimson-deep); letter-spacing:.2em; min-height:1.4em;}
+  /* number of the key that picks this answer; only where there is a keyboard and mouse */
+  .answer .key{display:none;}
+  @media (hover:hover) and (pointer:fine){
+    .answer .key{display:inline-block; margin-right:.6em; font-size:.7em; opacity:.6;}
+  }
+
+  /* after a right answer: readings, meaning, a word */
+  .reading{
+    min-height:2.1em; max-width:100%; padding:.25em 1em; border-radius:1.05em; text-align:center;
+    background:var(--paper); color:var(--ink); font-size:clamp(16px,2.4vh,22px); font-weight:700; line-height:1.6;
+    box-shadow:0 4px 12px var(--shadow);
+  }
+  .reading:empty{visibility:hidden;}
+  .reading .gloss, .reading .example{margin-left:.9em;}
+  .reading .example{font-weight:400;}
+  .sep{opacity:.5;}
+  .one{white-space:nowrap;}
+
+  /* after a miss: the lesson takes the card's place until the player goes on */
+  #lesson{display:none;}
+  #quiz.teaching #lesson{
+    display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:1.6vh 28px; width:100%;
+    background:linear-gradient(180deg,var(--paper),var(--paper-dark)); color:var(--ink);
+    border:4px solid var(--ink); border-radius:14px; padding:2.2vh 26px; cursor:pointer;
+    box-shadow:0 10px 26px var(--shadow), inset 0 0 0 5px rgba(125,20,24,.18);
+  }
+  #quiz.teaching #kanjiCard, #quiz.teaching .reading{display:none;}
+  #lessonKanji{font-size:min(20vh,140px); line-height:1.05; font-weight:700;}
+  .lessonText{text-align:left; font-size:clamp(15px,2.3vh,20px); line-height:1.5;}
+  #lessonMeaning{font-size:1.5em; font-weight:700; line-height:1.25;}
+  #lessonReadings{font-size:1.25em; color:var(--crimson-deep);}
+  #lessonWords{list-style:none; margin:.3em 0;}
+  #lessonWords .word{font-weight:700; margin-right:.6em;}
+  #lessonWords .kana{color:var(--crimson-deep); margin-right:.6em;}
+  #lessonPicked{font-size:.9em; opacity:.85;}
+  .pickedKanji{font-size:1.4em; font-weight:700;}
+  #lessonBtn{padding:1.8vh 22px; font-size:clamp(15px,2.3vh,20px); letter-spacing:.12em; white-space:nowrap;}
 
   /* Flash message */
   #flash{
@@ -171,66 +226,105 @@
     100%{opacity:0; transform:translate(-50%,-50%) scale(1.05);}
   }
 
-  /* Rotate prompt */
-  #rotate{
-    position:absolute; inset:0; z-index:50; display:none;
-    flex-direction:column; align-items:center; justify-content:center;
-    background:#0c0805; text-align:center; gap:3vh; padding:8vw;
-  }
-  #rotate.show{display:flex;}
-  #rotate .ico{font-size:22vw; animation:rot 2.4s ease-in-out infinite;}
-  @keyframes rot{0%,40%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
-  #rotate p{font-size:6vw; letter-spacing:.2em; color:var(--gold);}
-
-  .topbtn{
-    position:absolute; top:2.4vh; left:50%; transform:translateX(-50%);
-    z-index:9; pointer-events:auto;
-  }
+  /* above the overlays, clear of the answers */
   #muteBtn{
-    position:absolute; bottom:2.4vh; right:2.4vw; z-index:9; pointer-events:auto;
+    position:absolute; top:calc(5.6vh + 32px); right:max(3vw,env(safe-area-inset-right)); z-index:20;
     width:46px; height:46px; border-radius:50%; border:2px solid var(--gold);
     background:rgba(20,14,10,.6); color:var(--paper); font-size:22px; cursor:pointer;
+  }
+  #muteBtn.off{opacity:.65;}
+  #muteBtn.off::after{
+    content:""; position:absolute; left:50%; top:15%; width:3px; height:70%;
+    background:#ff8a8a; border-radius:2px; transform:translateX(-50%) rotate(45deg);
+  }
+
+  .srOnly{position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;}
+
+  /* ---------- Low screens: phones held sideways ---------- */
+  @media (max-height:500px){
+    .overlay{padding-top:2vh; padding-bottom:3vh;}
+    .overlay h1.title{font-size:min(12vw,17vh)!important; margin-bottom:0;}
+    #msgTitle{margin-top:1vh!important;}
+    .subtitle{font-size:16px; margin-bottom:1.5vh;}
+    .scroll{font-size:15px; line-height:1.45; padding:1.6vh 24px; margin-bottom:2.5vh;}
+    .btn{padding:1.6vh 40px; font-size:18px;}
+    .stamp{font-size:13px; padding:.2vh 20px;}
+    .credit{margin-top:3.5vh; font-size:12px;}
+    #quiz.teaching #lesson{padding:1.6vh 18px; gap:1vh 18px;}
+    #lessonKanji{font-size:84px;}
+  }
+
+  /* ---------- Tall, narrow windows: phones held upright, iPad Split View ----------
+     The same condition as "narrow" in game.js. */
+  @media (max-width:679px) and (orientation:portrait){
+    #kanjiCard{width:min(19vh,160px); height:min(19vh,160px);}
+    #kanjiChar{font-size:min(13vh,112px);}
+    .answers{gap:10px;}
+    .answer{flex:1 1 100%; max-width:420px; padding:1.4vh 12px; font-size:18px;}
+    #quiz.teaching #lesson{grid-template-columns:auto 1fr; padding:1.6vh 18px; gap:1.2vh 18px;}
+    #lessonKanji{font-size:min(12vh,96px);}
+    #lessonBtn{grid-column:1 / -1; justify-self:center;}
+    .btn{letter-spacing:.16em;}
+    .subtitle{letter-spacing:.3em;}
+  }
+
+  @media (prefers-reduced-motion:reduce){
+    .overlay, .overlay.hidden, #quiz, #quiz.hidden, .hpfill, .btn, .answer{transition:none;}
+    .answer.wrong{animation:none;}
+    #flash.show{animation:popCalm 1s linear forwards;}
+    @keyframes popCalm{0%,80%{opacity:1; transform:translate(-50%,-50%);}100%{opacity:0; transform:translate(-50%,-50%);}}
   }
 </style>
 </head>
 <body>
 <div id="app">
-  <canvas id="scene"></canvas>
+  <canvas id="scene" aria-hidden="true"></canvas>
 
   <!-- HUD -->
   <div id="hud">
     <div class="nameTag" id="playerTag">
-      <span class="label">武者 · YOU</span>
+      <span class="label"><span lang="ja">武者</span> · YOU</span>
       <div class="hpbar"><div class="hpfill" id="playerHp"></div></div>
     </div>
     <div class="nameTag" id="enemyTag">
       <span class="label" id="enemyLabel">敵 · ENEMY</span>
       <div class="hpbar"><div class="hpfill" id="enemyHp"></div></div>
     </div>
-    <div id="roundBanner"></div>
+    <div id="roundBanner" lang="ja"></div>
   </div>
 
-  <div id="flash"></div>
+  <div id="flash" lang="ja" aria-hidden="true"></div>
+  <div id="status" class="srOnly" role="status" aria-live="polite"></div>
 
   <!-- Quiz -->
   <div id="quiz" class="hidden">
     <div id="kanjiCard">
-      <svg id="timerRing" viewBox="0 0 100 100">
+      <svg id="timerRing" aria-hidden="true" viewBox="0 0 100 100">
         <circle cx="50" cy="50" r="46" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="4"/>
         <circle id="timerArc" cx="50" cy="50" r="46" fill="none" stroke="#b3242b" stroke-width="5"
                 stroke-linecap="round" transform="rotate(-90 50 50)"/>
       </svg>
-      <span id="kanjiChar">日</span>
+      <span id="kanjiChar" lang="ja">日</span>
     </div>
     <div class="reading" id="reading"></div>
+    <div id="lesson">
+      <div id="lessonKanji" lang="ja"></div>
+      <div class="lessonText">
+        <div id="lessonMeaning"></div>
+        <div id="lessonReadings" lang="ja"></div>
+        <ul id="lessonWords"></ul>
+        <div id="lessonPicked"></div>
+      </div>
+      <button class="btn" id="lessonBtn" type="button"><span lang="ja">続</span> · CONTINUE</button>
+    </div>
     <div class="answers" id="answers"></div>
   </div>
 
-  <button id="muteBtn">♪</button>
+  <button id="muteBtn" type="button" aria-label="Mute sound" aria-pressed="false">♪</button>
 
   <!-- Title overlay -->
   <div class="overlay" id="titleScreen">
-    <h1 class="title">漢字決闘</h1>
+    <h1 class="title" lang="ja">漢字決闘</h1>
     <div class="subtitle">Kanji Duel</div>
     <div class="scroll">
       Three warriors bar your path. Each strikes by hurling a <b>kanji</b>.
@@ -238,27 +332,24 @@
       answer wrong, or too slow, and the blade falls on <b>you</b>.<br/>
       Kanji are drawn from <b>JLPT N5 &amp; N4</b>. Sharpen your mind, samurai.
     </div>
-    <button class="btn" id="startBtn">始 · BEGIN</button>
-    <div class="credit">⟳ best played in landscape · tap an answer to strike</div>
+    <button class="btn" id="startBtn" type="button"><span lang="ja">始</span> · BEGIN</button>
+    <div class="credit" id="titleStats"></div>
+    <div class="credit">best played in landscape · tap an answer to strike</div>
   </div>
 
   <!-- Generic message overlay (enemy intro / defeat / victory) -->
   <div class="overlay hidden" id="msgScreen">
-    <div id="msgStamp" class="stamp">第一の敵</div>
-    <h1 class="title" id="msgTitle" style="font-size:min(11vw,96px); margin-top:3vh;">鬼</h1>
+    <div id="msgStamp" class="stamp" lang="ja">第一の敵</div>
+    <h1 class="title" id="msgTitle" lang="ja" style="font-size:min(11vw,96px); margin-top:3vh;">鬼</h1>
     <div class="subtitle" id="msgSub">THE OGRE</div>
-    <div class="scroll" id="msgBody" style="display:none;"></div>
-    <button class="btn" id="msgBtn">続 · CONTINUE</button>
-  </div>
-
-  <!-- Rotate prompt -->
-  <div id="rotate">
-    <div class="ico">▭</div>
-    <p>画面を横にしてください<br/>Please rotate to landscape</p>
+    <div class="scroll" id="msgBody"></div>
+    <button class="btn" id="msgBtn" type="button">続 · CONTINUE</button>
   </div>
 </div>
 
-<script src="kanji.js"></script>
-<script src="game.js"></script>
+<!-- Raise the number with every release, so no browser mixes old and new files. -->
+<script src="kanji.js?v=2"></script>
+<script src="learn.js?v=2"></script>
+<script src="game.js?v=2"></script>
 </body>
 </html>

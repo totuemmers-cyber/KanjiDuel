@@ -9,6 +9,12 @@
 const canvas = document.getElementById("scene");
 const ctx = canvas.getContext("2d");
 let W = 0, H = 0, DPR = 1;
+let GROUND = 0;          // y of the floor the fighters stand on
+let FIGHTER_SCALE = 1;   // fighters grow with the screen
+
+/* Players who ask their device for less motion get no shake, drift or bobbing. */
+const calmQuery = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+const calm = () => !!(calmQuery && calmQuery.matches);
 
 function resize() {
   DPR = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -17,30 +23,36 @@ function resize() {
   canvas.width = Math.round(W * DPR);
   canvas.height = Math.round(H * DPR);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  checkOrientation();
+  // Tall, narrow windows (phone held upright, iPad Split View): fighters above, answers below.
+  // The same condition as the "narrow" media query in index.html.
+  const narrow = W < 680 && H >= W;
+  GROUND = H * (narrow ? 0.44 : 0.82);
+  FIGHTER_SCALE = clamp(Math.min(Math.max(1, (H * 0.27) / 150), (W * 0.17) / 115), 0.55, 2);
 }
 window.addEventListener("resize", resize);
 window.addEventListener("orientationchange", () => setTimeout(resize, 250));
 
-function checkOrientation() {
-  const rotate = document.getElementById("rotate");
-  // Encourage landscape, but never hard-block (some iPads report oddly).
-  if (H > W && W < 680) rotate.classList.add("show");
-  else rotate.classList.remove("show");
-}
-
 /* ---------------- Utilities ---------------- */
 const rand = (a, b) => a + Math.random() * (b - a);
-const choice = (arr) => arr[(Math.random() * arr.length) | 0];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const easeOut = (t) => 1 - Math.pow(1 - t, 3);
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
 /* ---------------- Audio (WebAudio synth) ---------------- */
 const Audio0 = {
   ctx: null, muted: false,
-  init() { if (!this.ctx) { try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (this.ctx && this.ctx.state === "suspended") this.ctx.resume(); },
+  init() {
+    if (!this.ctx) { try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { /* no sound */ } }
+    this.wake();
+  },
+  /* A call, Siri or a switch to another app stops the sound: "suspended", in Safari also
+     "interrupted". Only a tap or key press may start it again, so every one of them calls this. */
+  wake() {
+    if (!this.ctx || this.ctx.state === "running" || this.ctx.state === "closed") return;
+    const p = this.ctx.resume();
+    if (p && p.catch) p.catch(() => {});
+  },
+  sleep() { if (this.ctx && this.ctx.state === "running") { const p = this.ctx.suspend(); if (p && p.catch) p.catch(() => {}); } },
   tone(freq, dur, type = "sine", gain = 0.2, glide = null, delay = 0) {
     if (!this.ctx || this.muted) return;
     const t0 = this.ctx.currentTime + delay;
@@ -95,6 +107,8 @@ const Audio0 = {
     setMuted(m) { if (this.gain && Audio0.ctx) this.gain.gain.setTargetAtTime(m ? 0 : 0.85, Audio0.ctx.currentTime, 0.05); },
     tick() {
       const ac = Audio0.ctx; if (!ac || !this.on) return;
+      // after a stall, carry on from now instead of playing every missed note at once
+      if (this.nextTime < ac.currentTime - 0.1) this.nextTime = ac.currentTime + 0.05;
       while (this.nextTime < ac.currentTime + this.ahead) {
         this.schedule(this.step, this.nextTime);
         this.nextTime += (60 / this.tempo()) / 2;     // eighth note
@@ -102,7 +116,7 @@ const Audio0 = {
       }
     },
     schedule(i, t) {
-      if (Audio0.muted) { if (i === 0) {/* keep phase */ } return; }
+      if (Audio0.muted) return;
       if (i === 0) this.drone(t);
       const n = this.mel[i];
       if (n !== null) this.pluck(this.root * Math.pow(2, n / 12), t, 0.55, 0.14);
@@ -180,6 +194,9 @@ function drawPetal(p) {
 /* ---------------- Background ---------------- */
 let shake = 0;
 function drawBackground(time) {
+  const ground = GROUND;
+  const gy = (f) => ground * (f / 0.82);   // heights are fractions of a screen whose floor is at 0.82
+
   // sky
   const sky = ctx.createLinearGradient(0, 0, 0, H);
   sky.addColorStop(0, "#1b2548");
@@ -190,7 +207,7 @@ function drawBackground(time) {
   ctx.fillRect(0, 0, W, H);
 
   // sun disc
-  const sunY = H * 0.40, sunX = W * 0.5, sunR = Math.min(W, H) * 0.20;
+  const sunY = gy(0.40), sunX = W * 0.5, sunR = Math.min(W, ground / 0.82) * 0.20;
   const sg = ctx.createRadialGradient(sunX, sunY, sunR * 0.2, sunX, sunY, sunR);
   sg.addColorStop(0, "rgba(255,238,210,0.98)");
   sg.addColorStop(0.6, "rgba(243,178,90,0.95)");
@@ -201,7 +218,7 @@ function drawBackground(time) {
   // radiating rays
   ctx.save();
   ctx.translate(sunX, sunY);
-  ctx.rotate(time * 0.02);
+  ctx.rotate(calm() ? 0 : time * 0.02);
   ctx.fillStyle = "rgba(255,225,180,0.06)";
   for (let i = 0; i < 12; i++) {
     ctx.rotate((Math.PI * 2) / 12);
@@ -210,27 +227,25 @@ function drawBackground(time) {
   }
   ctx.restore();
 
-  const ground = H * 0.82;
-
   // distant Mt Fuji
   ctx.fillStyle = "rgba(58,52,86,0.85)";
   ctx.beginPath();
   ctx.moveTo(W * 0.16, ground);
-  ctx.lineTo(W * 0.40, H * 0.40);
-  ctx.quadraticCurveTo(W * 0.50, H * 0.33, W * 0.60, H * 0.40);
+  ctx.lineTo(W * 0.40, gy(0.40));
+  ctx.quadraticCurveTo(W * 0.50, gy(0.33), W * 0.60, gy(0.40));
   ctx.lineTo(W * 0.84, ground);
   ctx.closePath(); ctx.fill();
   // snow cap
   ctx.fillStyle = "rgba(243,233,210,0.9)";
   ctx.beginPath();
-  ctx.moveTo(W * 0.455, H * 0.405);
-  ctx.quadraticCurveTo(W * 0.50, H * 0.345, W * 0.545, H * 0.405);
-  ctx.lineTo(W * 0.525, H * 0.43);
-  ctx.quadraticCurveTo(W * 0.50, H * 0.40, W * 0.475, H * 0.43);
+  ctx.moveTo(W * 0.455, gy(0.405));
+  ctx.quadraticCurveTo(W * 0.50, gy(0.345), W * 0.545, gy(0.405));
+  ctx.lineTo(W * 0.525, gy(0.43));
+  ctx.quadraticCurveTo(W * 0.50, gy(0.40), W * 0.475, gy(0.43));
   ctx.closePath(); ctx.fill();
 
   // torii gate silhouette (left)
-  drawTorii(W * 0.12, ground, H * 0.30);
+  drawTorii(W * 0.12, ground, gy(0.30));
 
   // ground
   const gg = ctx.createLinearGradient(0, ground, 0, H);
@@ -278,7 +293,6 @@ class Fighter {
     this.t = 0; this.dur = 1;
     this.flash = 0;                   // white hit flash
     this.alpha = 1;
-    this.defeated = false;
     this.bobPhase = rand(0, Math.PI * 2);
   }
   trigger(state, dur) {
@@ -291,13 +305,12 @@ class Fighter {
     if (this.flash > 0) this.flash = Math.max(0, this.flash - dt * 2.2);
     if (this.state === "attack" && this.t >= this.dur) this.trigger("idle");
     if (this.state === "hit" && this.t >= this.dur) this.trigger("idle");
-    if (this.state === "defeat") this.defeated = true;
   }
   // returns visual rig params
   rig() {
     const p = clamp(this.t / this.dur, 0, 1);
     let lean = 0, sword = -0.5, lift = 0, tilt = 0, alpha = 1, sink = 0;
-    const bob = Math.sin(this.bobPhase + performance.now() * 0.004) * 4;
+    const bob = calm() ? 0 : Math.sin(this.bobPhase + performance.now() * 0.004) * 4;
     if (this.state === "idle") { lift = bob; }
     else if (this.state === "attack") {
       const e = p < 0.35 ? easeOut(p / 0.35) : easeOut(1 - (p - 0.35) / 0.65);
@@ -315,7 +328,7 @@ class Fighter {
       lift = Math.sin(this.t * 5) * 6 - 4;
     } else if (this.state === "defeat") {
       const e = easeInOut(clamp(p, 0, 1));
-      tilt = -1.35 * e * this.facing;
+      tilt = -1.35 * e;               // backwards; draw() mirrors it for the enemy
       sink = e * 30;
       alpha = 1 - e * 0.35;
     }
@@ -324,36 +337,52 @@ class Fighter {
   draw(ctx, x, groundY) {
     const r = this.rig();
     const s = this.scale;
-    ctx.save();
-    ctx.globalAlpha = this.alpha * r.alpha;
-    ctx.translate(x + r.lean * this.facing, groundY + r.sink + r.lift);
-    ctx.scale(this.facing * s, s);
-    ctx.rotate(r.tilt);
-
-    const P = this.palette;
-    const U = 150; // base height unit (drawn upward in -y)
 
     // ground shadow
     ctx.save();
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    ctx.translate(x, groundY + 4);
     ctx.fillStyle = "rgba(0,0,0,0.30)";
-    ctx.beginPath(); ctx.ellipse(0, 0, 46 * s, 12 * s, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(x, groundY + 4, 46 * s, 12 * s, 0, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
 
-    // ---- body (varies by combatant) ----
+    const fx = x + r.lean * this.facing * s, fy = groundY + (r.sink + r.lift) * s;
+    ctx.save();
+    ctx.globalAlpha = this.alpha * r.alpha;
+    ctx.translate(fx, fy);
+    this.drawPose(ctx, r);
+    ctx.restore();
+    if (this.flash > 0) this.drawFlash(ctx, r, fx, fy);
+  }
+  /* the fighter with the feet at 0,0 */
+  drawPose(ctx, r) {
+    const P = this.palette;
+    const U = 150; // base height unit (drawn upward in -y)
+    ctx.scale(this.facing * this.scale, this.scale);
+    ctx.rotate(r.tilt);
     if (this.body === "oni") this.drawOni(ctx, P, U, r);
     else if (this.body === "dragon") this.drawDragon(ctx, P, U, r);
     else this.drawSamurai(ctx, P, U, r);
-
-    // hit flash overlay
-    if (this.flash > 0) {
-      ctx.globalCompositeOperation = "source-atop";
-      ctx.globalAlpha = this.flash * 0.85;
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(-90, -U * 1.25, 180, U * 1.35);
-      ctx.globalCompositeOperation = "source-over";
-    }
+  }
+  /* White flash in the fighter's own outline: drawn on a spare canvas, whitened there, laid on top.
+     (Whitening on the scene itself also whitens the sky around the fighter.) */
+  drawFlash(ctx, r, fx, fy) {
+    const up = 230 * this.scale, side = 170 * this.scale, down = 40 * this.scale;
+    const w = Math.ceil(side * 2 * DPR), h = Math.ceil((up + down) * DPR);
+    const c = Fighter.flashCanvas || (Fighter.flashCanvas = document.createElement("canvas"));
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const f = c.getContext("2d");
+    f.setTransform(1, 0, 0, 1, 0, 0);
+    f.clearRect(0, 0, w, h);
+    f.save();
+    f.setTransform(DPR, 0, 0, DPR, side * DPR, up * DPR);
+    this.drawPose(f, r);
+    f.restore();
+    f.globalCompositeOperation = "source-atop";
+    f.fillStyle = "#ffffff";
+    f.fillRect(0, 0, w, h);
+    f.globalCompositeOperation = "source-over";
+    ctx.save();
+    ctx.globalAlpha = this.flash * 0.85;
+    ctx.drawImage(c, fx - side, fy - up, side * 2, up + down);
     ctx.restore();
   }
 
@@ -620,73 +649,112 @@ class Fighter {
 }
 
 /* ---------------- Enemies ---------------- */
+/* alike: how many of the two wrong answers belong to kanji that share a component with the asked one */
 const ENEMIES = [
   {
     name: "鬼", sub: "ONI · THE OGRE", stamp: "第一の敵",
-    hits: 3, dmg: 18, timer: 9.0, levels: ["n5"], body: "oni",
+    hits: 3, dmg: 18, timer: 9.0, levels: ["n5"], alike: 0, size: 0.98, body: "oni",
     // skin = ogre red, trim = tiger-hide loincloth, crest = club studs
     palette: { robe: "#5a3a1a", trim: "#d6a838", skin: "#c0392b", helm: "#160d08", crest: "#d9b25a" },
     intro: "A red-skinned ogre blocks the mountain pass, swinging a studded iron club. Its kanji are simple — but it does not forgive hesitation.",
   },
   {
     name: "牢人", sub: "RŌNIN · THE WANDERER", stamp: "第二の敵",
-    hits: 4, dmg: 24, timer: 7.5, levels: ["n5", "n4"], body: "samurai", headgear: "amigasa",
+    hits: 4, dmg: 24, timer: 7.5, levels: ["n5", "n4"], alike: 1, size: 1.06, body: "samurai", headgear: "amigasa",
     palette: { robe: "#27406b", trim: "#cdbb93", skin: "#e8c39a", helm: "#16233f", crest: "#cfd6e0" },
     intro: "A masterless swordsman bars the bridge, face hidden beneath a tattered straw hat. Quicker, sharper — his strikes mix the familiar with the new.",
   },
   {
     name: "龍王", sub: "RYŪ-Ō · THE DRAGON LORD", stamp: "最後の敵",
-    hits: 5, dmg: 32, timer: 6.0, levels: ["n4"], body: "dragon",
+    hits: 5, dmg: 32, timer: 6.0, levels: ["n4"], alike: 2, size: 1.2, body: "dragon",
     palette: { robe: "#241a33", trim: "#d9b25a", skin: "#cf9a6a", helm: "#0d0a16", crest: "#e0a93a" },
     intro: "At the summit waits the Dragon Lord, clad in black-and-gold armour beneath a dragon-horned helm. Only the hardest kanji fall from his glowing blade. Strike true, or fall.",
   },
 ];
 
+
 /* ---------------- Game state ---------------- */
+const BEST_KEY = "kanjiDuelBest", MUTE_KEY = "kanjiDuelMuted";
 const G = {
-  scene: "title",        // title | intro | duel | resolving | gameover | victory
+  scene: "title",        // title | intro | duel | resolving | lesson | gameover | victory
+  run: 0,                // counts the runs; delayed steps of an earlier run do nothing
   playerMaxHp: 100,
   playerHp: 100,
   enemyIndex: 0,
   enemy: null,
   enemyHits: 0,
   enemyMaxHits: 0,
-  used: new Set(),
   streak: 0,
-  best: parseInt(localStorage.getItem("kanjiDuelBest") || "0", 10) || 0,
+  best: parseInt(Store.get(BEST_KEY) || "0", 10) || 0,
+  asked: 0, right: 0,
+  missed: new Map(),     // kanji missed in this run, in order
+  before: { met: 0, known: 0 },   // to show what the run added
   // round
   current: null,
   answered: false,
+  readyAt: 0,            // taps before this moment belong to the previous screen
   timeLeft: 0,
   timeMax: 0,
   timerActive: false,
 };
 
+const TAP_GUARD = 400;   // ms a new screen ignores taps, so a double tap does not press two buttons
+const PACE = { impact: 230, right: 1700, lesson: 1100, fall: 1400, bow: 700 };   // ms
+
 const player = new Fighter("L");
 let enemy = new Fighter("R");
+let enemySize = 1;
 
 /* ---------------- DOM refs ---------------- */
+const byId = (id) => document.getElementById(id);
 const D = {
-  title: document.getElementById("titleScreen"),
-  msg: document.getElementById("msgScreen"),
-  msgStamp: document.getElementById("msgStamp"),
-  msgTitle: document.getElementById("msgTitle"),
-  msgSub: document.getElementById("msgSub"),
-  msgBody: document.getElementById("msgBody"),
-  msgBtn: document.getElementById("msgBtn"),
-  quiz: document.getElementById("quiz"),
-  kanjiChar: document.getElementById("kanjiChar"),
-  reading: document.getElementById("reading"),
-  answers: document.getElementById("answers"),
-  playerHp: document.getElementById("playerHp"),
-  enemyHp: document.getElementById("enemyHp"),
-  enemyLabel: document.getElementById("enemyLabel"),
-  roundBanner: document.getElementById("roundBanner"),
-  flash: document.getElementById("flash"),
-  timerArc: document.getElementById("timerArc"),
+  app: byId("app"), title: byId("titleScreen"), titleStats: byId("titleStats"), startBtn: byId("startBtn"),
+  msg: byId("msgScreen"), msgStamp: byId("msgStamp"), msgTitle: byId("msgTitle"), msgSub: byId("msgSub"),
+  msgBody: byId("msgBody"), msgBtn: byId("msgBtn"),
+  quiz: byId("quiz"), kanjiChar: byId("kanjiChar"), reading: byId("reading"), answers: byId("answers"),
+  lessonKanji: byId("lessonKanji"), lessonMeaning: byId("lessonMeaning"), lessonReadings: byId("lessonReadings"),
+  lessonWords: byId("lessonWords"), lessonPicked: byId("lessonPicked"), lessonBtn: byId("lessonBtn"),
+  playerHp: byId("playerHp"), enemyHp: byId("enemyHp"), enemyLabel: byId("enemyLabel"),
+  roundBanner: byId("roundBanner"), flash: byId("flash"), timerArc: byId("timerArc"),
+  muteBtn: byId("muteBtn"), status: byId("status"),
 };
 const RING_C = 2 * Math.PI * 46;
 D.timerArc.style.strokeDasharray = RING_C;
+
+/* ---------------- DOM helpers ---------------- */
+function node(tag, cls, text, lang) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  if (lang) e.lang = lang;
+  return e;
+}
+function fill(parent, ...children) { parent.innerHTML = ""; children.forEach((c) => parent.appendChild(c)); }
+const ja = (text, cls) => node("span", cls, text, "ja");
+const en = (text, cls) => node("span", cls, text);
+
+/* た.べる -> た with a fainter べる; kun readings first, then the on readings in katakana */
+function readingNodes(kanji) {
+  const out = [];
+  [...kanji.kun, ...kanji.on].forEach((r, i) => {
+    if (i) out.push(ja("・", "sep"));
+    const [stem, okurigana] = r.split(".");
+    const whole = ja(stem, "one");
+    if (okurigana) whole.appendChild(ja(okurigana, "oku"));
+    out.push(whole);
+  });
+  return out;
+}
+const readingText = (kanji) => [...kanji.kun, ...kanji.on].map((r) => r.replace(".", "")).join("・");
+
+function wordNode(w) {
+  const li = node("li");
+  fill(li, ja(w[0], "word"), ja(w[1], "kana"), en(w[2]));
+  return li;
+}
+function setButton(btn, jaText, enText) { fill(btn, ja(jaText), en(" · " + enText)); }
+/* read out by screen readers, never shown */
+function say(text) { D.status.textContent = text; }
 
 function showFlash(text, color) {
   D.flash.textContent = text;
@@ -699,35 +767,53 @@ function updateHpBars() {
   D.playerHp.style.width = clamp((G.playerHp / G.playerMaxHp) * 100, 0, 100) + "%";
   D.enemyHp.style.width = clamp((G.enemyHits / G.enemyMaxHits) * 100, 0, 100) + "%";
 }
-
-/* ---------------- Question building ---------------- */
-function pickKanji(levels) {
-  const pool = KANJI.filter((k) => levels.includes(k.lvl) && !G.used.has(k.k));
-  const usable = pool.length ? pool : KANJI.filter((k) => levels.includes(k.lvl));
-  const pick = choice(usable);
-  G.used.add(pick.k);
-  return pick;
-}
-function buildAnswers(target) {
-  const opts = [target.m];
-  const meanings = shuffle(KANJI.filter((k) => k.m !== target.m).map((k) => k.m));
-  for (const m of meanings) {
-    if (opts.length >= 3) break;
-    if (!opts.includes(m)) opts.push(m);
-  }
-  return shuffle(opts);
+function updateTitleStats() {
+  D.titleStats.textContent = Progress.count
+    ? `Kanji met: ${Progress.met()} of ${KANJI.length} · known: ${Progress.known()} · best streak: ${G.best}` : "";
 }
 
 /* ---------------- Flow ---------------- */
+function later(ms, step) {
+  const run = G.run;
+  setTimeout(() => { if (run === G.run) step(); }, ms);
+}
+function enter(scene) { G.scene = scene; G.readyAt = performance.now() + TAP_GUARD; }
+const ready = () => performance.now() >= G.readyAt;
+
 function startGame() {
   Audio0.init();
   Audio0.music.start();
+  G.run++;
+  G.timerActive = false;
   G.playerHp = G.playerMaxHp;
-  G.enemyIndex = 0;
   G.streak = 0;
-  player.alpha = 1; player.defeated = false; player.trigger("idle");
+  G.asked = 0; G.right = 0;
+  G.missed = new Map();
+  G.before = { met: Progress.met(), known: Progress.known() };
+  Picker.startRun();
+  player.trigger("idle");
   D.title.classList.add("hidden");
   beginEnemy(0);
+}
+
+function setEnemy(i) {
+  const cfg = ENEMIES[i];
+  enemy = new Fighter("R");
+  enemy.palette = cfg.palette;
+  enemy.body = cfg.body || "samurai";
+  enemy.headgear = cfg.headgear || "kabuto";
+  enemySize = cfg.size || 1;
+}
+
+function showMessage({ stamp, title, sub, button, body }) {
+  D.msgStamp.textContent = stamp;
+  D.msgTitle.textContent = title;
+  D.msgSub.textContent = sub;
+  fill(D.msgBody, ...body);
+  D.msgBody.scrollTop = 0;
+  setButton(D.msgBtn, ...button);
+  D.msg.classList.remove("hidden");
+  D.msgBtn.focus({ preventScroll: true });
 }
 
 function beginEnemy(i) {
@@ -736,49 +822,36 @@ function beginEnemy(i) {
   G.enemy = cfg;
   G.enemyMaxHits = cfg.hits;
   G.enemyHits = cfg.hits;
-  G.used = new Set();
-  // build fighter
-  enemy = new Fighter("R");
-  enemy.palette = cfg.palette;
-  enemy.body = cfg.body || "samurai";
-  enemy.headgear = cfg.headgear || "kabuto";
-  enemy.scale = [0.98, 1.06, 1.2][i];
+  setEnemy(i);
   Audio0.music.setIntensity(i);     // music escalates with each foe
-  D.enemyLabel.innerHTML = `${cfg.name} · ${cfg.sub.split(" · ")[0]}`;
+  D.enemyLabel.textContent = `${cfg.name} · ${cfg.sub.split(" · ")[0]}`;
   updateHpBars();
-  D.roundBanner.innerHTML = `<div>${["其ノ一", "其ノ二", "其ノ三"][i]}</div><div class="big">${cfg.name}</div>`;
-  // intro card
-  G.scene = "intro";
-  D.msgStamp.textContent = cfg.stamp;
-  D.msgTitle.textContent = cfg.name;
-  D.msgSub.textContent = cfg.sub;
-  D.msgBody.style.display = "block";
-  D.msgBody.textContent = cfg.intro;
-  D.msgBtn.textContent = "参 · FACE HIM";
-  D.msg.classList.remove("hidden");
+  fill(D.roundBanner, node("div", "", ["其ノ一", "其ノ二", "其ノ三"][i]), node("div", "big", cfg.name));
+  enter("intro");
+  showMessage({ stamp: cfg.stamp, title: cfg.name, sub: cfg.sub, button: ["参", "FACE HIM"], body: [node("p", "", cfg.intro)] });
   Audio0.gong();
 }
 
 function startRound() {
-  G.scene = "duel";
+  enter("duel");
   G.answered = false;
   D.msg.classList.add("hidden");
   const cfg = G.enemy;
-  const target = pickKanji(cfg.levels);
+  const target = Picker.pick(cfg.levels);
   G.current = target;
   D.kanjiChar.textContent = target.k;
-  D.reading.textContent = "";
-  // answers
-  const opts = buildAnswers(target);
-  D.answers.innerHTML = "";
-  opts.forEach((m) => {
-    const b = document.createElement("button");
-    b.className = "answer";
-    b.textContent = m;
-    b.addEventListener("click", () => onAnswer(b, m, target), { passive: true });
-    D.answers.appendChild(b);
-  });
-  D.quiz.classList.remove("hidden");
+  D.reading.innerHTML = "";
+  const options = buildAnswers(target, cfg.levels, cfg.alike);
+  fill(D.answers, ...options.map((option, i) => {
+    const b = node("button", "answer");
+    b.type = "button";
+    b.kanji = option;
+    fill(b, node("span", "key", String(i + 1)), en(option.m, "meaning"));
+    b.addEventListener("click", () => onAnswer(option));
+    return b;
+  }));
+  D.quiz.classList.remove("hidden", "teaching");
+  say(`${target.k}: ${options.map((o, i) => `${i + 1} ${o.m}`).join(", ")}`);
   // timer
   G.timeMax = cfg.timer;
   G.timeLeft = cfg.timer;
@@ -787,137 +860,190 @@ function startRound() {
   enemy.trigger("idle");
 }
 
-function onAnswer(btn, meaning, target) {
-  if (G.answered) return;
+/* picked: the kanji whose meaning was chosen, or null when time ran out */
+function onAnswer(picked) {
+  if (G.scene !== "duel" || G.answered || (picked && !ready())) return;
+  const target = G.current;
+  const correct = picked === target;
   G.answered = true;
   G.timerActive = false;
-  Audio0.select();
-  const correct = meaning === target.m;
-  // reveal reading + mark buttons
-  D.reading.textContent = `${target.k}  「${target.r}」  ${target.m}`;
-  [...D.answers.children].forEach((b) => {
-    b.classList.add("locked");
-    if (b.textContent === target.m) b.classList.add("correct");
-    else if (b === btn) b.classList.add("wrong");
-  });
-  if (correct) resolveCorrect();
-  else resolveWrong(btn ? "wrong" : "timeout");
-}
-
-function timeout() {
-  if (G.answered) return;
-  G.answered = true;
-  G.timerActive = false;
-  D.reading.textContent = `${G.current.k}  「${G.current.r}」  ${G.current.m}`;
-  [...D.answers.children].forEach((b) => {
-    b.classList.add("locked");
-    if (b.textContent === G.current.m) b.classList.add("correct");
-  });
-  resolveWrong("timeout");
-}
-
-function resolveCorrect() {
   G.scene = "resolving";
+  if (picked) Audio0.select();
+  [...D.answers.children].forEach((b) => {
+    b.disabled = true;
+    b.classList.add("locked");
+    if (b.kanji === target) b.classList.add("correct");
+    else if (b.kanji === picked) b.classList.add("wrong");
+  });
+  G.asked++;
+  Progress.record(target.k, correct);
+  if (correct) resolveCorrect(target);
+  else resolveWrong(target, picked);
+}
+function timeout() { onAnswer(null); }
+
+function resolveCorrect(target) {
+  G.right++;
   G.streak++;
+  if (G.streak > G.best) { G.best = G.streak; Store.set(BEST_KEY, String(G.best)); }
   Audio0.correct();
+  const w = target.w.find((w) => w[0] !== target.k) || target.w[0];   // 今週 says more than 今
+  const example = en("", "example");
+  fill(example, ja(`${w[0]} ${w[1]}`), en(` ${w[2]}`));
+  fill(D.reading, ...readingNodes(target), en(target.m, "gloss"), example);
+  say(`Correct. ${target.k}, ${readingText(target)}, ${target.m}`);
   player.trigger("attack");
   // impact mid-swing
-  setTimeout(() => {
+  later(PACE.impact, () => {
     enemy.trigger("hit");
     Audio0.slash(); Audio0.hit();
     shake = 10;
     G.enemyHits = Math.max(0, G.enemyHits - 1);
     updateHpBars();
     showFlash(G.enemyHits <= 0 ? "撃破！" : "命中！", "#7fe3a3");
-  }, 230);
-  setTimeout(() => {
+  });
+  later(PACE.right, () => {
     D.quiz.classList.add("hidden");
     if (G.enemyHits <= 0) enemyDefeated();
     else startRound();
-  }, 1300);
+  });
 }
 
-function resolveWrong(kind) {
-  G.scene = "resolving";
+function resolveWrong(target, picked) {
   G.streak = 0;
+  G.missed.set(target.k, target);
   Audio0.wrong();
   enemy.trigger("attack");
-  setTimeout(() => {
+  later(PACE.impact, () => {
     player.trigger("hit");
     Audio0.slash(); Audio0.hit();
     shake = 12;
     G.playerHp = Math.max(0, G.playerHp - G.enemy.dmg);
     updateHpBars();
-    showFlash(kind === "timeout" ? "時間切れ" : "被弾！", "#ff8a8a");
-  }, 230);
-  setTimeout(() => {
-    D.quiz.classList.add("hidden");
-    if (G.playerHp <= 0) gameOver();
-    else startRound();
-  }, 1300);
+    showFlash(picked ? "被弾！" : "時間切れ", "#ff8a8a");
+  });
+  later(PACE.lesson, () => showLesson(target, picked));
+}
+
+/* After a miss the duel waits: the kanji with its readings and words, until the player goes on. */
+function showLesson(target, picked) {
+  enter("lesson");
+  D.lessonKanji.textContent = target.k;
+  D.lessonMeaning.textContent = target.m;
+  fill(D.lessonReadings, ...readingNodes(target));
+  fill(D.lessonWords, ...target.w.map(wordNode));
+  if (picked) fill(D.lessonPicked, en("You chose "), node("b", "", picked.m), en(" — that is "), ja(picked.k, "pickedKanji"));
+  else fill(D.lessonPicked, en("Time ran out."));
+  D.quiz.classList.add("teaching");
+  say(`${picked ? "Wrong" : "Time ran out"}. ${target.k}, ${readingText(target)}, means ${target.m}.`);
+  D.lessonBtn.focus({ preventScroll: true });
+}
+function endLesson() {
+  if (G.scene !== "lesson" || !ready()) return;
+  D.quiz.classList.add("hidden");
+  if (G.playerHp <= 0) gameOver();
+  else startRound();
 }
 
 function enemyDefeated() {
   enemy.trigger("defeat");
   Audio0.win();
   const next = G.enemyIndex + 1;
-  setTimeout(() => {
-    if (next >= ENEMIES.length) victory();
-    else {
-      // small heal reward between fights
-      G.playerHp = clamp(G.playerHp + 20, 0, G.playerMaxHp);
-      updateHpBars();
-      player.trigger("win");
-      setTimeout(() => beginEnemy(next), 700);
-    }
-  }, 1400);
+  later(PACE.fall, () => {
+    if (next >= ENEMIES.length) { victory(); return; }
+    // small heal reward between fights
+    G.playerHp = clamp(G.playerHp + 20, 0, G.playerMaxHp);
+    updateHpBars();
+    player.trigger("win");
+    later(PACE.bow, () => beginEnemy(next));
+  });
+}
+
+/* The end of a run: what it brought, and every kanji missed in it. */
+function runSummary(...lines) {
+  const plus = (n) => (n > 0 ? ` (+${n})` : "");
+  const stat = (label, value) => { const p = node("p", "stat"); fill(p, node("b", "", label + " "), en(value)); return p; };
+  const body = [...lines,
+    stat("This run:", `${G.right} of ${G.asked} right`),
+    stat("Best streak:", String(G.best)),
+    stat("Kanji met:", `${Progress.met()} of ${KANJI.length}${plus(Progress.met() - G.before.met)}`),
+    stat("Known — right twice in a row:", `${Progress.known()}${plus(Progress.known() - G.before.known)}`)];
+  if (G.missed.size) {
+    body.push(node("p", "missedHead", "To study — these will come back:"));
+    const list = node("ul", "missed");
+    fill(list, ...[...G.missed.values()].map((x) => {
+      const li = node("li"), text = node("span", "missedText"), r = node("span", "missedReading");
+      fill(r, ...readingNodes(x));
+      fill(text, r, en(x.m));
+      fill(li, ja(x.k, "missedKanji"), text);
+      return li;
+    }));
+    body.push(list);
+  }
+  return body;
 }
 
 function victory() {
-  G.scene = "victory";
-  if (G.streak > G.best) { G.best = G.streak; localStorage.setItem("kanjiDuelBest", String(G.best)); }
+  enter("victory");
   player.trigger("win");
   Audio0.win();
-  D.msgStamp.textContent = "勝利";
-  D.msgTitle.textContent = "天下無双";
-  D.msgSub.textContent = "VICTORY · UNRIVALLED";
-  D.msgBody.style.display = "block";
-  D.msgBody.innerHTML = `All three warriors have fallen. The pass is yours, samurai.<br/><br/>
-    <b>Remaining vigor:</b> ${G.playerHp} / ${G.playerMaxHp}<br/>
-    <b>Best streak:</b> ${G.best}`;
-  D.msgBtn.textContent = "再 · DUEL AGAIN";
-  D.msg.classList.remove("hidden");
+  showMessage({ stamp: "勝利", title: "天下無双", sub: "VICTORY · UNRIVALLED", button: ["再", "DUEL AGAIN"],
+    body: runSummary(node("p", "", `All three warriors have fallen. The pass is yours, samurai — with ${G.playerHp} vigor left.`)) });
 }
 
 function gameOver() {
-  G.scene = "gameover";
-  if (G.streak > G.best) { G.best = G.streak; localStorage.setItem("kanjiDuelBest", String(G.best)); }
+  enter("gameover");
   player.trigger("defeat");
   Audio0.lose();
-  D.msgStamp.textContent = "敗北";
-  D.msgTitle.textContent = "無念";
-  D.msgSub.textContent = "DEFEAT";
-  D.msgBody.style.display = "block";
-  D.msgBody.innerHTML = `You fell to <b>${G.enemy.name}</b>. Rest, study your kanji, and return.<br/><br/>
-    <b>Best streak:</b> ${G.best}`;
-  D.msgBtn.textContent = "再挑戦 · TRY AGAIN";
-  D.msg.classList.remove("hidden");
+  const p = node("p");
+  fill(p, en("You fell to "), ja(G.enemy.name, "foe"), en(". Rest, study your kanji, and return."));
+  showMessage({ stamp: "敗北", title: "無念", sub: "DEFEAT", button: ["再挑戦", "TRY AGAIN"], body: runSummary(p) });
 }
 
-/* ---------------- Buttons ---------------- */
-document.getElementById("startBtn").addEventListener("click", startGame);
-D.msgBtn.addEventListener("click", () => {
-  Audio0.init();
-  Audio0.music.start();
+/* ---------------- Controls ---------------- */
+function onStart() { if (G.scene === "title") startGame(); }
+function onMessageButton() {
+  if (!ready()) return;
   if (G.scene === "intro") startRound();
-  else { /* victory or gameover */ D.msg.classList.add("hidden"); startGame(); }
+  else if (G.scene === "gameover" || G.scene === "victory") startGame();
+}
+D.startBtn.addEventListener("click", onStart);
+D.msgBtn.addEventListener("click", onMessageButton);
+// a lesson ends with a tap anywhere, its Continue button included
+D.app.addEventListener("click", (e) => {
+  if (!(e.target && e.target.closest && e.target.closest("#muteBtn"))) endLesson();
 });
-document.getElementById("muteBtn").addEventListener("click", (e) => {
+
+function showMuted() {
+  D.muteBtn.classList.toggle("off", Audio0.muted);
+  D.muteBtn.setAttribute("aria-pressed", String(Audio0.muted));
+}
+D.muteBtn.addEventListener("click", () => {
   Audio0.muted = !Audio0.muted;
   Audio0.music.setMuted(Audio0.muted);
-  e.currentTarget.textContent = Audio0.muted ? "♪̸" : "♪";
-  e.currentTarget.style.opacity = Audio0.muted ? 0.5 : 1;
+  Store.set(MUTE_KEY, Audio0.muted ? "1" : "0");
+  showMuted();
 });
+
+/* 1–3 answer; Enter or Space goes on */
+document.addEventListener("keydown", (e) => {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (G.scene === "duel" && /^[1-3]$/.test(e.key)) {
+    const b = D.answers.children[Number(e.key) - 1];
+    if (b) onAnswer(b.kanji);
+  } else if (e.key === "Enter" || e.key === " ") {
+    if (e.target && e.target.tagName === "BUTTON") return;    // the focused button handles it itself
+    e.preventDefault();
+    if (G.scene === "title") onStart();
+    else if (G.scene === "lesson") endLesson();
+    else onMessageButton();
+  }
+});
+
+/* Sound stops while the page is out of sight; any tap or key brings it back if the system stopped it. */
+["pointerup", "touchend", "click", "keydown"].forEach((type) =>
+  document.addEventListener(type, () => { if (!document.hidden) Audio0.wake(); }, { capture: true, passive: true }));
+document.addEventListener("visibilitychange", () => { if (document.hidden) Audio0.sleep(); else Audio0.wake(); });
 
 /* ---------------- Main loop ---------------- */
 let last = performance.now();
@@ -931,13 +1057,13 @@ function loop(now) {
     const frac = clamp(G.timeLeft / G.timeMax, 0, 1);
     D.timerArc.style.strokeDashoffset = RING_C * (1 - frac);
     D.timerArc.style.stroke = frac > 0.5 ? "#3a9d6a" : frac > 0.25 ? "#d9b25a" : "#b3242b";
-    if (G.timeLeft <= 0) { G.timerActive = false; timeout(); }
+    if (G.timeLeft <= 0) timeout();
   }
 
-  updatePetals(dt);
+  if (!calm()) updatePetals(dt);
   player.update(dt);
   enemy.update(dt);
-  if (shake > 0) shake = Math.max(0, shake - dt * 40);
+  shake = calm() ? 0 : Math.max(0, shake - dt * 40);
 
   // render
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -947,10 +1073,10 @@ function loop(now) {
   ctx.translate(sx, sy);
 
   drawBackground(now / 1000);
-  const groundY = H * 0.82;
-  // fighters (only once a duel has begun / title shows them too for flavor)
-  player.draw(ctx, W * 0.27, groundY);
-  enemy.draw(ctx, W * 0.73, groundY);
+  player.scale = FIGHTER_SCALE;
+  enemy.scale = FIGHTER_SCALE * enemySize;
+  player.draw(ctx, W * 0.27, GROUND);
+  enemy.draw(ctx, W * 0.73, GROUND);
 
   // petals on top
   for (const p of petals) drawPetal(p);
@@ -960,11 +1086,11 @@ function loop(now) {
 }
 
 /* ---------------- Boot ---------------- */
+Progress.load();
+Audio0.muted = Store.get(MUTE_KEY) === "1";
+showMuted();
+updateTitleStats();
 resize();
 initPetals();
-// give player & first enemy (the ogre) sensible looks on the title screen
-enemy.palette = ENEMIES[0].palette;
-enemy.body = ENEMIES[0].body;
-enemy.headgear = ENEMIES[0].headgear || "kabuto";
-enemy.scale = 0.98;
+setEnemy(0);              // the ogre already waits on the title screen
 requestAnimationFrame((t) => { last = t; loop(t); });

@@ -9,14 +9,14 @@ global.requestAnimationFrame = () => 1;
 global.localStorage = { getItem: () => null, setItem() {} };
 global.AudioContext = undefined; global.webkitAudioContext = undefined;
 const noopCtx = new Proxy({}, { get: (t, p) => (p === "createLinearGradient" || p === "createRadialGradient") ? () => ({ addColorStop() {} }) : () => {}, set: () => true });
-const noEl = new Proxy({ style: {}, classList: { add() {}, remove() {}, contains: () => false }, children: [], addEventListener() {}, appendChild() {}, getContext: () => noopCtx }, { get(t, p) { return p in t ? t[p] : () => {}; } });
-global.document = { getElementById: () => noEl, createElement: () => noEl };
+const noEl = new Proxy({ style: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, children: [], addEventListener() {}, appendChild() {}, getContext: () => noopCtx }, { get(t, p) { return p in t ? t[p] : () => {}; } });
+global.document = { getElementById: () => noEl, createElement: () => noEl, addEventListener() {} };
 
 // Pull just the pieces we need out of game.js without running its boot loop:
 let code = fs.readFileSync("./game.js", "utf8");
 // stop before the boot/`requestAnimationFrame` driving so nothing auto-runs hard
 const api = eval(
-  fs.readFileSync("./kanji.js", "utf8") + "\n" + code +
+  fs.readFileSync("./kanji.js", "utf8") + "\n" + fs.readFileSync("./learn.js", "utf8") + "\n" + code +
   "\n; ({ Fighter, ENEMIES })"
 );
 
@@ -33,10 +33,6 @@ g.addColorStop(0, "#1b2548"); g.addColorStop(0.6, "#9c3b54"); g.addColorStop(1, 
 c.fillStyle = g; c.fillRect(0, 0, cw, ch);
 c.fillStyle = "rgba(0,0,0,0.25)"; c.fillRect(0, ch * 0.82, cw, ch * 0.18);
 
-// The Fighter.draw uses the module global `DPR`; node eval scope has it = whatever resize set.
-// We set ctx transform to identity (DPR=1 path) by ensuring draw's internal setTransform(DPR,...) uses 1.
-// game.js sets DPR via resize(); window.devicePixelRatio=1 so DPR=1. Good.
-
 const groundY = ch * 0.80;
 const slots = [
   { f: makePlayer(), x: cw * 0.12, label: "YOU" },
@@ -50,7 +46,7 @@ function makeEnemy(i) {
   const cfg = ENEMIES[i];
   const f = new Fighter("L");           // face right so all face same way for the sheet
   f.palette = cfg.palette; f.body = cfg.body || "samurai"; f.headgear = cfg.headgear || "kabuto";
-  f.scale = 1.4 * [0.98, 1.06, 1.2][i]; f.trigger("idle");
+  f.scale = 1.4 * cfg.size; f.trigger("idle");
   return f;
 }
 
