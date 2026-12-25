@@ -3,7 +3,7 @@ module.exports = ({ test, makePage, mark, read, root, fs, path }) => {
 /* --- the enemies --- */
 test("every level has enemies enough, each complete", (ok, is) => {
   const p = makePage(), hex = /^#[0-9a-f]{6}$/i, poses = ["idle", "coil", "dash", "strike", "follow", "hit", "win", "fall"];
-  for (const l of p.LEVELS) ok(p.FOES.filter((f) => f.level === l.id).length >= 8, `${l.id}: fewer than eight enemies`);
+  for (const l of p.LEVELS) ok(p.FOES.filter((f) => f.level === l.id).length >= 16, `${l.id}: fewer than sixteen enemies`);
   for (const what of ["id", "name", "sub", "intro"]) is(new Set(p.FOES.map((f) => f[what])).size, p.FOES.length, "different " + what);
   for (const f of p.FOES) {
     ok(p.TEMPER[f.temper] && ["HIM", "HER", "IT"].includes(f.call) && f.size >= 0.8 && f.size <= 1.25, `${f.id}: temper, call or size`);
@@ -14,15 +14,15 @@ test("every level has enemies enough, each complete", (ok, is) => {
 });
 test("a run meets one random enemy per level, N5 to N1, and other ones next time", (ok, is) => {
   const met = new Set(), storage = {}; let before = [];
-  for (let seed = 1; seed <= 80; seed++) {
+  for (let seed = 1; seed <= 40; seed++) {        // forty visits, one after the other
     const p = makePage({ seed: seed * 7919, storage }), ids = p.G.lineup.map((f) => f.id);
     is(p.G.lineup.map((f) => f.level).join(), "n5,n4,n3,n2,n1", "levels in order");
     ok(!ids.some((x) => before.includes(x)), `${ids} follows ${before}`); before = ids; ids.forEach((x) => met.add(x));
   }
-  is(met.size, p20().FOES.length, "enemies met in 80 runs");
+  const long = makePage({ seed: 11 }); for (let i = 0; i < 300; i++) { long.startGame(); long.G.lineup.forEach((f) => met.add(f.id)); }      // and one long evening
+  is(met.size, long.FOES.length, "enemies met in 340 runs");
   const p = makePage({ seed: 5 }), first = p.G.lineup; p.begin(); is(p.G.lineup, first, "the enemy on the title screen is the first one");
   while (p.G.scene === "duel") { p.wrong(); p.goOn(); } p.face(); ok(first.every((f, i) => f.id !== p.G.lineup[i].id), "the next run draws again");
-  function p20() { return makePage(); }
 });
 test("every enemy stands, strikes, is hit, wins and falls without breaking the drawing", (ok) => {
   const p = makePage({ record: true }); p.begin();

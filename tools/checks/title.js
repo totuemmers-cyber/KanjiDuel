@@ -64,7 +64,7 @@ module.exports = ({ open, check, sleep, jobs, sizes }) => {
       await look(`${end} with ${n}`, "pageProblems('#msgScreen', '#msgBody', ['#msgBtn', '#homeBtn'])");
       if (n) await p.shot(`${name}-${end === "victory" ? "victory" : "defeat"}-${n}`);
     }
-    // the name, story and button of all forty enemies
+    // the name, story and button of all enemies
     const cramped = await p.eval(`(async () => { const mine = G.lineup, bad = [], still = document.createElement('style'); still.textContent = '*{transition:none!important;animation:none!important}'; document.head.append(still);
       for (const f of FOES) { G.lineup = [{ ...mine[0], ...f, hits: 3, dmg: 15, timer: 9 }, ...mine.slice(1)]; beginEnemy(0); await new Promise(requestAnimationFrame);
         const parts = ['#msgTitle', '#msgStamp', '#msgSub', '#msgBody', '#msgBtn'];

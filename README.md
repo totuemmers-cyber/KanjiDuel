@@ -1,6 +1,6 @@
 # 漢字決闘 · Kanji Duel
 
-A browser-based 2D turn-based dueling game, inspired by classics like *International Karate +* and *Barbarian*, in the look of old woodblock prints. You face **five enemies**, drawn at random from forty for every run. Each one "attacks" by hurling a **kanji** — choose the right answer from three to land your blow. Answer wrong, or run out of time, and the blade falls on you.
+A browser-based 2D turn-based dueling game, inspired by classics like *International Karate +* and *Barbarian*, in the look of old woodblock prints. You face **five enemies**, drawn at random from eighty for every run. Each one "attacks" by hurling a **kanji** — choose the right answer from three to land your blow. Answer wrong, or run out of time, and the blade falls on you.
 
 **2,813 kanji from JLPT N5 to N1.** Train one level, or climb through all five. The game asks for meanings, readings and the kanji themselves, brings each back after days, and works without a connection.
 
@@ -14,7 +14,7 @@ A browser-based 2D turn-based dueling game, inspired by classics like *Internati
 - **Pause** (the ⏸ diamond, or P) also works in the middle of a question: the kanji is covered and the fuse stands still. From there you can leave for the title screen; what you learned is kept. The game pauses by itself when you switch away.
 - **After every answer** the options and the solution stay for a moment, with a **Pause** button whose fuse burns down. Leave it and the duel goes on by itself, or tap to go on at once; press Pause and everything stays, with readings and example words, until you continue.
 - **After a miss** the game shows the kanji with its readings, two example words and the kanji you mixed it up with. That stays longer, and if your time ran out it waits for you. At the end of a run you get a list of everything you missed.
-- **Background music:** eight songs, one for each N1 boss. The boss waiting at the end of your run decides which one you hear from the first duel on, and it grows with every level: more instruments, more drums, a faster tempo. It is played live from recordings of real instruments. The ♪ button below the enemy's bar mutes everything and is remembered.
+- **Background music:** sixteen songs, one for each N1 boss. The boss waiting at the end of your run decides which one you hear from the first duel on, and it grows with every level: more instruments, more drums, a faster tempo. It is played live from recordings of real instruments. The ♪ button below the enemy's bar mutes everything and is remembered.
 - **The bars:** the enemy's has one segment per hit it takes. From two right answers in a row a flame counts your streak; it burns hotter at 5 and 9, and carries on from run to run.
 - **Progress** (帳) opens your practice book: every level, every kanji still to put right, and saving.
 
@@ -36,15 +36,15 @@ After the first visit the game also starts and plays without a connection, music
 
 Fighters and places are drawn procedurally on the canvas; there are no image files. The light changes with every hit you land.
 
-You are a samurai in blue armour, with a crescent on the helmet and a long red scarf. A run is a night's journey through five places; in each waits one of eight enemies, never the same as in the run before.
+You are a samurai in blue armour, with a crescent on the helmet and a long red scarf. A run is a night's journey through five places; in each waits one of sixteen enemies, never the same as in the run before.
 
 | Level | Place | Who may be waiting |
 |-------|-------|--------------------|
-| N5 | mountain pass at sunset | 鬼 Oni · 河童 Kappa · 狸 Tanuki · 唐傘 Karakasa · 達磨 Daruma · 提灯 Chōchin-obake · 小僧 Hitotsume-kozō · 山姥 Yamauba |
-| N4 | bridge in the midnight rain | 牢人 Rōnin · 妖狐 Yōko · 忍者 Ninja · 僧兵 Sōhei · 力士 Rikishi · 濡女 Nure-onna · 雷獣 Raijū · 橋姫 Hashihime |
-| N3 | moonlit bamboo grove | 天狗 Tengu · 雪女 Yuki-onna · 化猫 Bakeneko · 蜘蛛 Kumo · 送狼 Okuri-ōkami · 木霊 Kodama · 猩々 Shōjō · 百目 Hyakume |
-| N2 | burning castle | 般若 Hannya · 骸骨 Gaikotsu · 鎌鼬 Kamaitachi · 蝦蟇 Gama · 入道 Wanyūdō · 牛鬼 Ushi-oni · 百足 Ōmukade · 武者 Ochimusha |
-| N1 | summit at sunrise | 龍王 Ryū-Ō · 雷神 Raijin · 閻魔 Enma · 死神 Shinigami · 風神 Fūjin · 玉藻 Tamamo-no-Mae · 酒呑 Shuten-dōji · 鳳凰 Hōō |
+| N5 | mountain pass at sunset | 鬼 Oni · 河童 Kappa · 狸 Tanuki · 唐傘 Karakasa · 達磨 Daruma · 提灯 Chōchin-obake · 小僧 Hitotsume-kozō · 山姥 Yamauba · 塗壁 Nurikabe · 槌子 Tsuchinoko · 小豆 Azuki-arai · 地蔵 Jizō · 木綿 Ittan-momen · 草履 Bake-zōri · 猪 Inoshishi · 茸 Kinoko |
+| N4 | bridge in the midnight rain | 牢人 Rōnin · 妖狐 Yōko · 忍者 Ninja · 僧兵 Sōhei · 力士 Rikishi · 濡女 Nure-onna · 雷獣 Raijū · 橋姫 Hashihime · 傀儡 Kugutsu · 海坊 Umibōzu · 川獺 Kawauso · 大鯰 Ōnamazu · 化蟹 Bakegani · 轆轤 Rokurokubi · 虚無 Komusō · 青鷺 Aosagibi |
+| N3 | moonlit bamboo grove | 天狗 Tengu · 雪女 Yuki-onna · 化猫 Bakeneko · 蜘蛛 Kumo · 送狼 Okuri-ōkami · 木霊 Kodama · 猩々 Shōjō · 百目 Hyakume · 月兎 Getto · 獏 Baku · 天邪 Amanojaku · 竹虎 Taketora · 輝夜 Kaguya · 釣瓶 Tsurube-otoshi · 蟷螂 Kamakiri · 琵琶 Biwa-bokuboku |
+| N2 | burning castle | 般若 Hannya · 骸骨 Gaikotsu · 鎌鼬 Kamaitachi · 蝦蟇 Gama · 入道 Wanyūdō · 牛鬼 Ushi-oni · 百足 Ōmukade · 武者 Ochimusha · 火蛾 Higa · 鬼瓦 Onigawara · 鉄鼠 Tesso · 鉄砲 Teppō · 金鯱 Shachihoko · 妖刀 Yōtō · 餓鬼 Gaki · 火消 Hikeshi |
+| N1 | summit at sunrise | 龍王 Ryū-Ō · 雷神 Raijin · 閻魔 Enma · 死神 Shinigami · 風神 Fūjin · 玉藻 Tamamo-no-Mae · 酒呑 Shuten-dōji · 鳳凰 Hōō · 須佐 Susanoo · 鵺 Nue · 天照 Amaterasu · 阿修 Ashura · 大蛇 Orochi · 麒麟 Kirin · 八咫 Yatagarasu · 乙姫 Otohime |
 
 | Level | Kanji | Hits to defeat | Timer | Damage | Look-alike answers |
 |-------|-------|----------------|-------|--------|--------------------|
@@ -70,7 +70,7 @@ You start with 100 vigor and recover +25 between victories.
 - `screens.css`, `ink.js` — the title, book, enemy, victory and defeat screens; `ink.js` draws their brushed edges.
 - `world.js` — the five places behind the duel, and their weather.
 - `fighter.js` — how fighters move and are drawn, the samurai, and the numbers of the five levels.
-- `foes/` — the forty enemies: the first three in `classics.js`, the others in two files per level (`n5.js`, `n5b.js` …).
+- `foes/` — the eighty enemies: the first three in `classics.js`, the others in six files per level (`n5.js`, `n5b.js` … `n5f.js`).
 - `music/` — `engine.js` plays the songs and explains how they are written; `songs/` holds one song per N1 boss; `bank/` the recorded instruments, packed as scripts so that they also load when the game is opened from a folder. Only the instruments of the current song are loaded.
 - `sound.js` — the sound effects.
 - `game.js` — controls and game flow.
@@ -93,4 +93,4 @@ Add an enemy with `defineFoe({ … })` in `foes/`: level, temper, texts, colours
 
 Levels, readings, example words and components come from Nihongo Explorer, whose `CONTENT-SOURCES.md` names its sources, among them KANJIDIC2 and JMdict (EDRDG, CC BY-SA 4.0) and KanjiVG (Ulrich Apel, CC BY-SA 3.0). JLPT publishes no official kanji lists; the levels are the usual approximation. 14 kanji often listed above N4 (耳, 県, 軽 …) are part of the N4 pool. N1 holds the remaining common-use (Jōyō) kanji and about 665 others that everyday words, signs and books use (噂, 鞄, 鰻 …; `n1d.js` and `n1e.js` in `tools/kanji/`). Characters used only in names, and very rare ones, are left out. Other readings and word frequencies come straight from JMdict (EDRDG, CC BY-SA 4.0).
 
-The instruments are recordings from the [Versilian Community Sample Library](https://github.com/sgossner/VCSL) and [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) by Versilian Studios, both CC0 (public domain). A Vietnamese đàn tranh stands in for the koto, a strumstick for the shamisen, a concert flute for the shakuhachi, a piccolo for the shinobue, an agogo bell for the kane, and concert, tom and large ethnic drums for the taiko. The songs were written for this game.
+The instruments are recordings from the [Versilian Community Sample Library](https://github.com/sgossner/VCSL) and [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) by Versilian Studios, both CC0 (public domain). A Vietnamese đàn tranh stands in for the koto, a strumstick for the shamisen, a concert flute for the shakuhachi, a piccolo for the shinobue, an agogo bell for the kane, and concert, tom and large ethnic drums for the taiko. A small Renaissance organ plays the shō, an oboe the hichiriki, a bowed psaltery the kokyū, sleigh bells the suzu. The songs were written for this game.

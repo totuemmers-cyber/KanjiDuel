@@ -12,15 +12,18 @@ const browser = [process.env.CHROME, "C:/Program Files/Google/Chrome/Application
 if (!out || !args.length || !browser) { console.error("usage: node tools/foe-sheet.js <out.png> [--strip] <enemy ids> | --level n3"); process.exit(1); }
 const root = path.join(__dirname, ".."), src = (f) => url.pathToFileURL(path.join(root, f)).href;
 const strip = args[0] === "--strip", level = args[0] === "--level" ? args[1] : null, ids = strip ? args.slice(1) : args;
+// only the files that are needed: the others may be half-written by someone else
+const cast = fs.readdirSync(path.join(root, "foes")).map((f) => ({ f: "foes/" + f, text: fs.readFileSync(path.join(root, "foes", f), "utf8") })).filter(({ text }) => (level ? text.includes(`level: "${level}"`) : ids.some((i) => text.includes(`id: "${i}"`))));
 const page = `<!DOCTYPE html><meta charset="utf-8"><style>body{margin:0;background:#d9774f;font:14px sans-serif;color:#fff}canvas{display:block}pre{margin:8px;color:#fff;background:#900;font-size:18px}</style><body>
 <script>
+  window.onerror = (m, f, l) => { const p = document.createElement("pre"); p.textContent = m + "  " + f.split("/").pop() + ":" + l; document.body.prepend(p); };
+</script>
+<script src="${src("fighter.js")}"></script>${cast.map(({ f }) => `<script src="${src(f)}"></script>`).join("")}
+<script>
+  // what game.js provides comes after the enemies, as in the game: none may use it while loading
   const canvas = document.createElement("canvas"), ctx = canvas.getContext("2d"); document.body.appendChild(canvas);
   let W = 0; const rand = (a, b) => (a + b) / 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), calm = () => false;
   const easeOut = (t) => 1 - Math.pow(1 - t, 3), easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2), PACE = { impact: 230 };
-  window.onerror = (m, f, l) => { const p = document.createElement("pre"); p.textContent = m + "  " + f.split("/").pop() + ":" + l; document.body.prepend(p); };
-</script>
-<script src="${src("fighter.js")}"></script>${fs.readFileSync(path.join(root, "index.html"), "utf8").match(/foes\/\w+\.js/g).map((f) => `<script src="${src(f)}"></script>`).join("")}
-<script>
   const ids = ${JSON.stringify(ids)}, foes = FOES.filter((f) => ${level ? `f.level === "${level}"` : "ids.includes(f.id)"}), strip = ${strip};
   const missing = ${level ? "[]" : "ids.filter((i) => !FOES.some((f) => f.id === i))"}; if (missing.length || !foes.length) throw new Error("unknown: " + missing);
   const cw = 290, ch = 290, cols = strip ? 6 : 7, rows = strip ? 3 : foes.length;
@@ -52,7 +55,7 @@ const page = `<!DOCTYPE html><meta charset="utf-8"><style>body{margin:0;backgrou
 </script>`;
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "foes-")), file = path.join(dir, "sheet.html");
 fs.writeFileSync(file, page);
-const count = strip ? 3 : level ? 5 : ids.length;
+const count = strip ? 3 : level ? cast.reduce((n, { text }) => n + text.split(`level: "${level}"`).length - 1, 0) : ids.length;
 try {
   execFileSync(browser, ["--headless=new", "--allow-file-access-from-files", "--user-data-dir=" + path.join(dir, "p"), "--no-first-run", "--hide-scrollbars", "--virtual-time-budget=1500",
     `--window-size=${strip ? 1740 : 2030},${count * 290}`, "--screenshot=" + path.resolve(out), url.pathToFileURL(file).href], { stdio: "ignore", timeout: 60000 });
