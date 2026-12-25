@@ -762,10 +762,13 @@ const G = {
   timeLeft: 0,
   timeMax: 0,
   timerActive: false,
+  reviewLeft: 0,         // seconds until the duel goes on by itself; 0 = it waits for the player
+  reviewMax: 0,
 };
 
 const TAP_GUARD = 400;   // ms a new screen ignores taps, so a double tap does not press two buttons
-const PACE = { impact: 230, right: 1700, lesson: 1100, fall: 1400, bow: 700 };   // ms
+/* ms. right, study: how long the answer stays after a hit and the lesson after a miss, unless paused */
+const PACE = { impact: 230, right: 3000, lesson: 1100, study: 8000, fall: 1400, bow: 700 };
 
 const player = new Fighter("L");
 let enemy = new Fighter("R");
@@ -780,6 +783,7 @@ const D = {
   quiz: byId("quiz"), kanjiChar: byId("kanjiChar"), reading: byId("reading"), answers: byId("answers"),
   lessonKanji: byId("lessonKanji"), lessonMeaning: byId("lessonMeaning"), lessonReadings: byId("lessonReadings"),
   lessonWords: byId("lessonWords"), lessonPicked: byId("lessonPicked"), lessonBtn: byId("lessonBtn"),
+  pauseBtn: byId("pauseBtn"), pauseFuse: byId("pauseFuse"), holdBtn: byId("holdBtn"), holdFuse: byId("holdFuse"), holdText: byId("holdText"),
   playerHp: byId("playerHp"), enemyHp: byId("enemyHp"), enemyLabel: byId("enemyLabel"),
   timerSpark: byId("timerSpark"), kanjiCopy: byId("kanjiCopy"),
   roundBanner: byId("roundBanner"), hud: byId("hud"), playerTag: byId("playerTag"), enemyTag: byId("enemyTag"),
@@ -902,6 +906,7 @@ function startGame() {
   Audio0.music.start();
   G.run++;
   G.timerActive = false;
+  G.reviewLeft = 0;
   G.playerHp = G.playerMaxHp;
   G.streak = 0;
   G.asked = 0; G.right = 0;
@@ -995,7 +1000,7 @@ function onAnswer(picked) {
   const correct = picked === target;
   G.answered = true;
   G.timerActive = false;
-  G.scene = "resolving";
+  enter("resolving");
   D.quiz.classList.add("done");        // the talisman rises, the way is clear for the blow
   if (picked) Audio0.select();
   [...D.answers.children].forEach((b) => {
@@ -1033,11 +1038,7 @@ function resolveCorrect(target) {
     updateHpBars();
     showFlash(G.enemyHits <= 0 ? "撃破！" : "命中！", "R", "#8ff0b4");
   });
-  later(PACE.right, () => {
-    D.quiz.classList.add("hidden");
-    if (G.enemyHits <= 0) enemyDefeated();
-    else startRound();
-  });
+  startReview(PACE.right);
 }
 
 function resolveWrong(target, picked) {
@@ -1053,27 +1054,56 @@ function resolveWrong(target, picked) {
     updateHpBars();
     showFlash(picked ? "被弾！" : "時間切れ", "L", "#ff9a8f");
   });
-  later(PACE.lesson, () => showLesson(target, picked));
+  later(PACE.lesson, () => {
+    showLesson(target, picked);
+    if (picked) { startReview(PACE.study); showHold(); }     // time ran out: nobody may be there, so it waits
+  });
 }
 
-/* After a miss the duel waits: the kanji with its readings and words, until the player goes on. */
+/* ---- review: the answer stays for a moment, then the duel goes on; Pause keeps it ---- */
+function startReview(ms) { G.reviewLeft = G.reviewMax = ms / 1000; }
+function pauseReview() {
+  if (!G.reviewLeft || !ready()) return;
+  G.reviewLeft = 0;
+  if (G.scene === "resolving") showLesson(G.current, G.current);
+  else { enter("lesson"); showHold(); D.lessonBtn.focus({ preventScroll: true }); }
+  say("Paused.");
+}
+/* the Pause button in the lesson: burning down, or pressed */
+function showHold() {
+  const running = G.reviewLeft > 0;
+  D.holdBtn.disabled = !running;
+  D.holdText.textContent = running ? "PAUSE" : "PAUSED";
+  D.quiz.classList.toggle("running", running);
+}
+/* on to the next kanji, or to the end of this fight */
+function goOn() {
+  G.reviewLeft = 0;
+  enter("resolving");
+  D.quiz.classList.add("hidden");
+  if (G.playerHp <= 0) gameOver();
+  else if (G.enemyHits <= 0) enemyDefeated();
+  else startRound();
+}
+
+/* The kanji with its readings and words: after a miss, and when the player pauses. */
 function showLesson(target, picked) {
   enter("lesson");
   D.lessonKanji.textContent = target.k;
   D.lessonMeaning.textContent = target.m;
   fill(D.lessonReadings, ...readingNodes(target));
   fill(D.lessonWords, ...target.w.map(wordNode));
-  if (picked) fill(D.lessonPicked, en("You chose "), node("b", "", picked.m), en(" — that is "), ja(picked.k, "pickedKanji"));
+  D.lessonPicked.classList.toggle("good", picked === target);
+  if (picked === target) fill(D.lessonPicked, en("You were right."));
+  else if (picked) fill(D.lessonPicked, en("You chose "), node("b", "", picked.m), en(" — that is "), ja(picked.k, "pickedKanji"));
   else fill(D.lessonPicked, en("Time ran out."));
   D.quiz.classList.add("teaching");
-  say(`${picked ? "Wrong" : "Time ran out"}. ${target.k}, ${readingText(target)}, means ${target.m}.`);
+  showHold();
+  say(`${picked === target ? "Right" : picked ? "Wrong" : "Time ran out"}. ${target.k}, ${readingText(target)}, means ${target.m}.`);
   D.lessonBtn.focus({ preventScroll: true });
 }
 function endLesson() {
-  if (G.scene !== "lesson" || !ready()) return;
-  D.quiz.classList.add("hidden");
-  if (G.playerHp <= 0) gameOver();
-  else startRound();
+  if (G.scene === "lesson" && ready()) goOn();
 }
 
 function enemyDefeated() {
@@ -1142,9 +1172,12 @@ function onMessageButton() {
 }
 D.startBtn.addEventListener("click", onStart);
 D.msgBtn.addEventListener("click", onMessageButton);
-// a lesson ends with a tap anywhere, its Continue button included
+D.pauseBtn.addEventListener("click", pauseReview);
+D.holdBtn.addEventListener("click", pauseReview);
+// a paused lesson ends with a tap anywhere; while the fuse burns only with Continue, as a tap may have meant Pause
 D.app.addEventListener("click", (e) => {
-  if (!(e.target && e.target.closest && e.target.closest("#muteBtn"))) endLesson();
+  const on = (id) => !!(e.target && e.target.closest && e.target.closest(id));
+  if (on("#lessonBtn") || (!G.reviewLeft && !on("#muteBtn") && !on("#holdBtn"))) endLesson();
 });
 
 function showMuted() {
@@ -1158,17 +1191,20 @@ D.muteBtn.addEventListener("click", () => {
   showMuted();
 });
 
-/* 1–3 answer; Enter or Space goes on */
+/* 1–3 answer; P pauses; Enter or Space goes on */
 document.addEventListener("keydown", (e) => {
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
   if (G.scene === "duel" && /^[1-3]$/.test(e.key)) {
     const b = D.answers.children[Number(e.key) - 1];
     if (b) onAnswer(b.kanji);
+  } else if (/^p$/i.test(e.key)) {
+    if (G.reviewLeft) pauseReview(); else endLesson();
   } else if (e.key === "Enter" || e.key === " ") {
     if (e.target && e.target.tagName === "BUTTON") return;    // the focused button handles it itself
     e.preventDefault();
     if (G.scene === "title") onStart();
     else if (G.scene === "lesson") endLesson();
+    else if (G.reviewLeft) { if (ready()) goOn(); }
     else onMessageButton();
   }
 });
@@ -1193,6 +1229,12 @@ function loop(now) {
     D.timerArc.style.stroke = frac > 0.5 ? "#ffd27a" : frac > 0.25 ? "#ff9a3d" : "#ff4a2e";
     D.quiz.classList.toggle("hurry", frac <= 0.25);
     if (G.timeLeft <= 0) timeout();
+  }
+
+  if (G.reviewLeft) {
+    G.reviewLeft = Math.max(0, G.reviewLeft - dt);
+    (G.scene === "lesson" ? D.holdFuse : D.pauseFuse).style.transform = `scaleX(${G.reviewLeft / G.reviewMax})`;
+    if (!G.reviewLeft) goOn();
   }
 
   if (!calm()) updatePetals(dt);

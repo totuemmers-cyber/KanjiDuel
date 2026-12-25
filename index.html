@@ -296,6 +296,29 @@
   }
 
   /* after a right answer: readings, meaning, a word, on a strip of the same paper */
+  .strip{position:relative; width:100%; display:flex; justify-content:center;}
+  #quiz.teaching .strip{display:none;}
+
+  /* Pause: a gold slab where the talisman hung; the fuse shows how long the answer stays */
+  .pause{
+    position:relative; display:flex; align-items:center; justify-content:center; gap:.5em; min-height:46px; padding:.55em 1.2em .75em; overflow:hidden;
+    font-family:inherit; line-height:1.1; font-weight:700; font-size:clamp(17px,2.9vh,24px); letter-spacing:.1em; white-space:nowrap;
+    color:var(--q-ink); background:linear-gradient(180deg,#ffe08a,#e9ab36); border:3px solid var(--q-lacquer); border-radius:4px;
+    box-shadow:0 0 0 1.5px #ffe6a8, 0 8px 20px rgba(0,0,0,.5); transform:skewX(-9deg); cursor:pointer; pointer-events:auto;
+  }
+  .pause > svg, .pause > span{transform:skewX(9deg);}
+  .pause > svg{width:.85em; height:.85em; fill:currentColor; flex:none;}
+  .pause .fuse{position:absolute; left:0; bottom:0; width:100%; height:6px; background:var(--q-verm); transform-origin:0 50%;}
+  .pause:active{translate:0 4px;}
+  #pauseBtn{position:absolute; left:50%; bottom:calc(100% + 1.5vh + var(--cw)*.57); margin-bottom:-28px; translate:-50% 0; visibility:hidden;}
+  #pauseBtn:active{translate:-50% 4px;}
+  #quiz.won #pauseBtn{visibility:visible; animation:offer .22s .32s ease-out both;}
+  @keyframes offer{0%{opacity:0; scale:.7;}100%{opacity:1; scale:1;}}
+  .lessonBtns{display:flex; flex-direction:column; align-items:stretch; gap:14px;}
+  .lessonBtns .pause{font-size:clamp(15px,2.3vh,20px);}
+  .pause:disabled{background:#d8c8a4; color:#5d4f3c; border-color:#8d7a5c; box-shadow:none; cursor:default;}
+  .pause:disabled .fuse{display:none;}
+
   .reading{
     min-height:2.1em; max-width:100%; padding:.25em 1.3em; text-align:center; position:relative;
     background:linear-gradient(180deg,#fffaf0,#f7f0e1); color:var(--q-ink); border-left:7px solid var(--q-jade); border-right:7px solid var(--q-jade);
@@ -312,14 +335,15 @@
   /* after a miss: the lesson takes the card's place until the player goes on */
   #lesson{display:none;}
   #quiz.teaching #lesson{
-    position:relative; display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:1.4vh 30px; width:100%; cursor:pointer;
+    position:relative; display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:1.4vh 30px; width:100%;
     background:linear-gradient(180deg,#fffaf0,#efe4cc); color:var(--q-ink);
     border:9px solid var(--q-lacquer); border-radius:4px; padding:1.8vh 26px 1.8vh 20px;
     box-shadow:0 0 0 1.5px #8a6a38, 0 16px 34px rgba(0,0,0,.55);
     animation:open .26s cubic-bezier(.1,.8,.2,1) both;
   }
+  #quiz.teaching:not(.running) #lesson{cursor:pointer;}
   @keyframes open{0%{clip-path:inset(-10px 42% -60px);}100%{clip-path:inset(-10px -10px -60px);}}
-  #quiz.teaching #kanjiCard, #quiz.teaching .reading{display:none;}
+  #quiz.teaching #kanjiCard{display:none;}
   /* the kanji on squared practice paper */
   #lessonKanji{
     font-size:min(18vh,132px); line-height:1; font-weight:700; padding:.09em; border:2px solid var(--q-verm);
@@ -334,6 +358,7 @@
   #lessonWords .word{font-weight:700; margin-right:.6em;}
   #lessonWords .kana{color:#9c2114; margin-right:.6em;}
   #lessonPicked{font-size:.9em; padding-left:.7em; border-left:5px solid #9c2114;}
+  #lessonPicked.good{border-left-color:var(--q-jade);}
   .pickedKanji{font-size:1.4em; font-weight:700; line-height:1;}
   #lessonBtn{
     padding:1.8vh 24px; font-size:clamp(15px,2.3vh,20px); letter-spacing:.1em; white-space:nowrap; transform:skewX(-9deg);
@@ -380,6 +405,8 @@
     .btn{padding:1.6vh 40px; font-size:18px;}
     #quiz.teaching #lesson{padding:1.6vh 18px; gap:1vh 18px;}
     #lessonKanji{font-size:78px;}
+    .lessonBtns{gap:10px;}
+    #pauseBtn{bottom:calc(100% + 1.2vh + var(--cw)*.45); margin-bottom:-24px;}
     #quiz{gap:1.2vh; --cw:25vh;}
     #quiz.done #kanjiCard{translate:0 calc(var(--cw)*-.9);}
     .answer{min-height:46px; padding:1.2vh 10px; font-size:19px;}
@@ -400,7 +427,12 @@
     .mark{right:0; top:-14px;}
     #quiz.teaching #lesson{grid-template-columns:auto 1fr; padding:1.6vh 18px; gap:1.2vh 18px;}
     #lessonKanji{font-size:min(12vh,96px);}
-    #lessonBtn{grid-column:1 / -1; justify-self:center;}
+    .lessonBtns{grid-column:1 / -1; justify-self:center; flex-direction:row; gap:18px;}
+    #lessonBtn, .lessonBtns .pause{padding-left:14px; padding-right:14px; font-size:15px;}
+    /* no room above the readings: the card moves aside for the button */
+    #quiz.won #kanjiCard{translate:calc(var(--cw)*-.44) 0;}
+    #kanjiCard{transition:scale .15s ease-out, translate .15s ease-out;}
+    #pauseBtn{left:calc(50% + var(--cw)*.54); bottom:calc(100% + 1.5vh + var(--cw)*.46); font-size:17px; padding-left:14px; padding-right:14px;}
     .btn{letter-spacing:.16em;}
   }
 
@@ -413,7 +445,7 @@
     @keyframes popCalm{0%,80%{opacity:1; transform:translate(-50%,-50%);}100%{opacity:0; transform:translate(-50%,-50%);}}
   }
 </style>
-<link rel="stylesheet" href="screens.css?v=3" />
+<link rel="stylesheet" href="screens.css?v=4" />
 </head>
 <body>
 <div id="app">
@@ -499,7 +531,10 @@
       </svg>
       <div class="cut"></div>
     </div>
-    <div class="reading" id="reading"></div>
+    <div class="strip">
+      <button class="pause" id="pauseBtn" type="button" aria-label="Pause"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 1h5v18H3zM12 1h5v18h-5z"/></svg><span lang="ja">待</span><span>PAUSE</span><i class="fuse" id="pauseFuse"></i></button>
+      <div class="reading" id="reading"></div>
+    </div>
     <div id="lesson">
       <div id="lessonKanji" lang="ja"></div>
       <div class="lessonText">
@@ -508,7 +543,10 @@
         <ul id="lessonWords"></ul>
         <div id="lessonPicked"></div>
       </div>
-      <button class="btn" id="lessonBtn" type="button"><span lang="ja">続</span> · CONTINUE</button>
+      <div class="lessonBtns">
+        <button class="pause" id="holdBtn" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 1h5v18H3zM12 1h5v18h-5z"/></svg><span id="holdText">PAUSE</span><i class="fuse" id="holdFuse"></i></button>
+        <button class="btn" id="lessonBtn" type="button"><span lang="ja">続</span> · CONTINUE</button>
+      </div>
     </div>
     <div class="answers" id="answers"></div>
   </div>
@@ -557,10 +595,10 @@
 </div>
 
 <!-- Raise the number with every release, so no browser mixes old and new files. -->
-<script src="kanji.js?v=3"></script>
-<script src="learn.js?v=3"></script>
-<script src="world.js?v=3"></script>
-<script src="ink.js?v=3"></script>
-<script src="game.js?v=3"></script>
+<script src="kanji.js?v=4"></script>
+<script src="learn.js?v=4"></script>
+<script src="world.js?v=4"></script>
+<script src="ink.js?v=4"></script>
+<script src="game.js?v=4"></script>
 </body>
 </html>

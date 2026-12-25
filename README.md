@@ -9,8 +9,9 @@ A browser-based 2D turn-based dueling game, inspired by classics like *Internati
 ## Playing
 
 - Made for **Safari on iPad in landscape**; phones, upright screens, iPad Split View and computers work too.
-- Tap an answer to strike, or press **1–3**. **Enter** or **Space** goes on. A fuse burning around the kanji is your timer.
-- **After a miss** the duel waits and shows the kanji with its readings, two example words and the kanji you mixed it up with. At the end of a run you get a list of everything you missed.
+- Tap an answer to strike, or press **1–3**. **Enter** or **Space** goes on, **P** pauses. A fuse burning around the kanji is your timer.
+- **After every answer** the options and the solution stay for a moment, with a **Pause** button whose fuse burns down. Leave it and the duel goes on by itself; press it and everything stays, with readings and example words, until you continue.
+- **After a miss** the game shows the kanji with its readings, two example words and the kanji you mixed it up with. That stays longer, and if your time ran out it waits for you. At the end of a run you get a list of everything you missed.
 - **Background music** (a looping hirajoshi-scale koto line over a taiko pulse) is synthesised live in the browser — no audio files — and intensifies with each enemy. The ♪ button below the enemy's bar mutes everything and is remembered.
 - **The bars:** the enemy's has one segment per hit it takes. From two right answers in a row a flame counts your streak; it burns hotter at 5 and 9.
 

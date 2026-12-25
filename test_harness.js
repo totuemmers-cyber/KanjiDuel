@@ -250,10 +250,30 @@ test("a right answer shows reading, meaning and a word", (ok, is) => {
   ok(p.D.answers.children.every((b) => mark(b) === (b.kanji === x ? "right" : "") && b.disabled), "marks");
   p.wait(p.PACE.right); is(p.G.scene, "duel", "goes on by itself"); is(p.D.reading.textContent, "", "cleared for the next kanji");
 });
-test("a miss waits with a lesson until the player goes on", (ok, is) => {
+test("Pause keeps the answer after a hit, until the player goes on", (ok, is) => {
+  const p = makePage(); p.begin(); const x = p.G.current; p.click(p.button(true));
+  p.wait(100); p.click(p.D.pauseBtn); is(p.G.scene, "resolving", "a tap in the same moment as the answer");
+  p.wait(1400); p.click(p.D.pauseBtn); p.wait(60000);
+  is(p.G.scene, "lesson", "a minute later"); is(p.D.lessonKanji.textContent, x.k, "kanji"); is(p.G.enemyHits, 2, "the blow counted once");
+  is(p.D.answers.children.length, 3, "the options are still there"); ok(p.D.lessonPicked.textContent.includes("right"), "says it was right");
+  is(p.D.holdBtn.disabled, true, "Pause is pressed"); p.goOn(); is(p.G.scene, "duel", "after Continue"); ok(p.G.current !== x, "a different kanji");
+  p.right(); p.click(p.button(true)); p.wait(1500); is(p.G.enemyHits, 0, "last hit"); p.click(p.D.pauseBtn); p.wait(9000);
+  is(p.enemy.state, "idle", "the beaten enemy waits too"); p.goOn(); p.click(p.D.app); p.wait(100);
+  is(p.enemy.state, "defeat", "then falls"); ok(p.enemy.t > 0.5, "a second tap does not make it fall again"); p.wait(3000);
+  is(p.G.scene, "intro", "then the next enemy"); is(p.G.enemyIndex, 1, "one enemy further, not two");
+});
+test("a lesson goes on by itself, unless it is paused or time ran out", (ok, is) => {
+  const p = makePage(); p.begin(); p.wrong(); is(p.D.holdBtn.disabled, false, "Pause is offered");
+  p.click(p.D.quiz); is(p.G.scene, "lesson", "a tap beside the buttons does not end it");
+  p.wait(p.PACE.study - 700); is(p.G.scene, "lesson", "just before"); p.wait(400); is(p.G.scene, "duel", "after its time"); p.wait(500);
+  p.wrong(); p.click(p.D.holdBtn); is(p.G.scene, "lesson", "paused"); p.wait(60000); is(p.G.scene, "lesson", "a minute later");
+  p.click(p.D.quiz); is(p.G.scene, "duel", "a tap anywhere goes on");
+  p.wait(9000 + 60000); is(p.G.scene, "lesson", "nobody there: waits after the first missed countdown"); is(p.G.playerHp, 100 - 3 * 18, "vigor");
+});
+test("a miss shows a lesson", (ok, is) => {
   const p = makePage(); p.begin(); const x = p.G.current, b = p.button(false);
   p.click(b); is(mark(b), "wrong", "chosen answer"); is(mark(p.button(true)), "right", "right answer");
-  p.wait(60000); is(p.G.scene, "lesson", "a minute later"); is(p.G.playerHp, 82, "vigor");
+  p.wait(2000); is(p.G.scene, "lesson", "scene"); is(p.G.playerHp, 82, "vigor");
   ok(p.D.quiz.classList.contains("teaching"), "lesson is visible");
   is(p.D.lessonKanji.textContent, x.k, "kanji"); is(p.D.lessonMeaning.textContent, x.m, "meaning");
   ok(x.w.every((w) => w.every((s) => p.D.lessonWords.textContent.includes(s))), "example words");
@@ -280,7 +300,7 @@ test("the best streak is kept, also after a miss, a defeat and a reload", (ok, i
 });
 
 /* --- controls --- */
-test("keys: 1–3 answer, Space and Enter go on but never restart a duel", (ok, is) => {
+test("keys: 1–3 answer, P pauses, Space and Enter go on but never restart a duel", (ok, is) => {
   const p = makePage(); p.key("Enter"); p.wait(500); is(p.G.scene, "intro", "Enter on the title");
   p.key(" "); p.wait(500); is(p.G.scene, "duel", "Space on the intro");
   p.right(); const run = p.G.run, hits = p.G.enemyHits;
@@ -288,6 +308,9 @@ test("keys: 1–3 answer, Space and Enter go on but never restart a duel", (ok, 
   is(p.G.scene, "duel", "Space and Enter in a duel"); is(p.G.run, run, "same run"); is(p.G.enemyHits, hits, "enemy hits");
   p.key(String(p.D.answers.children.indexOf(p.button(false)) + 1)); is(p.G.scene, "resolving", "number key answers");
   p.wait(2000); p.key("Enter"); is(p.G.scene, "duel", "Enter ends the lesson");
+  p.wait(500); p.click(p.button(true)); p.wait(600); p.key("p"); is(p.G.scene, "lesson", "P pauses"); p.wait(20000); p.key("p"); is(p.G.scene, "duel", "P again goes on");
+  p.wait(500); p.click(p.button(false)); p.wait(1700); p.key("P"); p.wait(20000); is(p.G.scene, "lesson", "P in a lesson"); p.key("Enter");
+  p.wait(500); p.click(p.button(true)); p.wait(600); p.key("Enter"); is(p.enemy.state, "defeat", "Enter skips the wait, here after the last hit");
 });
 test("a double tap does not press through to the next screen", (ok, is) => {
   const p = makePage(); p.click(p.D.startBtn); p.click(p.D.msgBtn); is(p.G.scene, "intro", "second tap on Begin");

@@ -127,8 +127,14 @@ async function main() {
       const c = box("#kanjiCard"); return over(c, box("#roundBanner")) || !(c.b < GROUND - 75 * FIGHTER_SCALE || c.t > GROUND - 15);
     }).map((t) => t.k).join("")`);
     if (tight) bad.push("no room for the readings of " + tight);
+    await want("Pause cut off or on top of something", "inside('#pauseBtn') && hits('#pauseBtn') && box('#pauseBtn').b - box('#pauseBtn').t >= 44 && !['#kanjiCard','#reading','#answers','#flash','#muteBtn'].some((s) => over(box('#pauseBtn'), box(s)))");
+    await want("Pause covers a fighter", "box('#pauseBtn').t > GROUND || [.27, .73].every((x) => Math.abs(W * x - W / 2) - 40 * FIGHTER_SCALE > (box('#pauseBtn').r - box('#pauseBtn').l) / 2)");
+    await p.click("#pauseBtn"); await sleep(3300);
+    await want("the paused answer is not all there", "G.scene === 'lesson' && inside('#lesson') && inside('#lessonBtn') && !over(box('#lesson'), box('#answers')) && [1,2,3].every((n) => inside(`.answer:nth-child(${n})`))");
+    await p.shot(name + "-3c-paused");
+    await p.click("#lessonBtn");
     await p.answer(false); await p.until("G.scene==='lesson'"); await sleep(500);
-    await want("lesson cut off", "inside('#lesson') && inside('#lessonBtn') && hits('#lessonBtn')");
+    await want("lesson cut off", "inside('#lesson') && inside('#lessonBtn') && hits('#lessonBtn') && inside('#holdBtn') && hits('#holdBtn') && !over(box('#holdBtn'), box('#lessonBtn'))");
     await want("lesson overlaps the answers", "!over(box('#lesson'), box('#answers'))");
     await p.shot(name + "-4-lesson");
     // the longest end screen: many missed kanji
