@@ -14,7 +14,7 @@ const code = scripts.map(read).join("\n");
 
 const game = new Function("window", "document", "performance", "requestAnimationFrame", "setTimeout", "setInterval", "clearInterval", "Math",
   code + `;return {G, D, World, KANJI, FOES, LEVELS, TEMPER, POSES, BUILDS, CLOSE_MEANINGS, Progress, Picker, Audio0, Fighter, player, get enemy() { return enemy; },
-    buildAnswers, sameMeaning, looksAlike, PACE, TAP_GUARD, startGame};`);
+    buildAnswers, sameMeaning, looksAlike, PACE, TAP_GUARD, startGame, Music, SONGS, SoundBank};`);
 
 /* ---------------- Stand-in page ---------------- */
 function makePage({ storage = {}, blocked = false, seed = 1, record = false } = {}) {
@@ -56,17 +56,21 @@ function makePage({ storage = {}, blocked = false, seed = 1, record = false } = 
     },
   });
   class AudioStub {
-    constructor() { this.state = "running"; this.currentTime = 0; this.sampleRate = 100; this.destination = {}; AudioStub.last = this; }
+    constructor() { this.state = "running"; this.currentTime = 0; this.sampleRate = 100; this.destination = {}; this.started = []; AudioStub.last = this; }
     resume() { this.state = "running"; } suspend() { this.state = "suspended"; }
     node() {
-      const param = () => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime() {} });
-      return { gain: param(), frequency: param(), connect: (x) => x, start() {}, stop() {} };
+      const param = () => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime(v) { this.value = v; }, cancelScheduledValues() {} });
+      const n = { connect: (x) => x, disconnect() {}, start: (t) => this.started.push(t), stop() {} };
+      for (const p of ["gain", "frequency", "playbackRate", "pan", "threshold", "knee", "ratio", "attack", "release"]) n[p] = param();
+      return n;
     }
     createOscillator() { return this.node(); } createGain() { return this.node(); } createBiquadFilter() { return this.node(); }
+    createConvolver() { return this.node(); } createDynamicsCompressor() { return this.node(); } createStereoPanner() { return this.node(); }
     createBufferSource() { return this.node(); } createBuffer(c, n) { return { getChannelData: () => new Float32Array(n) }; }
   }
   const localStorage = { getItem: (k) => (k in storage ? storage[k] : null), setItem: (k, v) => { storage[k] = String(v); } };
   const win = { innerWidth: 1180, innerHeight: 820, devicePixelRatio: 2, addEventListener() {}, AudioContext: AudioStub,
+    OfflineAudioContext: class { decodeAudioData(b, done) { done({ duration: 3, sampleRate: 100, getChannelData: () => new Float32Array(300).fill(0.5) }); } },
     get localStorage() { if (blocked) throw new Error("SecurityError"); return localStorage; } };
   let s = seed;                                      // repeatable randomness
   const math = Object.create(Math, { random: { value: () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; } } });
@@ -370,14 +374,11 @@ test("mute works, is remembered and is announced", (ok, is) => {
   const q = makePage({ storage: p.storage }); is(q.Audio0.muted, true, "after a reload"); q.click(q.D.muteBtn); is(q.Audio0.muted, false, "unmuted");
   p.wrong(); p.click(p.D.muteBtn); is(p.G.scene, "lesson", "muting does not skip the lesson");
 });
-test("sound comes back after an interruption and does not pile up", (ok, is) => {
+test("sound comes back after an interruption", (ok, is) => {
   const p = makePage(); p.begin(); const ac = p.audio();
   for (const state of ["suspended", "interrupted"]) { ac.state = state; p.fire(p.D.quiz, "pointerup"); is(ac.state, "running", `tap while ${state}`); }
   p.doc.hidden = true; p.fire(p.doc, "visibilitychange"); is(ac.state, "suspended", "page hidden");
   p.doc.hidden = false; p.fire(p.doc, "visibilitychange"); is(ac.state, "running", "page visible again");
-  const m = p.Audio0.music; let notes = 0; m.schedule = () => notes++;
-  m.tick(); notes = 0; ac.currentTime += 5; m.tick(); ok(notes <= 1, `${notes} notes at once after a 5 second stall`);
-  notes = 0; for (let i = 0; i < 100; i++) { ac.currentTime += 0.1; m.tick(); } ok(notes > 25 && notes < 30, `${notes} notes in 10 seconds`);
 });
 
 /* --- drawing --- */
@@ -416,5 +417,45 @@ test("the bars show one segment per hit, the flame counts the streak", (ok, is) 
   is(p.D.flash.style.left, "27%", "the word stands above the one who was hit");
 });
 
+/* --- music --- */
+test("every N1 boss has a song that grows from N5 to N1", (ok, is) => {
+  const { Music, SONGS, FOES } = makePage();
+  for (const { id } of FOES.filter((f) => f.level === "n1")) {
+    if (!SONGS[id]) { ok(false, `no song for ${id}`); continue; }
+    let before = { bpm: 0, busy: 0 };
+    for (let l = 0; l < 5; l++) {
+      const passes = [0, 1, 2, 3].map((p) => Music.compose(id, l, p)), sec = passes.reduce((t, s) => t + s.beats * 60 / s.bpm, 0);
+      const now = { bpm: passes[0].bpm, busy: passes.reduce((t, s) => t + s.events.length, 0) / sec };
+      ok(passes.every((s) => s.beats * 60 / s.bpm > 30 && s.beats * 60 / s.bpm < 90), `${id} ${l}: loop too short or too long`);
+      ok(now.bpm >= before.bpm, `${id} ${l}: slower than the level before`); ok(now.busy > before.busy, `${id} ${l}: no more notes than the level before`);
+      for (const i of Music.instruments(id, l)) ok(fs.existsSync(path.join(__dirname, `music/bank/${i}.js`)), `${id} ${l}: no recording of ${i}`);
+      before = now;
+    }
+  }
+});
+async function musicPlays() {
+  const problems = [], ok = (c, what) => { if (!c) problems.push(what); }, settle = () => new Promise((r) => setImmediate(r));
+  const p = makePage(), { Music, SoundBank } = p, boss = p.G.lineup[4].id;
+  for (const l of [0, 1, 2, 3, 4]) for (const i of Music.instruments(boss, l)) new Function("SoundBank", read(`music/bank/${i}.js`))(SoundBank);
+  for (const b of Object.values(SoundBank)) b.notes.forEach((n) => (n.d = ""));
+  p.begin(); for (let i = 0; i < 40; i++) await settle();
+  const ac = p.audio(), run = (sec, step = 0.05) => { const from = ac.started.length; for (let t = 0; t < sec; t += step) { ac.currentTime += step; Music.tick(); } return ac.started.length - from; };
+  ok(Music.playing() && Music.playing().id === boss, `the song of ${boss} should play, not ${JSON.stringify(Music.playing())}`);
+  ok(run(20) > 5, "no notes in 20 seconds");
+  ok(ac.started.every((t) => Number.isFinite(t)), "a note without a time");
+  let from = ac.started.length; ac.currentTime += 60; Music.tick(); ok(ac.started.length - from < 25, `${ac.started.length - from} notes at once after a stall`);
+  p.beatEnemy(); run(9); ok(Music.playing().level === 1, "the second enemy brings the second level");
+  Music.level(4); run(0.2); ok(Music.playing().level === 1, "the level changes at a bar line, not at once"); run(6); ok(Music.playing().level === 4, "level 4 reached");
+  run(200, 0.2); ok(Music.playing().pass >= 1, "the loop goes round");
+  p.click(p.D.muteBtn); ok(run(10) === 0, "notes although muted"); p.click(p.D.muteBtn); ok(run(10) > 5, "no notes after unmuting");
+  while (p.G.scene !== "gameover") { p.wrong(); if (p.G.scene === "lesson") p.goOn(); }
+  ok(!Music.playing() && run(5) === 0, "the music ends with the duel");
+  p.wait(4000); p.click(p.D.msgBtn); for (let i = 0; i < 40; i++) await settle();
+  ok(Music.playing() && Music.playing().id === p.G.lineup[4].id && Music.playing().level === 0, "the next run starts with the song of its own boss");
+  test("the music follows the run, bar lines, mute and defeat", (o) => problems.forEach((x) => o(false, x)));
+}
+
+musicPlays().catch((e) => test("the music follows the run, bar lines, mute and defeat", () => { throw e; })).then(() => {
 console.log(failed ? `\n*** ${failed} FAILED, ${passed} passed ***` : `\nALL ${passed} TESTS PASSED`);
 process.exitCode = failed ? 1 : 0;
+});

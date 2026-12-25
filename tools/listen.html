@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>KanjiDuel · Listening room</title>
+<base href="../">
+<style>
+  body { margin: 0; padding: 32px; background: #14100e; color: #efe6d6; font: 17px/1.5 Georgia, serif; }
+  h1 { font-size: 26px; margin: 0 0 4px; } p { margin: 0 0 24px; color: #b9ab95; }
+  .song { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; } .song b { width: 270px; font-weight: normal; font-size: 20px; }
+  button { font: inherit; min-width: 58px; min-height: 44px; color: inherit; background: #2a211c; border: 1px solid #5a4839; border-radius: 4px; cursor: pointer; }
+  button.on { background: #b3352a; border-color: #b3352a; }
+</style>
+<h1>Listening room</h1><p>Within a song the level changes at the next bar line, as in the game. The first tap on a song loads its instruments.</p>
+<div id="songs"></div><button id="stop">Stop</button> <span id="now"></span>
+<script src="music/engine.js"></script><script src="music/songs/dragon.js"></script><script src="music/songs/raijin.js"></script><script src="music/songs/enma.js"></script><script src="music/songs/shinigami.js"></script>
+<script>
+  let ac = null, song = null, level = 0;
+  const box = document.getElementById("songs"), buttons = [];
+  for (const id of Object.keys(SONGS)) {
+    const row = document.createElement("div"), name = document.createElement("b"); row.className = "song"; name.textContent = SONGS[id].title; row.append(name);
+    for (let l = 0; l < 5; l++) {
+      const b = document.createElement("button"); b.textContent = "N" + (5 - l); buttons.push([b, id, l]); row.append(b);
+      b.onclick = () => { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); if (song !== id) Music.start(ac, id); song = id; Music.level(level = l); };
+    }
+    box.append(row);
+  }
+  document.getElementById("stop").onclick = () => { Music.stop(1); song = null; };
+  setInterval(() => {
+    const p = Music.playing(); for (const [b, id, l] of buttons) b.classList.toggle("on", !!p && p.id === id && p.level === l);
+    document.getElementById("now").textContent = !song ? "" : !p ? "loading …" : p.level !== level ? "changes at the bar line …" : "round " + (p.pass + 1);
+  }, 100);
+</script>
+</html>

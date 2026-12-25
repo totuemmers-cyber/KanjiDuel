@@ -205,6 +205,24 @@ async function main() {
     await p.begin(); check("plays with blocked storage", await p.eval("G.scene==='duel'"));
   });
 
+  jobs.push(async () => {
+    // listen in on everything that reaches the speakers
+    const p = await open(1180, 820, { before: `const join = AudioNode.prototype.connect; AudioNode.prototype.connect = function (to, ...a) {
+      if (to === this.context.destination && this.context instanceof AudioContext) { if (!window.ear) { window.ear = this.context.createAnalyser(); ear.fftSize = 32768; } join.call(this, ear); } return join.call(this, to, ...a); };
+      window.loud = () => { const x = new Float32Array(ear.fftSize); ear.getFloatTimeDomainData(x); return Math.sqrt(x.reduce((t, v) => t + v * v, 0) / x.length); };` });
+    const boss = await p.eval("G.lineup[4].id"); await p.begin();
+    await p.until("Music.playing()"); check("the song of the run's boss plays", await p.eval(`Music.playing().id === ${JSON.stringify(boss)}`));
+    const bad = [];
+    for (const id of await p.eval("FOES.filter((f) => f.level === 'n1').map((f) => f.id)")) {
+      await p.eval(`Music.start(Audio0.ctx, ${JSON.stringify(id)}); Music.level(4)`);
+      await p.until("Music.playing() && Music.instruments(Music.playing().id, 4).every((n) => Music.sounds[n])", 20000);
+      if (!(await p.eval(`[0,1,2,3,4].every((l) => Music.instruments(${JSON.stringify(id)}, l).every((n) => Music.sounds[n]))`))) bad.push(id + " lacks an instrument");
+      await p.until("Music.playing().level === 4 && loud() > 0.02", 12000).catch(() => bad.push(id + " is silent"));
+    }
+    check("every song loads its instruments and is heard", !bad.length, bad.join(", "));
+    await p.click("#muteBtn"); await sleep(1200); check("mute silences the music", await p.eval("loud() < 0.0005"));
+  });
+
   // a few pages at a time: enough to be quick, few enough to keep the clocks honest
   const queue = jobs.slice();
   await Promise.all(Array.from({ length: 6 }, async () => {
