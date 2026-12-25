@@ -14,9 +14,10 @@ const out = opt("--out"), passes = Number(opt("--passes") || 1), wav = flag("--w
 const root = path.join(__dirname, ".."), songDir = path.join(root, "music/songs");
 const files = fs.readdirSync(songDir).filter((f) => f.endsWith(".js"));
 const which = args[0] && args[0] !== "all" ? [args[0]] : files.map((f) => f.slice(0, -3));
-const levels = args[1] && args[1] !== "all" ? [Number(args[1])] : [0, 1, 2, 3, 4];
+let levels = args[1] && args[1] !== "all" ? [Number(args[1])] : [0, 1, 2, 3, 4];
 const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
 const { Music, SONGS } = new Function("window", "document", `${read("music/engine.js")}\n${which.map((w) => read(`music/songs/${w}.js`)).join("\n")}\nreturn { Music, SONGS };`)({}, {});
+if (which.length === 1 && SONGS[which[0]].levels) levels = levels.slice(0, SONGS[which[0]].levels);      // the title theme has only one
 const NAMES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"], name = (m) => NAMES[m % 12] + (Math.floor(m / 12) - 1);
 const HELD = new Set(["kototrem", "flute", "shinobue", "ocarina", "violin", "strings", "stringtrem", "cello", "bass", "horn", "trombone", "sho", "oboe", "bassoon", "clarinet", "trumpet", "kokyu", "glass"]);
 /* lowest and highest note that still sounds natural */

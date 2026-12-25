@@ -1,5 +1,6 @@
 /* The music: recorded instruments (music/bank) played live from written songs (music/songs).
    Each N1 boss has its own song, and each song has five levels, one per enemy, N5 to N1.
+   The title screen has one too, "title", with a single level.
    Tools: node tools/music-check.js draws, measures and exports the songs.
 
    WRITING A SONG
@@ -143,20 +144,22 @@ const Music = (() => {
       .catch(() => { if (loading[name] === mine) delete loading[name]; });      // the song plays without it; prepare() tries again
     return mine;
   }
-  /* Everything a song needs, the first levels first; what failed before is tried again. Sounds of the song before are let go. */
-  let wanted = null;
+  /* Everything a song needs, the first levels first; what failed before is tried again. Sounds of the song before are let go.
+     next: the song that will follow; of that one only the first level is loaded, after everything else. */
+  let wanted = null, after = null;
   const ready = {};                                             // level -> promise
-  function prepare(id) {
+  function prepare(id, next) {
     id = SONGS[id] ? id : Object.keys(SONGS)[0];
     if (!id) return id;
-    wanted = id;
-    const all = ofSong(id);
+    wanted = id; after = SONGS[next] ? next : null;
+    const soon = after ? instruments(after, 0) : [], all = [...ofSong(id), ...soon];
     for (const name of Object.keys({ ...loading, ...SoundBank })) if (!all.includes(name)) { delete loading[name]; delete sounds[name]; delete SoundBank[name]; }
     let before = Promise.resolve();
     for (let l = 0; l < 5; l++) before = ready[l] = before.then(() => (wanted === id ? Promise.all(instruments(id, l).map(load)) : null));
+    ready.next = before.then(() => (wanted === id && after === (next || null) ? Promise.all(soon.map(load)) : null));
     return id;
   }
-  if (window.addEventListener) window.addEventListener("online", () => { if (wanted) prepare(wanted); });
+  if (window.addEventListener) window.addEventListener("online", () => { if (wanted) prepare(wanted, after); });
 
   /* ---------------- Playing ---------------- */
   let dice = 7;
@@ -279,11 +282,12 @@ const Music = (() => {
   return {
     tick, compose, instruments, prepare, load, sounds,
     files: (id) => ofSong(id).map(fileOf),                      // for offline.js
-    loaded: () => ready[4] || Promise.resolve(),                // the wanted song is there, or as much of it as can be had
-    /* Starts the song of this boss with its first level, as soon as its sounds are there; on a slow connection with half of them. */
-    start(context, id) {
+    loaded: () => ready.next || Promise.resolve(),              // the wanted song is there, or as much of it as can be had
+    /* Starts the song of this boss with its first level, as soon as its sounds are there; on a slow connection with half of them.
+       While the browser still holds the sound back, its clock stands still: the song then waits at its first note. */
+    start(context, id, next) {
       if (!context) return;
-      this.stop(); ac = context; level = 0; id = prepare(id); if (!id) return;
+      this.stop(now && now.id === "title" ? 1 : 0.3); ac = context; level = 0; id = prepare(id, next); if (!id) return;
       const mine = now = { id, desk: desk(ac, SONGS[id]), run: null };
       mine.desk.out.gain.value = muted ? 0 : LOUD; mine.desk.dip.connect((typeof Audio0 === "object" && Audio0.ctx === ac && Audio0.out) || ac.destination);
       const go = () => { if (now !== mine || mine.run) return; mine.run = begin(level, ac.currentTime + 0.15); if (!timer) timer = setInterval(tick, 40); };

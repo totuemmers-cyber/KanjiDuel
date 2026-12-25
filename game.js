@@ -321,15 +321,23 @@ function startGame() {
 const roadLevel = () => (G.road === "climb" ? undefined : G.road);
 const roadName = () => (G.road === "climb" ? "The Ascent" : G.road.toUpperCase());
 
+/* The theme of the title screen. A browser gives out no sound before the first tap or key: until then the
+   song waits at its first note, and the note button glows. The song of the coming run is loaded meanwhile. */
+function titleMusic() {
+  Audio0.init();
+  if (Audio0.ctx) Audio0.ctx.onstatechange = showMuted;
+  if (Audio0.ctx) Music.start(Audio0.ctx, "title", bossOf(G.lineup)); else Music.prepare(bossOf(G.lineup));
+  showMuted();
+}
+
 /* back to the title screen, from the end of a run or in the middle of one */
 function toTitle() {
   G.run++; G.timerActive = false; G.reviewLeft = 0; shake = 0;
-  Music.stop(1);
   [D.msg, D.quiz, D.waitScreen].forEach((e) => e.classList.add("hidden"));
   D.quiz.classList.remove("held", "running");
   D.flash.classList.remove("show");
   G.enemyIndex = 0;                                // the place behind the title screen
-  G.lineup = drawLineup(); Music.prepare(bossOf(G.lineup)); setEnemy(0);
+  G.lineup = drawLineup(); setEnemy(0); titleMusic();
   G.drawn = true;
   player.trigger("idle");
   enter("title");
@@ -698,9 +706,12 @@ D.app.addEventListener("click", (e) => {
 function showMuted() {
   D.muteBtn.classList.toggle("off", Audio0.muted);
   D.muteBtn.setAttribute("aria-pressed", String(Audio0.muted));
+  D.muteBtn.classList.toggle("calls", G.scene === "title" && Audio0.waiting());
 }
 D.muteBtn.addEventListener("click", (e) => {
   if (e.detail) D.muteBtn.blur();                  // clicked, not pressed with a key: the next Space is for the duel
+  // on the title this very tap may be the one that lets the music begin: then it must not mute it
+  if (G.scene === "title" && !Audio0.muted && performance.now() - Audio0.woken < 400) { showMuted(); return; }
   Audio0.muted = !Audio0.muted;
   Music.mute(Audio0.muted);
   Store.set(MUTE_KEY, Audio0.muted ? "1" : "0");
@@ -804,7 +815,7 @@ Title.refresh();
 resize();
 initPetals();
 G.lineup = drawLineup();
-Music.prepare(bossOf(G.lineup));          // loads while the player is still on the title screen
 setEnemy(0);              // the first enemy already waits on the title screen
+titleMusic();
 requestAnimationFrame((t) => { last = t; loop(t); });
 Offline.start();

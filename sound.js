@@ -2,6 +2,7 @@
 /* ---------------- Sound effects (WebAudio synth); the music is in music/engine.js ---------------- */
 const Audio0 = {
   ctx: null, muted: false,
+  woken: -1e9,            // when the sound was last brought back
   bus: null,              // all effects go in here
   out: null,              // effects and music together, on the way to the speakers
   init() {
@@ -25,9 +26,12 @@ const Audio0 = {
      "interrupted". Only a tap or key press may start it again, so every one of them calls this. */
   wake() {
     if (!this.ctx || this.ctx.state === "running" || this.ctx.state === "closed") return;
+    this.woken = performance.now();
     const p = this.ctx.resume();
     if (p && p.catch) p.catch(() => {});
   },
+  /* there would be sound, but the browser waits for a tap */
+  waiting() { return !!this.ctx && !this.muted && this.ctx.state !== "running"; },
   sleep() { if (this.ctx && this.ctx.state === "running") { const p = this.ctx.suspend(); if (p && p.catch) p.catch(() => {}); } },
   tone(freq, dur, type = "sine", gain = 0.2, glide = null, delay = 0) {
     if (!this.ctx || this.muted) return;

@@ -30,7 +30,7 @@ const Offline = {
     try {
       await Music.loaded(); await rest(3000);
       const line = this.nav().connection || {}, sparing = !!line.saveData || /2g/.test(line.effectiveType || "");
-      const songs = sparing ? [G.lineup[4].id] : Object.keys(SONGS);        // the song just loaded costs nothing more
+      const songs = sparing ? ["title", G.lineup[4].id] : Object.keys(SONGS);        // the songs of this visit cost little more
       const cache = await window.caches.open(this.MUSIC), keep = new Set();
       for (const id of songs) {
         for (const file of Music.files(id)) {

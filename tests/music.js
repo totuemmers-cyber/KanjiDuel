@@ -47,6 +47,22 @@ function withLine(o) {
   } };
   return { p, line, settle: async () => { for (let i = 0; i < 60; i++) await new Promise((r) => setImmediate(r)); } };
 }
+test("the title theme waits for the first tap, gives way to the boss's song and comes back", async (ok, is) => {
+  const { p, line, settle } = withLine({ sound: "held" }), { Music, Audio0, D } = p, ac = p.audio(), run = (sec) => { const from = ac.started.length; for (let t = 0; t < sec; t += 0.05) { if (ac.state === "running") ac.currentTime += 0.05; Music.tick(); } return ac.started.length - from; };
+  Music.prepare("title", p.G.lineup[4].id); await settle();
+  const boss = p.G.lineup[4].id, needs = new Set([...Music.instruments("title", 0), ...Music.instruments(boss, 0)]);
+  ok([...needs].every((n) => Music.sounds[n]), "the theme and the first level of the coming song are loaded"); ok(Object.keys(Music.sounds).every((n) => needs.has(n)), "and nothing else");
+  p.toTitle(); await settle(); is(Music.playing() && Music.playing().id, "title", "song on the title"); ok(D.muteBtn.classList.contains("calls"), "the note button glows");
+  run(20); is(ac.currentTime, 0, "the clock stands still"); const first = ac.started.length; ok(first < 12, first + " notes wait at the start");
+  p.fire(D.muteBtn, "click"); is(Audio0.muted, false, "the tap that starts the music does not mute it"); ok(!D.muteBtn.classList.contains("calls"), "no more glow"); ok(run(20) > 20, "the theme plays");
+  p.wait(1000); p.click(D.muteBtn); is(Audio0.muted, true, "the next one mutes"); is(run(8), 0, "notes although muted"); p.click(D.muteBtn); ok(run(8) > 5, "and back");
+  const next = p.G.lineup[4].id; p.begin(); await settle(); is(Music.playing().id, next, "the duel has the boss's song"); ok([0, 1, 2, 3, 4].every((l) => Music.instruments(next, l).every((n) => Music.sounds[n])), "all its levels are loaded now");
+  p.toTitle(); await settle(); is(Music.playing().id, "title", "back on the title");
+});
+test("the title theme is long, calm and has all its recordings", (ok) => {
+  const { Music } = makePage(), bad = Music.instruments("title", 0).filter((i) => !fs.existsSync(path.join(root, `music/bank/${i}.js`))); ok(!bad.length, "no recording of " + bad);
+  for (const p of [0, 1, 2, 3]) { const s = Music.compose("title", 0, p), sec = s.beats * 60 / s.bpm; ok(sec > 150 && sec < 200, `${sec} seconds`); ok(s.bpm <= 80 && s.events.length / sec < 12, "too busy for a menu"); }
+});
 test("only instruments that play are waited for", (ok) => {
   const { Music, SONGS } = makePage();
   for (const id of Object.keys(SONGS)) for (let l = 0; l < 5; l++) {

@@ -10,14 +10,14 @@
 </style>
 <h1>Listening room</h1><p>Within a song the level changes at the next bar line, as in the game. The first tap on a song loads its instruments.</p>
 <div id="songs"></div><button id="stop">Stop</button> <span id="now"></span>
-<script src="music/engine.js"></script><script src="music/songs/dragon.js"></script><script src="music/songs/raijin.js"></script><script src="music/songs/enma.js"></script><script src="music/songs/shinigami.js"></script><script src="music/songs/fujin.js"></script><script src="music/songs/tamamo.js"></script><script src="music/songs/shuten.js"></script><script src="music/songs/hoo.js"></script><script src="music/songs/susanoo.js"></script><script src="music/songs/amaterasu.js"></script><script src="music/songs/orochi.js"></script><script src="music/songs/nue.js"></script><script src="music/songs/ashura.js"></script><script src="music/songs/yatagarasu.js"></script><script src="music/songs/kirin.js"></script><script src="music/songs/otohime.js"></script>
+<script src="music/engine.js"></script><script src="music/songs/dragon.js"></script><script src="music/songs/raijin.js"></script><script src="music/songs/enma.js"></script><script src="music/songs/shinigami.js"></script><script src="music/songs/fujin.js"></script><script src="music/songs/tamamo.js"></script><script src="music/songs/shuten.js"></script><script src="music/songs/hoo.js"></script><script src="music/songs/susanoo.js"></script><script src="music/songs/amaterasu.js"></script><script src="music/songs/orochi.js"></script><script src="music/songs/nue.js"></script><script src="music/songs/ashura.js"></script><script src="music/songs/yatagarasu.js"></script><script src="music/songs/kirin.js"></script><script src="music/songs/otohime.js"></script><script src="music/songs/title.js"></script>
 <script>
   let ac = null, song = null, level = 0;
   const box = document.getElementById("songs"), buttons = [];
-  for (const id of Object.keys(SONGS)) {
+  for (const id of Object.keys(SONGS).sort((a, b) => (b === "title") - (a === "title"))) {
     const row = document.createElement("div"), name = document.createElement("b"); row.className = "song"; name.textContent = SONGS[id].title; row.append(name);
-    for (let l = 0; l < 5; l++) {
-      const b = document.createElement("button"); b.textContent = "N" + (5 - l); buttons.push([b, id, l]); row.append(b);
+    for (let l = 0; l < (SONGS[id].levels || 5); l++) {
+      const b = document.createElement("button"); b.textContent = SONGS[id].levels ? "Title" : "N" + (5 - l); buttons.push([b, id, l]); row.append(b);
       b.onclick = () => { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); if (song !== id) Music.start(ac, id); song = id; Music.level(level = l); };
     }
     box.append(row);

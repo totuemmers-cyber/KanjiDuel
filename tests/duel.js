@@ -218,7 +218,7 @@ test("sound comes back after an interruption", (ok, is) => {
   p.doc.hidden = false; p.fire(p.doc, "visibilitychange"); is(ac.state, "running", "page visible again");
 });
 test("plays without any sound where there is no AudioContext", (ok, is) => {
-  const p = makePage(); p.win.AudioContext = undefined; p.begin(); is(p.Audio0.ctx, null, "no sound"); p.wrong(); p.goOn(); p.beatEnemy(); is(p.G.enemyIndex, 1, "a whole fight");
+  const p = makePage({ sound: "none" }); p.begin(); is(p.Audio0.ctx, null, "no sound"); p.wrong(); p.goOn(); p.beatEnemy(); is(p.G.enemyIndex, 1, "a whole fight");
 });
 test("sound switched off stays off from the first note of a saved game", (ok, is) => {
   const p = makePage({ storage: { kanjiDuelMuted: "1" } }); is(p.D.muteBtn.attrs["aria-pressed"], "true", "shown"); p.begin(); p.right(); is(p.audio().started.length, 0, "notes");

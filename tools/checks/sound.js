@@ -6,8 +6,11 @@ module.exports = ({ open, check, sleep, jobs, sizes }) => {
     const p = await open(1180, 820, { before: `const join = AudioNode.prototype.connect; AudioNode.prototype.connect = function (to, ...a) {
       if (to === this.context.destination && this.context instanceof AudioContext) { if (!window.ear) { window.ear = this.context.createAnalyser(); ear.fftSize = 32768; } join.call(this, ear); } return join.call(this, to, ...a); };
       window.loud = () => { const x = new Float32Array(ear.fftSize); ear.getFloatTimeDomainData(x); return Math.sqrt(x.reduce((t, v) => t + v * v, 0) / x.length); };` });
+    check("the note button glows while the title theme waits for a tap", await p.eval("Audio0.waiting() && D.muteBtn.classList.contains('calls')"));
+    await p.until("Music.playing()", 20000); await p.click("#muteBtn");
+    await p.until("loud() > 0.004", 6000).catch(() => {}); check("the first tap, even on the note button, starts the title theme", await p.eval("Music.playing().id === 'title' && !Audio0.muted && loud() > 0.004 && !D.muteBtn.classList.contains('calls')"), await p.eval("Audio0.ctx.state + ' ' + loud()"));
     const boss = await p.eval("G.lineup[4].id"); await p.begin();
-    await p.until("Music.playing()"); check("the song of the run's boss plays", await p.eval(`Music.playing().id === ${JSON.stringify(boss)}`));
+    await p.until("Music.playing() && Music.playing().id !== 'title'"); check("the song of the run's boss plays", await p.eval(`Music.playing().id === ${JSON.stringify(boss)}`));
     const bad = [];
     for (const id of await p.eval("FOES.filter((f) => f.level === 'n1').map((f) => f.id)")) {
       await p.eval(`Music.start(Audio0.ctx, ${JSON.stringify(id)}); Music.level(4)`);

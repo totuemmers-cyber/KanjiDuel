@@ -12,7 +12,9 @@ const game = new Function("window", "document", "performance", "requestAnimation
     buildAnswers, question, readingWord, Clock, today, Store, Roads, Title, Book, Offline, toTitle, fillSlip, sameMeaning, looksAlike, PACE, TAP_GUARD, startGame, Music, SONGS, SoundBank};`);
 
 /* ---------------- Stand-in page ---------------- */
-function makePage({ storage = {}, blocked = false, seed = 1, record = false } = {}) {
+/* sound: "on"; "held" as in browsers, until the first tap or key; "none" where there is no AudioContext */
+function makePage({ storage = {}, blocked = false, seed = 1, record = false, sound = "on" } = {}) {
+  let touched = sound === "on";
   const nothing = () => {}, gradient = () => ({ addColorStop: nothing });
   let now = 0, timers = [], frame = null, order = 0;
   const ctx = new Proxy({}, {
@@ -51,8 +53,8 @@ function makePage({ storage = {}, blocked = false, seed = 1, record = false } = 
     },
   });
   class AudioStub {
-    constructor() { this.state = "running"; this.currentTime = 0; this.sampleRate = 100; this.destination = {}; this.started = []; AudioStub.last = this; }
-    resume() { this.state = "running"; } suspend() { this.state = "suspended"; }
+    constructor() { this.state = touched ? "running" : "suspended"; this.currentTime = 0; this.sampleRate = 100; this.destination = {}; this.started = []; AudioStub.last = this; }
+    resume() { if (!touched) return; this.state = "running"; if (this.onstatechange) this.onstatechange(); } suspend() { this.state = "suspended"; }
     node() {
       const param = () => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime(v) { this.value = v; }, cancelScheduledValues() {} });
       const n = { connect: (x) => x, disconnect() {}, start: (t) => this.started.push(t), stop() {} };
@@ -64,7 +66,7 @@ function makePage({ storage = {}, blocked = false, seed = 1, record = false } = 
     createBufferSource() { return this.node(); } createBuffer(c, n) { return { getChannelData: () => new Float32Array(n) }; }
   }
   const localStorage = { getItem: (k) => (k in storage ? storage[k] : null), setItem: (k, v) => { storage[k] = String(v); } };
-  const win = { innerWidth: 1180, innerHeight: 820, devicePixelRatio: 2, addEventListener() {}, AudioContext: AudioStub,
+  const win = { innerWidth: 1180, innerHeight: 820, devicePixelRatio: 2, addEventListener() {}, AudioContext: sound === "none" ? undefined : AudioStub,
     OfflineAudioContext: class { decodeAudioData(b, done) { done({ duration: 3, sampleRate: 100, getChannelData: () => new Float32Array(300).fill(0.5) }); } },
     get localStorage() { if (blocked) throw new Error("SecurityError"); return localStorage; } };
   let s = seed;                                      // repeatable randomness
@@ -87,6 +89,7 @@ function makePage({ storage = {}, blocked = false, seed = 1, record = false } = 
       }
     },
     fire(target, type, extra = {}) {
+      if (/^(click|pointerup|touchend|keydown)$/.test(type)) touched = true;
       const e = { type, target, preventDefault() {}, ...extra };
       (doc.handlers[type] || []).forEach((f) => f(e));
       for (let x = target; x && x !== doc; x = x.parent) ((x.handlers || {})[type] || []).forEach((f) => f(e));

@@ -14,6 +14,7 @@ A browser-based 2D turn-based dueling game, inspired by classics like *Internati
 - **Pause** (the ⏸ diamond, or P) also works in the middle of a question: the kanji is covered and the fuse stands still. From there you can leave for the title screen; what you learned is kept. The game pauses by itself when you switch away.
 - **After every answer** the options and the solution stay for a moment, with a **Pause** button whose fuse burns down. Leave it and the duel goes on by itself, or tap to go on at once; press Pause and everything stays, with readings and example words, until you continue.
 - **After a miss** the game shows the kanji with its readings, two example words and the kanji you mixed it up with. That stays longer, and if your time ran out it waits for you. At the end of a run you get a list of everything you missed.
+- **Title theme:** 門前, *Before the Gate*, a calm piece of three minutes for flute, koto, cello, horn and strings. Browsers allow no sound before the first tap or key press: until then the ♪ button glows, and any tap starts the music from its first note.
 - **Background music:** sixteen songs, one for each N1 boss. The boss waiting at the end of your run decides which one you hear from the first duel on, and it grows with every level: more instruments, more drums, a faster tempo. It is played live from recordings of real instruments. The ♪ button below the enemy's bar mutes everything and is remembered.
 - **The bars:** the enemy's has one segment per hit it takes. From two right answers in a row a flame counts your streak; it burns hotter at 5 and 9, and carries on from run to run.
 - **Progress** (帳) opens your practice book: every level, every kanji still to put right, and saving.
@@ -71,7 +72,7 @@ You start with 100 vigor and recover +25 between victories.
 - `world.js` — the five places behind the duel, and their weather.
 - `fighter.js` — how fighters move and are drawn, the samurai, and the numbers of the five levels.
 - `foes/` — the eighty enemies: the first three in `classics.js`, the others in six files per level (`n5.js`, `n5b.js` … `n5f.js`).
-- `music/` — `engine.js` plays the songs and explains how they are written; `songs/` holds one song per N1 boss; `bank/` the recorded instruments, packed as scripts so that they also load when the game is opened from a folder. Only the instruments of the current song are loaded.
+- `music/` — `engine.js` plays the songs and explains how they are written; `songs/` holds one song per N1 boss and the title theme (`title.js`); `bank/` the recorded instruments, packed as scripts so that they also load when the game is opened from a folder. Only the instruments of the current song are loaded, on the title screen also those the coming song begins with.
 - `sound.js` — the sound effects.
 - `game.js` — controls and game flow.
 - `offline.js`, `sw.js`, `manifest.webmanifest`, `icons/` — offline play and the Home Screen app. The service worker finds its files in `index.html`. The instruments have a number of their own (`BANK` in `music/engine.js`): raise it only when a recording changes. On localhost the worker runs only with `?offline` in the address.
