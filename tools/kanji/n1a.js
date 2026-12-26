@@ -91,7 +91,7 @@ const KUN = `結 むす.ぶ, 基 もと, 価 -, 統 -, 拡 -, 傷 きず いた.
   崇 -, 摂 -, 疎 うと.い, 即 -, 託 -, 嘆 なげ.く, 端 はし は, 鎮 しず.める, 墜 -, 邸 -, 哲 -, 吐 は.く,
   篤 -, 寧 -, 繁 -, 妃 -, 碑 -, 頻 -, 扶 -, 狭 せま.い, 為 ため, 鼓 つづみ, 房 +ふさ`;
 const ON = `功 コウ, 脚 キャク, 修 シュウ シュ, 施 シ, 戯 ギ, 怪 カイ ケ, 扱 -, 稲 トウ, 沖 -, 華 カ, 壊 カイ, 懸 ケン, 后 コウ,
-  煮 -, 沼 -, 薪 -, 刃 -, 仁 ジン, 据 -, 澄 -, 斉 セイ, 駄 ダ, 釣 -, 鉢 ハチ, 姫 -, 苗 ミョウ, 敷 -, 蛇 ジャ, 柄 -`;
+  煮 -, 沼 -, 薪 -, 刃 -, 仁 ジン, 据 -, 澄 -, 斉 セイ, 駄 ダ, 釣 -, 鉢 ハチ, 姫 -, 苗 ビョウ ミョウ, 敷 -, 蛇 ジャ, 柄 -`;
 
 /* Example words where the source's do not use the readings shown, are rare or do not fit the meaning. */
 const WORDS = {
@@ -104,7 +104,7 @@ const WORDS = {
   故: [["故に", "ゆえに", "therefore"], ["故人", "こじん", "the deceased"]],
   泣: [["泣く", "なく", "to cry"], ["号泣", "ごうきゅう", "crying loudly"]],
   振: [["振る", "ふる", "to wave, to swing"], ["振動", "しんどう", "vibration"]],
-  慢: [["自慢", "じまん", "boasting, pride"], ["慢性", "まんせい", "chronic (slow illness)"]],
+  慢: [["自慢", "じまん", "boasting, pride"], ["慢性", "まんせい", "chronic (illness)"]],
   傷: [["傷", "きず", "wound"], ["負傷", "ふしょう", "injury"]],
   描: [["描く", "えがく", "to draw, to depict"], ["描写", "びょうしゃ", "depiction"]],
   揺: [["揺れる", "ゆれる", "to shake, to sway"], ["動揺", "どうよう", "agitation, unrest"]],

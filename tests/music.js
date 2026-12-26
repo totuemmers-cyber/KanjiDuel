@@ -59,6 +59,41 @@ test("the title theme waits for the first tap, gives way to the boss's song and 
   const next = p.G.lineup[4].id; p.begin(); await settle(); is(Music.playing().id, next, "the duel has the boss's song"); ok([0, 1, 2, 3, 4].every((l) => Music.instruments(next, l).every((n) => Music.sounds[n])), "all its levels are loaded now");
   p.toTitle(); await settle(); is(Music.playing().id, "title", "back on the title");
 });
+test("no two passes of a level are the same, and no recording lies idle", (ok) => {
+  const { Music, SONGS } = makePage(), played = new Set();
+  for (const id of Object.keys(SONGS)) for (let l = 0; l < (SONGS[id].levels || 5); l++) {
+    const seen = {};
+    for (const p of [0, 1, 2, 3]) { const text = JSON.stringify(Music.compose(id, l, p).events); if (seen[text]) ok(false, `${id} ${l}: pass ${p} repeats pass ${seen[text] - 1}`); seen[text] = p + 1; }
+    Music.instruments(id, l).forEach((n) => played.add(n));
+  }
+  for (const f of fs.readdirSync(path.join(root, "music/bank"))) ok(played.has(f.slice(0, -3)), `no song plays ${f}`);
+});
+test("a repeated note keeps its recording, and bells shake only when told to", async (ok, is) => {
+  const { p, settle } = withLine(), { Music, SONGS, SoundBank } = p, ac = new p.win.AudioContext(), played = [], source = ac.createBufferSource;
+  ac.createBufferSource = () => { const n = source.call(ac); n.start = () => played.push(n.buffer); return n; };
+  SONGS.probe = { id: "probe", write(S) { S.bars(8); S.part("horn").play(0, "G4 . G4 . G4 . G4 . | G4 . G4 . G4 . G4 ."); S.part("suzu").hits([0, 1, 2, 3], "x.x.x.x.x.x.x.x."); S.part("suzu").note(7, 0, "shake", 4); } };
+  // the horn has nothing between C4 and D5; two recordings of one pitch still take turns
+  const note = (m, k) => ({ m, k, v: 0.8, d: "" }); SoundBank.horn = { sus: false, notes: [note(59.96), note(60.02), note(74.04)] }; SoundBank.suzu = { sus: false, notes: ["hit", "hit2", "shake"].map((k) => note(undefined, k)) };
+  Music.start(ac, "probe"); await settle(); for (let t = 0; t < 20; t += 0.05) { ac.currentTime += 0.05; Music.tick(); }
+  const times = (n) => Music.sounds[n].map((x) => played.filter((b) => b === x.buffer).length), horn = times("horn"), suzu = times("suzu");
+  ok(horn[0] && horn[1] && !horn[2], `horn recordings played ${horn} times`); ok(suzu[0] && suzu[1], `suzu ${suzu}`); is(suzu[2], 1, "shakes");
+});
+test("a level called for in the last moment of the loop is not lost", async (ok, is) => {
+  const { p, settle } = withLine(), { Music } = p, s = Music.compose("raijin", 0, 0), end = 0.15 + s.beats * 60 / s.bpm, bar = s.meter * 60 / s.bpm, lost = [];
+  for (let before = 0.6; before > -0.1; before -= 0.05) {
+    const ac = new p.win.AudioContext(), to = (t, step) => { while (ac.currentTime < t) { ac.currentTime += step; Music.tick(); } };
+    Music.start(ac, "raijin"); await settle(); to(end - 1, 0.3); to(end - before, 0.02); Music.level(1); to(end + 2 * bar, 0.05);
+    if (Music.playing().level !== 1) lost.push(before.toFixed(2));
+  }
+  is(lost.join(), "", "seconds before the end at which it is lost");
+});
+test("a song that dies away gives way to the mute button and to the next song", async (ok, is) => {
+  const { p, settle } = withLine(), { Music } = p, ac = new p.win.AudioContext(), moves = [], gain = ac.createGain;
+  ac.createGain = () => { const g = gain.call(ac); g.gain.setTargetAtTime = (v, t, soft) => moves.push([v, soft]); return g; };
+  Music.start(ac, "raijin"); await settle(); Music.stop(4); is(JSON.stringify(moves), "[[0,1]]", "the slow end"); moves.length = 0;
+  Music.mute(true); ok(moves.length === 1 && moves[0][0] === 0 && moves[0][1] < 0.1, "muted at once: " + JSON.stringify(moves)); moves.length = 0; Music.mute(false); is(moves.length, 0, "and it stays silent");
+  Music.start(ac, "enma"); await settle(); ok(moves.length === 1 && moves[0][0] === 0 && moves[0][1] < 0.1, "the next song ends it: " + JSON.stringify(moves));
+});
 test("the title theme is long, calm and has all its recordings", (ok) => {
   const { Music } = makePage(), bad = Music.instruments("title", 0).filter((i) => !fs.existsSync(path.join(root, `music/bank/${i}.js`))); ok(!bad.length, "no recording of " + bad);
   for (const p of [0, 1, 2, 3]) { const s = Music.compose("title", 0, p), sec = s.beats * 60 / s.bpm; ok(sec > 150 && sec < 200, `${sec} seconds`); ok(s.bpm <= 80 && s.events.length / sec < 12, "too busy for a menu"); }

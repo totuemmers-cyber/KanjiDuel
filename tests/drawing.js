@@ -9,6 +9,7 @@ test("every level has enemies enough, each complete", (ok, is) => {
     ok(p.TEMPER[f.temper] && ["HIM", "HER", "IT"].includes(f.call) && f.size >= 0.8 && f.size <= 1.25, `${f.id}: temper, call or size`);
     ok(f.name.length <= 2 && f.sub.length <= 30 && / · /.test(f.sub) && f.intro.length <= 175, `${f.id}: a text is too long`);
     ok(["foe", "deep", "glow", "slab", "under", "name"].every((k) => hex.test(f.colors[k])) && f.crest.length >= 5, `${f.id}: colours or crest`);
+    ok(f.crest.every((c) => /^M[MLHVCSQTAZ\d\s,.e-]+$/i.test(c.d)), `${f.id}: a crest path with a slip`);
     ok(poses.every((k) => p.POSES[f.id][k] && Object.values(p.POSES[f.id][k]).every(Number.isFinite)), `${f.id}: a pose is missing or broken`);
   }
 });
@@ -17,7 +18,7 @@ test("a run meets one random enemy per level, N5 to N1, and other ones next time
   for (let seed = 1; seed <= 40; seed++) {        // forty visits, one after the other
     const p = makePage({ seed: seed * 7919, storage }), ids = p.G.lineup.map((f) => f.id);
     is(p.G.lineup.map((f) => f.level).join(), "n5,n4,n3,n2,n1", "levels in order");
-    ok(!ids.some((x) => before.includes(x)), `${ids} follows ${before}`); before = ids; ids.forEach((x) => met.add(x));
+    ok(!ids.some((x) => before.includes(x)), `${ids} follows ${before}`); before = ids; ids.forEach((x) => met.add(x)); p.begin();
   }
   const long = makePage({ seed: 11 }); for (let i = 0; i < 300; i++) { long.startGame(); long.G.lineup.forEach((f) => met.add(f.id)); }      // and one long evening
   is(met.size, long.FOES.length, "enemies met in 340 runs");
@@ -27,12 +28,24 @@ test("a run meets one random enemy per level, N5 to N1, and other ones next time
 test("every enemy stands, strikes, is hit, wins and falls without breaking the drawing", (ok) => {
   const p = makePage({ record: true }); p.begin();
   for (const foe of p.FOES) {
-    const f = new p.Fighter("R"), n = p.calls.length; f.foe = foe; f.palette = foe.palette;
+    const f = new p.Fighter("R"), n = p.calls.length = 0; f.foe = foe; f.palette = foe.palette;
     for (const [state, t] of [["idle", 1], ["attack", 0.9], ["hit", 0.6], ["win", 1], ["defeat", 1.2]]) { f.trigger(state); for (let k = 0; k < t * 20; k++) { f.update(0.05); f.draw(p.D.app.getContext("2d"), 800, 600); } }
+    f.trigger("idle"); const m = p.calls.length; f.draw(p.D.app.getContext("2d"), 800, 600);
+    ok(p.calls.slice(m).filter((c) => c[0] === "fill").length >= 15, `${foe.id}: hardly anything is drawn`);
     const bad = p.calls.slice(n).find((c) => c.slice(1).some((x) => typeof x === "number" && !Number.isFinite(x)));
     ok(!bad, `${foe.id}: ${bad}`);
     const depth = p.calls.slice(n).reduce((d, c) => d + (c[0] === "save") - (c[0] === "restore"), 0); ok(depth === 0, `${foe.id}: save without restore`);
   }
+});
+
+/* what shrinks or fades while falling depends on breath and wind, so one fall is not enough */
+test("no enemy breaks the drawing while it falls, however the wind blows", (ok) => {
+  const p = makePage(), c = p.D.app.getContext("2d");
+  for (const foe of p.FOES) for (let i = 0; i < 12; i++) {
+    const f = new p.Fighter("R"); f.foe = foe; f.palette = foe.palette; f.trigger("defeat"); f.clock = i * 0.53; f.update(0.3 + i * 0.003);
+    for (let k = 0; k < 16; k++) { f.update(0.025); f.draw(c, 800, 600); }
+  }
+  ok(true, "");
 });
 
 /* --- drawing --- */

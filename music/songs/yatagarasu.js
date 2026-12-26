@@ -88,7 +88,7 @@ defineSong("yatagarasu", {
     const bass = make("bass", by(0, 1.05, 1.25, 1.35, 1.45), 0, 0.12, { release: 0.14 });
     const frame = make("framedrum", by(0.6, 0.65, 0.72, 0.78, 0.8), -0.1, 0.25), shime = make("shime", by(0, 0.36, 0.45, 0.5, 0.55), 0.4, 0.2), taiko = make("taiko", by(0, 0, 0.95, 1.05, 1.15), 0.1, 0.25);
     const clap = make("hyoshigi", by(0.25, 0.3, 0.4, 0.42, 0.42), -0.35, 0.35), clap2 = make("hyoshigi", by(0, 0.2, 0.3, 0.32, 0.32), 0.45, 0.35, { tune: -3 });
-    const bell = make("tubular", by(0.42, 0.42, 0.45, 0.5, 0.6), 0.1, 0.5), cymbal = make("cymbal", by(0, 0.25, 0.35, 0.45, 0.5), -0.2, 0.35), glock = make("glock", by(0.22, 0.2, 0.2, 0.22, 0.24), 0.6, 0.5);
+    const bell = make("tubular", by(0.42, 0.42, 0.45, 0.5, 0.6), 0.1, 0.5), cymbal = make("cymbal", by(0, 0.25, 0.35, 0.45, 0.5), -0.2, 0.35), glock = make("glock", by(0.45, 0.5, 0.5, 0.55, 0.6), 0.6, 0.5);
     const sun = (bars, note, vel = 0.6) => bell.note(bars, 0, note, 4, { vel }), crash = (bars, vel = 0.6, kind = "crash") => cymbal.note(bars, 0, kind, 4, { vel });
     const swell = (bar, bpm, vel) => cymbal.note(0, bar * 4.5 - 2 * bpm / 60, "swell", 4, { vel });      // rises for two seconds into this bar
     const oom = (part, from, text, o) => part.play(from, text, { vel: 0.7, ...o });
@@ -223,10 +223,10 @@ defineSong("yatagarasu", {
       const dance = (bar, o1, o2, v) => { sham.play(bar, o1, { vel: v }); sham.play(bar + 4, o2, { vel: v + 0.03 }); bass.play(bar, BASS_A1, { vel: 0.76 }); bass.play(bar + 4, BASS_A2, { vel: 0.78 }); fig(off, PZ, bar, hA, OFF, { vel: 0.74 }); if (bar) fig(strum, SH, bar, hA, RIFF, { vel: 0.72 }); caws(crow, bar, { vel: 0.85 });
         beat(frame, bar, 8, DAVUL); beat(taiko, bar, 7, RING); taiko.hits(bar + 7, "X.x.x.x.x.x.X.xxXX"); beat(shime, bar, 8, TICK); beat(clap, bar, 8, [".........", LEGS]); beat(clap2, bar + 3, 1, LEGS); beat(clap2, bar + 7, 1, LEGS); };
       // the dance, blinding
-      const front = turn(trump, trump, clar, trump), beside = front === trump ? clar : trump;
+      const front = turn(trump, trump, clar, clar), beside = front === trump ? clar : trump;
       dance(0, A1, O2, 0.86); front.play(0, A1, { vel: 0.86 }); front.play(4, A2, { vel: 0.88 }); beside.play(0, H1, { vel: 0.7 }); beside.play(4, H2, { vel: 0.72 }); violin.play(4, D2, { vel: 0.72 }); if (odd) violin.play(0, D1, { vel: 0.68 }); bassoon.play(4, oct(H2, -1), { vel: 0.62 });
       // the dark song at a run
-      const song = turn(violin, violin, trump, violin), shadow = song === trump ? violin : trump;
+      const song = turn(violin, violin, trump, trump), shadow = song === trump ? violin : trump;
       song.play(8, B1, { vel: 1 }); song.play(12, B2, { vel: 0.96 }); if (odd) clar.play(8, oct(B1, -1), { vel: 0.8 }); else shadow.play(8, ".:9 | .:9 | .:9 | .:6 F#4 A4 B4", { vel: 0.7 }); clarB.play(8, ".:9 | .:9 | .:9 | .:6 D4 F#4 A4", { vel: 0.7 }); shadow.play(12, B2, { vel: 0.66 }); clar.play(12, oct(B2, -1), { vel: 0.8 });
       bassoon.play(8, V1, { vel: 0.78 }); bassoon.play(12, V2, { vel: 0.8 }); bass.play(8, BASS_B, { vel: 0.74 }); fig(strum, SH, 8, hB, DRIVE, { vel: 0.66 }); fig(off, PZ, 8, hB, [". . . b+c . b+c . . .", ". . . b+c . b+c . a+c a+c"], { vel: 0.72 });
       crow.play(11, ".:7 F#5!^ D5^", { vel: 0.85 }); beat(frame, 8, 8, ["X...x.X.o", "X..ox.Xoo"]); beat(taiko, 8, 7, ["X...o...x.o.X.o.x.", "X...o...x.o.X.oox."]); beat(taiko, 15, 1, "X.X.X.X.."); beat(shime, 8, 7, ["o...x.o.x...x.o.x.", "o...x.o.x.o.x.oxx."]); beat(shime, 15, 1, LEGS);

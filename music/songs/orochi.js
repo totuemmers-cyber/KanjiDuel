@@ -109,7 +109,7 @@
     kokyu.play([2, 6, 18], ".:12 F5:24 .:12 | F5:16 Gb5,:4 F5:10 E5,:6 F5,:12", { step: TWELFTH, vel: 0.52 });
     gong.note([0, 16], 0, null, 4, { vel: 0.5 }); gong.note(8, 0, null, 4, { vel: 0.3 }); swellTo(cymbal, 16, 74, 0.5);
     // the sake song: the drums only nod
-    const [sings, mate] = [[bassoon, clarinet], [clarinet, bassoon], [cello, clarinet], [bassoon, clarinet]][p];
+    const [sings, mate] = [[bassoon, clarinet], [clarinet, bassoon], [cello, clarinet], [clarinet, cello]][p];
     song(sings, SAKE, 8, 0.72, { octave: sings === cello ? -1 : 0 }); song(mate, MATE, 8, p === 1 ? 0.45 : 0.52); song(bass, FLOOR, 8, 0.6); if (p !== 2) song(floor, HELD, 8, 0.5);
     sway(shamisen, 8, "a . . b . c . . d c . b", 0.54, 0, 3); sway(shamisen, 8, "a . . b . c . . d c . b", 0.54, 4, 7); sway(shamisen, 8, "a . c b . c a . c b . d", 0.56, 7, 8);
     kokyu.play(11, ".:9 Bb5,^:3", { step: T, vel: 0.5 });

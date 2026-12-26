@@ -4,13 +4,15 @@
 /* ---------------- Roads ---------------- */
 /* Every road begins at N5; the player chooses the level it leads up to. A run asks all of them, see climb in learn.js. */
 const Roads = {
-  KEY: "kanjiDuelRoad", LIST: LEVEL_IDS, current: "n5",
+  KEY: "kanjiDuelRoad", LIST: LEVEL_IDS, current: "n5", chosen: false,
   /* before the first choice: the highest level met so far. "climb" is from the time when N5 to N1 was a road of its own. */
   load() {
-    const id = Store.get(this.KEY);
+    const id = Store.get(this.KEY); this.chosen = !!id;
     this.current = this.LIST.includes(id) ? id : id === "climb" ? "n1" : this.LIST.filter((l) => Progress.met(l)).pop() || "n5";
   },
-  choose(id) { this.current = id; Store.set(this.KEY, id); Title.refresh(); },
+  choose(id) { this.current = id; this.chosen = true; Store.set(this.KEY, id); Title.refresh(); },
+  forget() { this.chosen = false; Store.set(this.KEY, ""); this.load(); },
+  restored() { if (!this.chosen) this.load(); },         // the restored kanji may reach higher
   about(id) {
     const all = upTo(id).map((l) => l.toUpperCase()), next = this.LIST[all.length], top = Progress.summary(id);
     if (next && top.known >= top.total * 0.8) return `You know most of ${id.toUpperCase()}. Ready for ${next.toUpperCase()}?`;
@@ -51,7 +53,7 @@ const Title = {
   },
   refresh() {
     if (!this.slabs) this.build();
-    this.measure();
+    this.measure(); Progress.sync();                      // another tab may have gone on meanwhile
     const all = upTo(Roads.current), due = Progress.summary(all).due;
     this.slabs.forEach((b, i) => {
       const id = b.road, on = id === Roads.current, name = id.toUpperCase(), s = Progress.summary(id), met = s.total - s.new, fillUp = node("span", "fill");
@@ -81,7 +83,7 @@ const Book = {
   FIRST: 12, PAGE: 48, FILE: "kanji-duel-progress.json",
   STATES: [["known", "Known"], ["learning", "Learning"], ["missed", "Missed"], ["new", "New"]],
   show() {
-    this.open = true; this.level = null;
+    this.open = true; this.level = null; Progress.sync();
     this.counts = node("div"); this.list = node("div"); this.safe = node("div"); this.over = node("div");
     fill(byId("bookBody"), this.counts, this.list, this.safe, this.over);
     this.drawCounts(); this.drawList(); this.drawSafe(); this.drawReset();
@@ -179,6 +181,7 @@ const Book = {
   },
   tell(text, bad) { this.note.textContent = text; this.note.classList.toggle("bad", !!bad); },
   async save() {
+    Progress.sync();
     const file = new File([Progress.text()], this.FILE, { type: "application/json" }), nav = window.navigator || {};
     const touch = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
     if (touch && nav.canShare && nav.canShare({ files: [file] })) {          // a game on the Home Screen has no downloads
@@ -191,6 +194,7 @@ const Book = {
     this.tell(`Look for ${this.FILE} in your downloads.`);
   },
   async copy() {
+    Progress.sync();
     const text = Progress.text(), nav = window.navigator || {};
     try { await nav.clipboard.writeText(text); this.tell("Copied. Paste it into a note or a mail to yourself."); return; } catch (e) { /* not allowed here: the old way */ }
     this.togglePanel(true);
@@ -221,9 +225,10 @@ const Book = {
   },
   restore(text) {
     if (!text || !text.trim()) { this.tell("Choose a file or paste the text first.", true); return; }
-    let done; try { done = Progress.restore(text); } catch (e) { this.tell(e.message, true); return; }
-    this.togglePanel(false); this.drawCounts(); this.drawList(); Title.refresh();
-    this.tell(done.added || done.updated ? `${done.added} kanji added, ${done.updated} updated.` : "Nothing new: you already have all of this.");
+    const best = G.best; let done; try { done = Progress.restore(text); } catch (e) { this.tell(e.message, true); return; }
+    Roads.restored(); this.togglePanel(false); this.drawCounts(); this.drawList(); Title.refresh();
+    const streak = G.best > best ? ` Best streak: ${G.best}.` : "";
+    this.tell(done.added || done.updated || streak ? `${done.added} kanji added, ${done.updated} updated.${streak}` : "Nothing new: you already have all of this.");
     if (!Store.ok) this.tell("Restored, but this browser cannot keep it after you close the game.", true);
     this.restoreBtn.focus({ preventScroll: true });
   },
@@ -238,21 +243,32 @@ const Book = {
       const met = Progress.met();
       if (!met && !G.best && !G.streak) { say("There is nothing to erase yet."); return; }
       say(""); ask.setAttribute("aria-expanded", "true");
-      const keep = button("Keep it", "quiet", close), row = node("div", "msgBtns");
-      fill(row, keep, button("Erase everything", "danger", erase));
-      fill(sure, node("p", "", `Erase ${met} met kanji, everything to put right and your ${G.best ? `best streak of ${G.best}` : "streak"}? This cannot be undone. If you may want them back, save them to a file first.`), row);
+      const keep = button("Keep it", "quiet", close), sweep = button("Erase everything", "danger", erase), row = node("div", "msgBtns");
+      fill(row, keep, sweep);
+      fill(sure, question(`Erase ${met} met kanji, everything to put right and your ${G.best ? `best streak of ${G.best}` : "streak"}? This cannot be undone. If you may want them back, save them to a file first.`, keep, sweep), row);
       if (sure.scrollIntoView) sure.scrollIntoView({ block: "nearest" });
       keep.focus({ preventScroll: true });
     });
+    // the focus goes to a button: a screen reader reads the question with it
+    const question = (text, ...buttons) => { const p = node("p", "", text); p.id = "sureText"; buttons.forEach((b) => b.setAttribute("aria-describedby", p.id)); return p; };
     const close = () => { fill(sure); ask.setAttribute("aria-expanded", "false"); ask.focus({ preventScroll: true }); };
     const erase = () => {
       try { Progress.erase(); } catch (e) { close(); say(e.message, true); return; }
-      forgetStreak();
+      forgetStreak(); Roads.forget();
       close(); this.tell(""); this.drawCounts(); this.drawList(); Title.refresh();
       if (Store.ok) say("Everything is erased. A fresh start!"); else say("Erased for now, but this browser could not save that.", true);
     };
     ask.setAttribute("aria-expanded", "false"); fill(row, ask);
-    fill(this.over, node("h2", "", "Start over"), node("p", "", "Forget every kanji and streak on this device, as if you had never played."), row, sure, note);
+    fill(this.over, node("h2", "", "Start over"), node("p", "", "Forget every kanji and streak on this device, as if you had never played."), row, sure, note, ...this.sources());
+  },
+  /* the licences of the data ask for this */
+  sources() {
+    const link = (text, href) => { const a = node("a", "", text); a.href = href; a.target = "_blank"; a.rel = "noopener"; a.style.color = "inherit"; return a; };
+    const line = (...parts) => { const p = node("p", "hintLine"); fill(p, ...parts.map((x) => (typeof x === "string" ? en(x) : x))); return p; };
+    return [node("h2", "", "Sources"),
+      line("Kanji and word data: JMdict and KANJIDIC2, © ", link("Electronic Dictionary Research and Development Group", "https://www.edrdg.org/edrdg/licence.html"), ", ", link("CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/"),
+        ". Components: ", link("KanjiVG", "https://kanjivg.tagaini.net/"), ", © Ulrich Apel, ", link("CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0/"), ". Selected, shortened and partly rewritten for this game."),
+      line("Instruments: ", link("Versilian Studios", "https://github.com/sgossner/VCSL"), ", CC0.")];
   },
 };
 document.getElementById("bookBtn").addEventListener("click", () => { if (G.scene === "title") Book.show(); });

@@ -32,7 +32,7 @@ const leaf = (f, c, x, y, a, s, col) => f.at(c, x, y, a, () => {
 const LAYERS = ["#fff6da", "#e2f0b4", "#a6d98f", "#5bb277", "#2b8059", "#175040"];       // from the innermost robe out
 defineFoe({
   id: "kaguya", level: "n3", temper: "steady", name: "輝夜", sub: "KAGUYA · THE BAMBOO PRINCESS", call: "HER", size: 1.06,
-  intro: "Five princes failed her impossible errands; the emperor got a polite letter. You she asks for a single reading, and she already looks unconvinced.",
+  intro: "Five suitors failed her impossible errands; the emperor got a polite letter. You she asks for a single reading, and she already looks unconvinced.",
   colors: { foe: "#9be8a0", deep: "#1f6a4c", glow: "#f2ffdc", slab: "#1b5a44", under: "#101c26", name: "#fff8dc" },
   palette: { robe: "#93e29b", trim: "#f0d88a", skin: "#fdf3ea", helm: "#191527", crest: "#f3e2a0", cloth: "#dfe8f5" },
   crest: [

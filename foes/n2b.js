@@ -88,7 +88,7 @@
         fire(this, c, 56, 13, 21 * live * big, lx * 0.7 * live, ly * 0.8 * live, now + 0.05, "#ff8a1f");
         fire(this, c, 56, 13, 12 * live * big, lx * 0.45 * live, ly * 0.6 * live, now + 0.1, "#ffd84a");
       }
-      const turn = r.roll + now * 0.7 * live, disc = (x, y, q, col) => { if (this.mode !== "ink") return; c.beginPath(); c.arc(x, y, q, 0, Math.PI * 2); c.fillStyle = col; c.fill(); };
+      const roll = calm() ? 0 : r.roll, turn = roll + now * 0.7 * live, disc = (x, y, q, col) => { if (this.mode !== "ink") return; c.beginPath(); c.arc(x, y, q, 0, Math.PI * 2); c.fillStyle = col; c.fill(); };
       const ring = (q, col, w) => { if (this.mode !== "ink") return; c.beginPath(); c.arc(0, 0, q, 0, Math.PI * 2); c.strokeStyle = col; c.lineWidth = w; c.stroke(); };
       this.ball(c, lerp(-7, 0, down), lerp(1, 17, down), 60, dim);                                               // thickness of the wheel
       this.ball(c, 0, 0, 62, this.cel(-60, -20, 60, 20, dim, wood, 0.4));
@@ -104,7 +104,7 @@
           disc(55.5, -5, 1.9, INK); disc(55.5, 5, 1.9, INK); });
       });
       // the face rolls with the wheel, but rests upright
-      this.at(c, 1, 0, r.roll, () => {
+      this.at(c, 1, 0, roll, () => {
         c.scale(0.84, 0.84);
         const j = r.jaw * 9, w = Math.sin(now * 3) * 1.2 * live;
         this.shape(c, [[-29, -8], [-43, -16, -43, 0], [-41, 12, -28, 9]], sdim, 3.6); this.line(c, [[-32, -4], [-39, -6, -36, 4]], tint(skin, -0.62), 2);          // ear

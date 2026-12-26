@@ -49,7 +49,7 @@
   });
   defineFoe({
     id: "tesso", level: "n2", temper: "quick", name: "鉄鼠", sub: "TESSO · THE IRON RAT", call: "HIM", size: 1.1,
-    intro: "An abbot, cheated of his temple, came back as a rat with iron teeth. He has devoured whole libraries of sutras. Your kanji notes smell delicious.",
+    intro: "Cheated of an emperor’s promise, a monk came back as a rat with iron teeth. He has devoured libraries of sutras. Your kanji notes smell delicious.",
     colors: { foe: "#f0a500", deep: "#7a4300", glow: "#ffe2a0", slab: "#5c3206", under: "#8a8f9c", name: "#fff0cf" },
     palette: { robe: "#e58a1c", trim: "#6b3f28", skin: "#d9968f", helm: "#737b8b", crest: "#ffd27a", cloth: "#f3e6c4" },
     crest: [

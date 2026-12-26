@@ -77,7 +77,7 @@ defineSong("genbu", {
     /* ---- The players ---- */
     const crisp = { release: 0.1 };
     const tuba = make("tuba", by(1, 1, 1, 1.05, 1.1), -0.05, by(0.4, 0.32, 0.28, 0.24, 0.22), { release: 0.2 }), bassoon = make("bassoon", by(0.9, 1.05, 1.05, 1.1, 1.15), -0.25, 0.3, { release: 0.14 });
-    const trombone = make("trombone", by(0, 0.85, 0.85, 1, 1.12), 0.2, 0.3, { release: 0.16 }), bones = make("trombone", 0.45, 0.35, 0.3, { release: 0.12 });
+    const trombone = make("trombone", by(0, 0.85, 0.85, 1, 1.12), 0.2, 0.3, { release: 0.16 }), bones = make("trombone", 0.9, 0.35, 0.3, { release: 0.12 });
     const clar = make("clarinet", by(0.8, 1.05, 1.2, 1.28, 1.35), 0.3, by(0.45, 0.35, 0.28, 0.28, 0.26), crisp), xylo = make("xylo", by(0.3, 0.45, 0.64, 0.68, 0.74), 0.45, 0.28);
     const mute = make("mutetrumpet", by(0.6, 0.6, 0.75, 0.85, 0.9), -0.45, by(0.65, 0.5, 0.35, 0.32, 0.3), { release: 0.14, tone: 4200 });
     const viola = make("viola", by(0.6, 0.8, 0.9, 0.98, 1.1), 0.12, 0.36, { attack: 0.05 }), pad = make("viola", by(0, 0.3, 0.32, 0.34, 0.36), -0.2, 0.4, { attack: 0.2, release: 0.5 });

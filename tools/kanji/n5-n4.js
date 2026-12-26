@@ -71,7 +71,7 @@ const ON = `一 イチ イツ, 十 ジュウ, 間 カン ケン, 分 フン ブ�
 /* Kanji too close in meaning to be offered against each other. */
 const CLOSE = `出去発 強力勉 学習勉研究教業 者人員 市町京 夜夕 品物事 言話語説 問聞 家屋 気心意 思考心 早急
   作建工 主長 真正 文字書 地土 田野 場地 代世 週曜日 図画写 行進 特別 集会 取受 始元本 広大太 仕業事 館堂院 道方 先前元去 生住 気力
-  書本 屋室 会社 明光 意思 通道 家族 自私 起立 終止 開始 問題 質品 写映`;
+  書本 屋室 会社 明光 意思 通道 家族 自私 起立 終止 開始 問題 質品 写映 図計 発始`;
 
 module.exports = [
   { level: "n5", meanings: MEANINGS.n5, kun: KUN, on: ON, close: CLOSE },

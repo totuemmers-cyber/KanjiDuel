@@ -92,8 +92,11 @@
         this.line(c, [[fx - 8, fy - 0.5], [fx + 15, fy - 0.5]], "#c22a50", 2.6); };
       foot(r.bx, r.by, "#cfc0a8"); foot(r.fx, r.fy, "#fbf3e2");
       const bl = w(-13, -5), br = w(10, -2), hb = [r.bx - trail, r.by - 2], hm = [lerp(r.bx, r.fx, 0.62), Math.min(r.by, r.fy) * 0.5 - 6];
-      this.shape(c, [br, [r.hx + 12, r.hy + 26, hm[0], hm[1]], [(hb[0] + hm[0]) / 2, 1, hb[0], hb[1]], [lerp(bl[0], hb[0], 0.35) - 3, lerp(bl[1], hb[1], 0.68), bl[0], bl[1]]], dim);
+      const train = [br, [r.hx + 12, r.hy + 26, hm[0], hm[1]], [(hb[0] + hm[0]) / 2, 1, hb[0], hb[1]], [lerp(bl[0], hb[0], 0.35) - 3, lerp(bl[1], hb[1], 0.68), bl[0], bl[1]]];
+      this.shape(c, train, dim);
+      c.save(); this.path(c, train); c.clip();                 // no scale over the edge of the train
       scales((u, v) => { const lo = [lerp(hb[0] + 5, hm[0], u), lerp(hb[1], hm[1], u) - 1], hi = [lerp(bl[0], br[0], u), lerp(bl[1], br[1], u)]; return [lerp(lo[0], hi[0], v), lerp(lo[1], hi[1], v)]; }, 5, 3, 0.15, tint(gold, -0.42));
+      c.restore();
       const fl = w(-12, -6), fr = w(14, -5), h0 = [lerp(r.bx, r.fx, 0.34), Math.min(r.by, r.fy) * 0.5 - 5], h1 = [r.fx + 9, r.fy - 7], knee = joint(r.hx + 6, r.hy, r.fx, r.fy - 7, 33, 33, -1);
       this.shape(c, [fr, [knee[0] + 13, knee[1] - 4, h1[0], h1[1]], [(h0[0] + h1[0]) / 2, r.fy + 2, h0[0], h0[1]], [r.hx - 9, r.hy + 24, fl[0], fl[1]]], this.cel(-30, 0, 34, 0, dim, P.robe, 0.42));
       scales((u, v) => { const lo = [lerp(h0[0] + 2, h1[0] - 1, u), lerp(h0[1], h1[1], u) - 1], hi = [lerp(fl[0], knee[0] + 12, u), lerp(fl[1], lerp(fr[1], knee[1], 0.7), u)]; return [lerp(lo[0], hi[0], v), lerp(lo[1], hi[1], v)]; }, 4, 3, 0.17, gold);
@@ -303,17 +306,17 @@
       strike: more({ oa: -5.75, spin: 6.2832 }, 8, -26, 0.72, -0.35, 74, -62, -0.05, 32, 0, -30, 0, 60, -40),
       follow: more({ oa: -5.9, spin: 6.2832 }, 10, -24, 0.84, -0.4, 72, -44, 0.12, 33, 0, -31, 0, 50, -34),
       hit:    more({ oa: -2.7, spin: 0 }, -16, -28, -0.42, -0.3, 6, -112, -1.5, 14, -8, -30, 0, -52, -92),
-      win:    more({ oa: -2.05, spin: 0 }, -8, -34, 0.02, -0.12, 26, -112, -1.1, 10, 0, -26, 0, -32, -108),
+      win:    more({ oa: -2.05, spin: 0 }, -8, -34, 0.02, -0.12, 40, -84, -0.75, 10, 0, -26, 0, -32, -108),
       fall:   more({ oa: -1.75, spin: 0 }, -2, -34, 0.02, -0.1, 34, -66, 1.75, 10, -6, 2, -2, 16, -112),
     },
     draw(c, S) {
       const { r, P, B } = S, rust = P.robe, dim = hexTint(rust, -0.36), cream = P.skin, now = calm() ? 0 : this.clock, down = fallen(this, r), mid = [r.hx + Math.sin(r.torso) * 30, r.hy - 30];
       const arc = (x, y, rx, ry, a, l, w) => this.line(c, Array.from({ length: 9 }, (_, i) => { const t = a + l * i / 8; return [x + Math.cos(t) * rx, y + Math.sin(t) * ry]; }), P.crest, w);
-      const wind = this.holds() && this.state !== "hit", turn = Math.abs(r.spin) > 0.6 && Math.abs(r.spin) < 5.9;
+      const wind = this.holds() && this.state !== "hit", spin = calm() ? 0 : r.spin, turn = Math.abs(spin) > 0.6 && Math.abs(spin) < 5.9;
       if (wind && !turn) { arc(r.hx + 4, -9, 50, 9, now * 3 + 3, 2.4, 3.2); arc(r.hx + 2, -34, 40, 9, now * 3.6 + 4, 1.9, 2.6); }
       c.save();
       c.translate(11 * down, 0);
-      c.translate(mid[0], mid[1]); c.rotate(r.spin); c.translate(-mid[0], -mid[1]);
+      c.translate(mid[0], mid[1]); c.rotate(spin); c.translate(-mid[0], -mid[1]);
       if (turn) for (const a of [0, 2.1, 4.2]) { arc(mid[0], mid[1] + 4, 80, 80, a, 1.1, 5); arc(mid[0], mid[1] + 4, 66, 66, a + 0.7, 0.9, 3); }
       // tail: a brush that sways; in the wheel it wraps round, on the ground it lies flat
       const sway = Math.sin(now * 1.9) * 6, ball = turn ? 1 : 0, bend = (a, b, k) => [lerp(lerp(a[0], b[0], ball), k[0], down), lerp(lerp(a[1], b[1], ball), k[1], down)], h = [r.hx, r.hy];

@@ -61,7 +61,7 @@ const windmill = (f, c, x, y, a, turn) => f.at(c, x, y, a, () => {
   f.ball(c, 0, 0, 3.2, "#e5304f", 2.4);
 });
 defineFoe({
-  id: "zashiki", level: "n3", temper: "quick", name: "座敷", sub: "ZASHIKI · THE HOUSE SPIRIT", call: "IT", size: 1.08,
+  id: "zashiki", level: "n3", temper: "quick", name: "座敷", sub: "ZASHIKI-WARASHI · HOUSE SPIRIT", call: "IT", size: 1.08,
   intro: "A house where it lives has good luck. It is out tonight, with all its toys, and would like to play readings. It has never once lost.",
   colors: { foe: "#ff4f7b", deep: "#7a1636", glow: "#ffd9a0", slab: "#7d1a3a", under: "#160d1c", name: "#fff6e4" },
   palette: { robe: "#e0284f", trim: "#ffce4f", skin: "#fff0e2", helm: "#231b3d", crest: "#ffce4f", cloth: "#ff4f7b" },

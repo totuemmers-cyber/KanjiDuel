@@ -44,11 +44,11 @@
 
   const write = (S, level, p) => {
     S.tempo(76); S.meter(4); S.bars(56); S.volume(0.74);
-    const flute = S.part("flute", { vol: 0.95, pan: 0.16, echo: 0.55 }), cello = S.part("cello", { vol: 1.05, pan: -0.14, echo: 0.42 }), horn = S.part("horn", { vol: 0.95, pan: -0.24, echo: 0.48 }), bue = S.part("shinobue", { vol: 0.34, pan: 0.3, echo: 0.55, tone: 5200 });
+    const flute = S.part("flute", { vol: 0.95, pan: 0.16, echo: 0.55 }), cello = S.part("cello", { vol: 1.05, pan: -0.14, echo: 0.42 }), horn = S.part("horn", { vol: 0.95, pan: -0.24, echo: 0.48 }), bue = S.part("shinobue", { vol: 0.6, pan: 0.3, echo: 0.55, tone: 5200 });
     const koto = S.part("koto", { vol: 0.62, pan: -0.32, echo: 0.36 }), solo = S.part("koto", { vol: 0.95, pan: -0.1, echo: 0.42 }), harp = S.part("harp", { vol: 0.5, pan: 0.38, echo: 0.36 });
     const pad = S.part("strings", { vol: 0.42, pan: 0.05, echo: 0.45, attack: 0.5, release: 1 }), line = S.part("strings", { vol: 1, pan: 0.12, echo: 0.42, attack: 0.05, release: 0.4 }), sho = S.part("sho", { vol: 0.26, pan: 0.24, echo: 0.6, attack: 1.4, release: 1.6 });
     const bass = S.part("bass", { vol: 0.75, echo: 0.24, attack: 0.08, release: 0.5 }), drone = S.part("cello", { vol: 0.42, pan: -0.05, echo: 0.45, attack: 0.9, release: 1.2 });
-    const odaiko = S.part("odaiko", { vol: 0.85, echo: 0.55 }), frame = S.part("framedrum", { vol: 0.62, pan: 0.15, echo: 0.36 }), timp = S.part("timpani", { vol: 0.5, pan: -0.1, echo: 0.42 }), bell = S.part("bell", { vol: 0.42, pan: 0.35, echo: 0.65 }), suzu = S.part("suzu", { vol: 0.2, pan: -0.45, echo: 0.55 }), cymbal = S.part("cymbal", { vol: 0.3, pan: 0.2, echo: 0.5 });
+    const odaiko = S.part("odaiko", { vol: 0.85, echo: 0.55 }), frame = S.part("framedrum", { vol: 0.62, pan: 0.15, echo: 0.36 }), timp = S.part("timpani", { vol: 0.5, pan: -0.1, echo: 0.42 }), bell = S.part("bell", { vol: 0.42, pan: 0.35, echo: 0.65, tune: -1.85 }), suzu = S.part("suzu", { vol: 0.2, pan: -0.45, echo: 0.55 }), cymbal = S.part("cymbal", { vol: 0.3, pan: 0.2, echo: 0.5 });
 
     /* 0 mist */
     bell.note([0, 4], 0, "low", 4, { vel: 0.8 }); odaiko.note([0, 4], 0, null, 4, { vel: 0.72 }); odaiko.note([2, 6], 0, null, 2, { vel: 0.4 }); odaiko.note([2, 6], 0.75, null, 2, { vel: 0.28 }); suzu.note([1, 5], 2, "shake", 2, { vel: 0.4 });

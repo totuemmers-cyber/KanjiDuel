@@ -38,7 +38,7 @@
   };
   defineFoe({
     id: "kitsune", level: "n4", temper: "quick", name: "妖狐", sub: "YŌKO · THE FOX SPIRIT", call: "HER", size: 1.06,
-    intro: "Five white tails unfurl above the wet planks, and not one raindrop dares to touch them. She has fooled wiser travellers than you — and she never waits for an answer.",
+    intro: "Five white tails unfurl above the wet planks, one for every traveller who was quite sure of the answer. You would make a lovely sixth.",
     colors: { foe: "#ff6d4a", deep: "#a3261c", glow: "#ffd9c2", slab: "#a8281e", under: "#1b1330", name: "#fff6e4" },
     palette: { robe: "#f8f0e4", trim: "#dd3d2a", skin: "#f3d2b3", helm: "#2c1d3e", crest: "#ff8a35", cloth: "#dd3d2a" },
     crest: [
@@ -61,7 +61,7 @@
       strike: pose(18, -43, 0.74, -0.35, 82, -78, 0.03, 62, 0, -62, 0, -18, -104),
       follow: pose(16, -44, 0.6, -0.3, 70, -98, -0.5, 62, 0, -62, 0, -24, -84),
       hit:    pose(-16, -56, -0.42, -0.25, 22, -66, 0.9, 34, -5, -38, 0, 14, -118),
-      win:    pose(-2, -66, -0.05, -0.04, 34, -72, 0.95, 18, 0, -20, 0, 20, -136),
+      win:    pose(-2, -66, -0.05, -0.04, 34, -72, 0.95, 18, 0, -20, 0, 42, -124),
       fall:   pose(2, -62, 0.02, -0.1, 22, -84, 0, 14, -4, 4, 0, 26, -116),
     },
     draw(c, S) {
@@ -110,8 +110,11 @@
         this.flat(c, [[25, 2.6], [29, 5.4], [26.5, 8.6], [22.6, 5]], INK);
         this.line(c, [[24, 9.5], [16, 10, 11, 7]], INK, 1.8);
         this.flat(c, [[0, -7], [7, -8.6, 16.5, 0.6], [6, 2.6, 0, -7]], red);
-        this.flat(c, [[3.4, -5], [8.6, -5.6, 14, -0.4], [7, 0.4, 3.4, -5]], INK);
-        this.flat(c, [[8.4, -3.8], [11.6, -1.6], [8.6, -1.4]], "#ffd34a");
+        if (!this.holds() || this.state === "hit") { this.line(c, [[3.4, -4.4], [8.6, 0.8, 14, -0.8]], INK, 2.4); }
+        else {
+          this.flat(c, [[3.4, -5], [8.6, -5.6, 14, -0.4], [7, 0.4, 3.4, -5]], INK);
+          this.flat(c, [[8.4, -3.8], [11.6, -1.6], [8.6, -1.4]], "#ffd34a");
+        }
         this.flat(c, [[8, -16.4], [11.4, -9.8], [8.6, -8], [5, -12.4]], red);
         this.line(c, [[-5.6, 3], [0, 5.4, 6, 5.4]], red, 2.4); this.line(c, [[-3.4, 9.4], [2, 9.8, 7, 8.6]], red, 2.4);
         // cord of the mask with a tassel
@@ -206,8 +209,11 @@
         this.flat(c, [[0, -7], [16, -6.6], [16.4, 2.8], [8, 4.6, 0, 2]], P.skin);                      // slit for the eyes
         this.flat(c, [[0, -7], [4, -7], [3, 3], [0, 2]], tint(P.skin, -0.4));
         this.flat(c, [[2, -6.4], [9.4, -2.4], [8.8, -0.2], [2, -3.4]], INK); this.flat(c, [[16.6, -6.4], [11.6, -2.4], [12, -0.2], [16.6, -3.2]], INK);
-        this.flat(c, [[3.6, -2.4], [9, 0], [4.4, 1.6]], "#ffffff"); this.flat(c, [[16.2, -2.2], [12, 0], [15.6, 1.4]], "#ffffff");
-        this.flat(c, [[6.2, -1.4], [8.6, -0.2], [6.4, 1]], INK); this.flat(c, [[14.4, -1.2], [12.4, 0], [14, 1]], INK);
+        if (!this.holds() || this.state === "hit") { this.line(c, [[3.4, -0.6], [6.4, 2, 9.2, 0.2]], INK, 2); this.line(c, [[12, 0.2], [14.2, 1.8, 16.2, -0.6]], INK, 2); }
+        else {
+          this.flat(c, [[3.6, -2.4], [9, 0], [4.4, 1.6]], "#ffffff"); this.flat(c, [[16.2, -2.2], [12, 0], [15.6, 1.4]], "#ffffff");
+          this.flat(c, [[6.2, -1.4], [8.6, -0.2], [6.4, 1]], INK); this.flat(c, [[14.4, -1.2], [12.4, 0], [14, 1]], INK);
+        }
         this.line(c, [[1, 3], [8, 5.6, 16, 3.4]], INK, 2.2); this.line(c, [[-5, 11], [4, 11, 11, 6]], "#241b48", 1.8);
         this.shape(c, [[-16, -12], [0, -16, 16, -13], [17, -7], [0, -10, -17, -5]], teal, 3);          // band with its plate
         this.shape(c, [[4, -17.4], [15, -16], [15.6, -6.6], [4, -8]], "#e3eaff", 2.8);
@@ -312,8 +318,11 @@
         this.flat(c, [[-1, -9], [4, -11], [3, 7], [-1, 5]], tint(P.skin, -0.4));
         this.line(c, [[-1, -9], [8, -13, 18.6, -9]], INK, 2.6); this.line(c, [[18.6, 5], [9, 9, -1, 5], [-3, -2, -1, -9]], INK, 2.6);
         this.flat(c, [[0, -9], [10, -4], [9, 0.6], [0, -4]], INK); this.flat(c, [[19, -9], [13, -4], [13.6, 0.4], [19, -4]], INK);
-        this.flat(c, [[2, -1.8], [9, 1.2], [3, 3.6]], "#fff"); this.flat(c, [[18.4, -1.6], [13.6, 1.2], [17.6, 3.2]], "#fff");
-        this.flat(c, [[5.4, -0.4], [8.6, 1.2], [5.6, 2.8]], INK); this.flat(c, [[16.4, -0.2], [14, 1.2], [16, 2.6]], INK);
+        if (!this.holds() || this.state === "hit") { this.line(c, [[2, 0.4], [5.6, 4, 9.2, 1.6]], INK, 2.2); this.line(c, [[13.4, 1.6], [16, 3.6, 18.4, 0.4]], INK, 2.2); }
+        else {
+          this.flat(c, [[2, -1.8], [9, 1.2], [3, 3.6]], "#fff"); this.flat(c, [[18.4, -1.6], [13.6, 1.2], [17.6, 3.2]], "#fff");
+          this.flat(c, [[5.4, -0.4], [8.6, 1.2], [5.6, 2.8]], INK); this.flat(c, [[16.4, -0.2], [14, 1.2], [16, 2.6]], INK);
+        }
         this.line(c, [[-14, -6], [-10, 6, -13, 18]], "#8d7c90", 2); this.line(c, [[0, 12], [8, 15, 16, 11]], "#8d7c90", 2); this.line(c, [[-9, -19], [2, -23, 13, -18]], "#8d7c90", 1.8);
       });
       // prayer beads over cowl and chest

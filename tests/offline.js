@@ -14,7 +14,7 @@ function makeWorker() {
     const f = url(r).slice(AT.length); site.asked.push(f);
     if (!site.up) throw new TypeError("offline");
     if (site.silent) return new Promise(() => {});
-    const a = new Response(f === "" ? site.html : "content of " + f, { status: f === site.missing ? 404 : 200 });
+    const a = new Response(f === "" ? site.html : "content of " + f, { status: f === site.missing ? 404 : 200, headers: site.times ? site.times(f) : {} });
     return Object.defineProperty(a, "type", { value: site.type || "basic" });
   };
   let calls = 0;
@@ -30,7 +30,7 @@ test("the worker finds every file of the game in index.html", (ok, is) => {
   const { filesOf, numberOf } = makeWorker().inside, files = filesOf(html).map((f) => f.split("?")[0]);
   for (const f of files) ok(fs.existsSync(path.join(root, f)), `${f} does not exist`);
   const walk = (dir) => fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(dir + e.name + "/") : [dir + e.name]));
-  const needed = [...["foes/", "music/songs/"].flatMap(walk), "music/engine.js", "manifest.webmanifest", ...fs.readdirSync(root).filter((f) => /\.(js|css)$/.test(f) && !["sw.js", "test_harness.js", "render_preview.js"].includes(f))];
+  const needed = [...["foes/", "music/songs/"].flatMap(walk), "music/engine.js", "manifest.webmanifest", ...fs.readdirSync(root).filter((f) => /\.(js|css)$/.test(f) && !["sw.js", "test_harness.js"].includes(f))];
   for (const f of needed) ok(files.includes(f), `${f} is not named in index.html`);
   const numbers = new Set([...html.matchAll(/\?v=(\d+)/g)].map((m) => m[1])); is(numbers.size, 1, "one release number for all files"); is(String(numberOf(html)), [...numbers][0], "release");
   ok(filesOf(html).filter((f) => /\.(js|css)/.test(f)).every((f) => /\?v=\d+$/.test(f)), "a script or style without a number");
@@ -54,6 +54,43 @@ test("a release is used whole or not at all", async (ok, is) => {
   w.site.silent = true; is(await text(w.go()), release(22), "a server that never answers"); w.site.silent = false;
   w.site.html = "<h1>We are down</h1>"; is(await text(w.go()), release(22), "a page that is not the game");
   w.site.html = release(23); w.site.type = "opaque"; is(await text(w.go()), release(22), "answers from elsewhere are not stored"); ok(!has(23), "opaque files stored");
+});
+test("only the last whole release is kept beside the new one", async (ok, is) => {
+  const w = makeWorker(), get = async (n, more) => { Object.assign(w.site, { html: release(n), missing: null }, more); const r = await w.go(); await r.rest(); };
+  w.site.html = release(15); await w.send("install"); await get(16, { missing: "ink.js?v=16" }); ok(w.store.has("kanji-duel-v16"), "the test needs a broken attempt");
+  await get(17); is([...w.store.keys()].sort().join(), "kanji-duel-v15,kanji-duel-v17", "caches");
+});
+test("a file of the release before is not taken for a new one, and nothing blocks an update for good", async (ok, is) => {
+  const text = async (w) => { const r = await w.go(); await r.rest(); return r.answer.text(); }, MIN = 60000, T = Date.parse("2026-01-01T12:00:00Z"), date = (t) => new Date(t).toUTCString();
+  const w = makeWorker(); w.site.html = release(20); await w.send("install"); w.site.html = release(21);
+  let now = T + MIN, old = "game.js?v=21"; w.site.times = (f) => ({ Date: date(now), "Last-Modified": date(f === old ? T - 1440 * MIN : T + 1000) });
+  is(await text(w), release(20), "one old file"); ok(!w.store.get("kanji-duel-v21").has(AT + old), "the old file was stored"); old = null; is(await text(w), release(21), "all of one time");
+  // index.html itself is the old one
+  w.site.html = release(22); w.site.times = (f) => ({ Date: date(now), "Last-Modified": date(f ? T : T - 1440 * MIN) }); is(await text(w), release(21), "an old index.html with new files");
+  // a server that keeps the time of each file: held up for a quarter of an hour, no longer
+  now = T + 16 * MIN; is(await text(w), release(22), "a quarter of an hour later");
+  let n = 23; for (const times of [() => ({}), () => ({ Date: date(T) }), (f) => (f ? {} : { Date: date(T), "Last-Modified": date(T) }), (f) => ({ "Last-Modified": date(f ? T - 1440 * MIN : T) }), () => ({ Date: "?", "Last-Modified": "?" })]) { w.site.times = times; w.site.html = release(n); is(await text(w), release(n), `times left out, ${n}`); n++; }
+});
+/* offline.js alone, with a cache, a server and songs that note who reads them */
+function makeCopy({ store = new Map(), v = 9, songs = { title: ["koto"], raijin: ["koto", "taiko"] }, register = async () => {} } = {}) {
+  const on = {}, read_ = [], asked = [], base = "https://example.org/KanjiDuel/", url = (r) => (typeof r === "string" ? r : r.url);
+  const cache = { match: async (r) => store.get(url(r))?.clone(), put: async (r, a) => void store.set(url(r), a), delete: async (r) => store.delete(url(r)), keys: async () => [...store.keys()].map((u) => ({ url: u })) };
+  const win = { location: { protocol: "https:", hostname: "example.org" }, caches: { open: async () => cache }, addEventListener: (type, f) => (on[type] = f), navigator: { serviceWorker: { register, ready: new Promise(() => {}) } } };
+  const Music = { loaded: async () => {}, instruments: (id) => { read_.push(id); return songs[id]; }, files: (id) => read_.push(id) && songs[id].map((n) => `music/bank/${n}.js?b=1`) };
+  const fetch = async (u) => { asked.push(/(\w+)\.js/.exec(u)[1]); return Object.defineProperty(new Response("x"), "type", { value: "basic" }); };
+  const Offline = new Function("window", "document", "Music", "SONGS", "fetch", "setTimeout", read("offline.js") + "; return Offline;")(win, { readyState: "complete", baseURI: base, currentScript: { src: base + "offline.js?v=" + v } }, Music, songs, fetch, (f) => setImmediate(f));
+  return { Offline, on, asked, read: read_, store };
+}
+test("the instruments are looked through once per release, not at every visit", async (ok, is) => {
+  const a = makeCopy(), again = async (more, what, asked, read) => { const b = makeCopy({ store: a.store, ...more }); await b.Offline.fetchMusic(); ok(b.Offline.ready, what + ": not ready"); is(b.asked.join(), asked, what + ", loaded"); is(b.read.length > 0, read, what + ", songs read"); };
+  await a.Offline.fetchMusic(); ok(a.Offline.ready, "ready"); is(a.asked.join(), "koto,taiko", "loaded");
+  await again({}, "the next visit", "", false);
+  await again({ v: 10, songs: { title: ["koto"], raijin: ["koto", "taiko"], enma: ["harp"] } }, "a new song", "harp", true);
+  a.store.delete(AT + "music/bank/taiko.js?b=1"); await again({ v: 10, songs: { title: ["koto"], raijin: ["koto", "taiko"], enma: ["harp"] } }, "a lost instrument", "taiko", true);
+});
+test("the connection coming back also installs the worker", async (ok, is) => {
+  let tries = 0; const { Offline, on } = makeCopy({ register: async () => { if (++tries === 1) throw new Error("offline"); } });
+  Offline.keepProgress = () => {}; Offline.start(); is(tries, 1, "tries at the start"); on.online(); is(tries, 2, "tries once the line is back");
 });
 test("the worker keeps out of everything else", async (ok) => {
   const w = makeWorker(); await w.send("install");

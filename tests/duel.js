@@ -28,6 +28,18 @@ test("a full run: five enemies, healing, victory", (ok, is) => {
   ok(t.includes(`${hits} of ${hits + 2} right`) && t.includes(`Kanji met: ${met} of ${all} (+${met})`), t);
   ok(makePage({ storage: p.storage }).doc.getElementById("titleStats").textContent.includes(`Kanji met: ${met} of ${all}`), "progress on the title screen");
 });
+test("hits, time, damage and look-alikes are those of the table in README.md", (ok, is) => {
+  const table = { n5: [3, 9, 15, 0], n4: [3, 8.5, 18, 1], n3: [4, 8, 21, 1], n2: [4, 7.5, 24, 2], n1: [5, 7, 28, 2] }, more = { steady: [0, 0], quick: [-1, -3], heavy: [1, 4] }, seen = new Set();
+  for (let seed = 1; seed < 40; seed++) makePage({ seed: seed * 7919 }).G.lineup.forEach((e, i) => {
+    const [hits, time, dmg, alike] = Object.values(table)[i], [t, d] = more[e.temper]; seen.add(e.level + e.temper);
+    is(e.level, Object.keys(table)[i], "level"); is([e.hits, e.timer, e.dmg, e.alike].join(), [hits, time + t, dmg + d, alike].join(), e.id);
+  });
+  ok(seen.size > 10, "too few kinds drawn: " + [...seen]);
+});
+test("the enemy's look-alikes reach the buttons", (ok, is) => {
+  const p = makePage(), share = (i) => { p.G.enemy = p.G.lineup[i]; let n = 0; for (let j = 0; j < 40; j++) { ask(p, "待", "meaning"); n += p.D.answers.children.filter((b) => !b.option.right && p.looksAlike(p.G.current, b.option.x)).length; } return n / 40; };
+  p.begin(); const first = share(0); is(share(1), 1, "N4: always one"); is(share(4), 2, "N1: always two"); ok(first < 0.6, "N5: only by chance, " + first);
+});
 test("harder levels hit harder, and temper counts", (ok, is) => {
   for (let seed = 1; seed <= 4; seed++) {
     const p = makePage({ seed: seed * 7919 }); p.begin();
@@ -107,6 +119,18 @@ test("a streak goes on from run to run and ends only with a miss; the record is 
   ok(q.D.msgBody.textContent.includes(`Longest streak: 1 record ${hits + 2}`), "this run and the record apart: " + q.D.msgBody.textContent);
 });
 
+test("the record is kept under its old name", (ok, is) => {
+  const p = makePage({ storage: { kanjiDuelBest: "7", kanjiDuelStreak: "3" } }); is(p.G.best, 7, "record"); is(p.G.streak, 3, "streak");
+  p.begin(); p.right(); is(p.G.best, 7, "a shorter streak"); is(p.storage.kanjiDuelStreak, "4", "saved streak");
+  for (let i = 0; i < 4; i++) ask(p, "待", "meaning"); is(p.G.best, 8, "a longer one"); is(p.storage.kanjiDuelBest, "8", "saved record");
+});
+test("two tabs: a shorter streak never takes the place of the record, and a reset ends both", (ok, is) => {
+  const find = (e, text) => (e.tagName === "BUTTON" && e.textContent === text ? e : e.children.map((c) => find(c, text)).find(Boolean));
+  const storage = { kanjiDuelBest: "5" }, a = makePage({ storage }), b = makePage({ storage }); a.begin(); b.begin();
+  a.G.streak = 14; a.right(); is(storage.kanjiDuelBest, "15", "record of the first tab"); b.G.streak = 5; b.right(); is(storage.kanjiDuelBest, "15", "after 6 in the other"); is(b.G.best, 15, "which knows it now");
+  a.toTitle(); a.Book.show(); ["Reset all progress", "Erase everything"].forEach((t) => a.click(find(a.Book.over, t))); is(storage.kanjiDuelBest, "0", "erased"); b.right(); is(b.G.streak, 1, "streak of the other tab after a reset"); is(b.G.best, 1, "its record"); is(makePage({ storage }).G.best, 1, "after a reload");
+});
+
 /* --- the three questions --- */
 test("reading: the word on the slip, kana to choose, two seconds more, and no reading before the answer", (ok, is) => {
   const p = makePage(); p.begin(); ask(p, "末", "reading"); const [word, kana, meaning] = p.G.question.word;
@@ -171,6 +195,11 @@ test("a break in a question: covered, no time lost, the same question again", (o
   for (const key of ["p", "Escape", "Enter", " "]) { p.key("p"); is(p.G.scene, "waiting", "P"); p.wait(500); p.key(key); is(p.G.scene, "duel", key + " continues"); p.wait(100); }
   p.wait(500); p.click(p.button(false)); p.wait(500); p.click(p.D.waitBtn); p.key("p"); is(p.G.scene, "resolving", "only while a question is up");
 });
+test("a break in the last moment leaves time to answer, but only once", (ok, is) => {
+  const p = makePage(); p.begin(); const stop = () => { p.click(p.D.waitBtn); is(p.G.scene, "waiting", "break"); p.wait(500); p.click(p.D.resumeBtn); };
+  p.wait(p.G.timeLeft * 1000 - 300); stop(); is(p.G.timeLeft, 1, "a second"); p.wait(420); p.fire(p.D.app, "pointerdown"); stop(); ok(p.G.timeLeft < 0.6, "no endless time");
+  p.wait(3000); is(p.G.scene, "lesson", "then it is over"); p.goOn(); p.wait(p.G.timeLeft * 1000 - 300); stop(); is(p.G.timeLeft, 1, "the next question"); p.wait(420); p.click(p.button(true)); is(p.G.right, 1, "answered in time");
+});
 test("a hidden page costs no life: the question waits", (ok, is) => {
   const p = makePage(); p.begin(); p.wait(1000); const left = p.G.timeLeft;
   p.doc.hidden = true; p.fire(p.doc, "visibilitychange"); p.wait(60000); p.doc.hidden = false; p.fire(p.doc, "visibilitychange"); p.wait(5000);
@@ -225,6 +254,24 @@ test("sound switched off stays off from the first note of a saved game", (ok, is
 });
 
 /* --- roads, enemies, the end --- */
+test("no enemy of a run comes in the next one, whatever happens in between", (ok) => {
+  for (let seed = 1; seed < 40; seed++) {
+    const ids = (p) => p.G.lineup.map((f) => f.id), storage = {}; let p = makePage({ storage, seed, blocked: seed % 2 === 0 }); p.begin(); const last = ids(p); p.toTitle();
+    ok(!ids(p).some((id) => last.includes(id)), "after Leave"); if (seed % 2 === 0) continue;       // blocked storage: only within the visit
+    for (let i = 1; i < 4; i++) { p = makePage({ storage, seed: seed + i * 100 }); ok(!ids(p).some((id) => last.includes(id)), `after ${i} reloads`); }
+  }
+});
+test("the winner shows it once the last blow has landed", (ok, is) => {
+  const p = makePage(); p.begin(); p.wrong(); is(p.enemy.state, "idle", "after any other blow"); p.G.playerHp = 1; p.goOn(); p.click(p.button(false)); p.wait(400); is(p.enemy.state, "attack", "during the blow");
+  p.wait(1200); is(p.enemy.state, "win", "in the lesson"); p.goOn(); is(p.G.scene, "gameover", "end"); p.wait(5000); is(p.enemy.state, "win", "behind the end screen"); p.face(); is(p.enemy.state, "idle", "the next one");
+});
+test("a screen reader hears who comes, and how it ended", (ok, is) => {
+  const p = makePage(); p.click(p.D.startBtn); const said = () => p.D.status.textContent, e = p.G.lineup[0]; ok(said().includes("N5") && said().includes(e.sub) && said().includes(e.intro), said());
+  p.face(); p.wrong(); const k = p.G.current; p.G.playerHp = 0; p.goOn(); ok(said().includes("DEFEAT") && said().includes("You fell to") && said().includes("0 of 1 right"), said()); ok(!said().includes(k.m) && !said().includes("To study"), "not the list: " + said());
+});
+test("the loading title comes alive with the last line", (ok, is) => {
+  const p = makePage(); is(p.win.gameReady, true, "gameReady"); is(p.D.startBtn.textContent, "始 · BEGIN", "label"); ok(!p.D.startBtn.disabled && !p.doc.getElementById("bookBtn").disabled, "buttons");
+});
 test("the banner follows the climb, the enemies stay their own strength, and the end screen names the road", (ok, is) => {
   const p = makePage(); p.Roads.choose("n3"); p.begin(); let again;
   for (let i = 0; i < 5; i++) {
@@ -262,5 +309,9 @@ test("a drawing error costs a frame, not the game, and is reported once", (ok, i
   const p = makePage(); p.begin(); const back = p.World.back; let calls = 0, errors = 0; p.World.back = () => { calls++; throw new Error("no paint"); };
   for (let i = 0; i < 10; i++) try { p.wait(20); } catch (e) { errors++; }
   is(errors, 1, "reports"); is(calls, 10, "frames"); p.World.back = back; p.right(); is(p.G.right, 1, "the duel goes on");
+});
+test("another window in front holds the question, and nothing else", (ok, is) => {
+  const p = makePage(), blur = () => p.win.handlers.blur.forEach((f) => f()); blur(); is(p.G.scene, "title", "title"); p.begin(); blur(); is(p.G.scene, "waiting", "question");
+  p.wait(500); p.click(p.D.resumeBtn); p.wait(500); p.click(p.button(true)); blur(); is(p.G.scene, "resolving", "answered");
 });
 };

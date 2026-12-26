@@ -18,12 +18,14 @@ const calmQuery = window.matchMedia ? window.matchMedia("(prefers-reduced-motion
 const calm = () => !!(calmQuery && calmQuery.matches);
 
 function resize() {
+  const oldW = W, oldH = H;
   DPR = Math.min(window.devicePixelRatio || 1, 2.5);
   W = window.innerWidth;
   H = window.innerHeight;
   canvas.width = Math.round(W * DPR);
   canvas.height = Math.round(H * DPR);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (oldW && oldH) for (const p of petals) { p.x *= W / oldW; p.y *= H / oldH; }      // the leaves fill the turned screen as well
   // 1% of the height that is really visible: vh counts the part behind Safari's bars as well
   document.documentElement.style.setProperty("--vh", H / 100 + "px");
   // Tall, narrow windows (phone held upright, iPad Split View): fighters above, answers below.
@@ -64,6 +66,7 @@ let shake = 0;
 
 /* ---------------- Game state ---------------- */
 const BEST_KEY = "kanjiDuelBest", STREAK_KEY = "kanjiDuelStreak", FOES_KEY = "kanjiDuelFoes", MUTE_KEY = "kanjiDuelMuted";
+const stored = (key) => Math.max(0, parseInt(Store.get(key) || "0", 10) || 0);
 const G = {
   scene: "title",        // title | intro | duel | waiting (paused in a question) | resolving | lesson | gameover | victory
   run: 0,                // counts the runs; delayed steps of an earlier run do nothing
@@ -75,8 +78,8 @@ const G = {
   enemy: null,
   enemyHits: 0,
   enemyMaxHits: 0,
-  streak: parseInt(Store.get(STREAK_KEY) || "0", 10) || 0,     // goes on from run to run, only a miss ends it
-  best: parseInt(Store.get(BEST_KEY) || "0", 10) || 0,          // the record
+  get streak() { return Progress.streak; }, set streak(n) { Progress.streak = n; },     // goes on from run to run, only a miss ends it
+  get best() { return Progress.best; }, set best(n) { Progress.best = n; },              // the record
   asked: 0, right: 0,
   longest: 0,            // the longest streak reached in this run
   missed: new Map(),     // kanji missed in this run, in order
@@ -92,6 +95,7 @@ const G = {
   timeLeft: 0,
   timeMax: 0,
   timerActive: false,
+  eased: false,          // this question was given a last second after a break
   pressedAt: -1e4,       // when a finger last came down on an answer
   reviewLeft: 0,         // seconds until the duel goes on by itself; 0 = it waits for the player
   reviewMax: 0,
@@ -113,6 +117,7 @@ const LATE_TAP = 300;    // ms a finger already on an answer may take to lift af
 const player = new Fighter("L");
 let enemy = new Fighter("R");
 let enemySize = 1;
+let enemyAt = RIGHT;     // the share of the width where the enemy stands now; aside while its name band is up
 
 /* ---------------- DOM refs ---------------- */
 const byId = (id) => document.getElementById(id);
@@ -302,6 +307,7 @@ function startGame() {
   Audio0.init();
   if (!G.drawn) G.lineup = drawLineup();
   G.drawn = false;
+  G.lastFoes = G.lineup.map((f) => f.id); Store.set(FOES_KEY, G.lastFoes.join());
   Music.start(Audio0.ctx, bossOf(G.lineup));
   G.run++;
   G.timerActive = false;
@@ -345,14 +351,12 @@ function toTitle() {
 
 /* One enemy per level, N5 to N1, drawn at random; none is met again in the very next run. */
 function drawLineup() {
-  const last = (Store.get(FOES_KEY) || "").split(",");
-  const lineup = LEVELS.map((level) => {
+  const last = G.lastFoes || (Store.get(FOES_KEY) || "").split(",");
+  return LEVELS.map((level) => {
     const all = FOES.filter((f) => f.level === level.id), fresh = all.filter((f) => !last.includes(f.id));
     const foe = choice(fresh.length ? fresh : all), t = TEMPER[foe.temper];
     return { ...foe, hits: level.hits, dmg: level.dmg + t.dmg, timer: level.timer + t.timer, alike: level.alike, levels: [[level.id]] };
   });
-  Store.set(FOES_KEY, lineup.map((f) => f.id).join());
-  return lineup;
 }
 
 /* The N1 boss at the end of the run decides its music. */
@@ -381,6 +385,10 @@ function showMessage({ kind, stamp, level, title, sub, button, body }) {
   D.msgBody.scrollTop = 0;
   setButton(D.msgBtn, ...button);
   D.msg.classList.remove("hidden");
+  // the focus goes to the button: a screen reader hears the rest from here, without the long list of missed kanji
+  const list = body.findIndex((e) => e.tagName === "UL");
+  const lines = (list < 0 ? body : body.slice(0, list - 1)).flatMap((e) => (e.tagName === "DIV" ? [...e.children] : [e]));
+  say(ja(title), `. ${level ? level + ". " : ""}${sub}. `, lines.map((e) => e.textContent.replace(/[.:]$/, "")).join(". ") + ".");
   D.msgBtn.focus({ preventScroll: true });
 }
 
@@ -427,6 +435,7 @@ function startRound() {
   sayQuestion();
   // timer
   G.timeMax = G.timeLeft = cfg.timer + ASKS[q.kind].extra;
+  G.eased = false;
   G.pressedAt = -1e4;
   G.timerActive = true;
   player.trigger("idle");
@@ -442,10 +451,12 @@ function hold() {
   D.waitScreen.classList.remove("hidden");
   D.resumeBtn.focus({ preventScroll: true });
 }
-/* the same question again, thrown anew, with the time that was left */
+/* the same question again, thrown anew, with the time that was left: once at least a second of it, as no tap
+   counts at first */
 function resume() {
   if (G.scene !== "waiting" || !ready()) return;
   enter("duel");
+  if (G.timeLeft < 1 && !G.eased) { G.timeLeft = 1; G.eased = true; }
   D.waitScreen.classList.add("hidden");
   D.quiz.classList.remove("held");
   replay(D.quiz, "thrown");
@@ -483,6 +494,7 @@ function setStreak(n) {
   G.streak = n;
   Store.set(STREAK_KEY, String(n));
   G.longest = Math.max(G.longest, n);
+  G.best = Math.max(G.best, stored(BEST_KEY));     // another tab may have a longer one
   if (G.streak > G.best) { G.best = G.streak; Store.set(BEST_KEY, String(G.best)); }
 }
 
@@ -539,6 +551,7 @@ function resolveWrong(target, picked) {
     showFlash(picked ? "不覚！" : "時間切れ", "L", "#ff9a8f");
   });
   later(PACE.lesson, () => {
+    if (G.playerHp <= 0) enemy.trigger("win");     // it was the last blow; the pose stays behind the defeat screen
     showLesson(target, picked);
     if (picked) { startReview(PACE.study); showHold(); }     // time ran out: nobody may be there, so it waits
   });
@@ -749,6 +762,7 @@ document.addEventListener("keydown", (e) => {
 ["pointerup", "touchend", "click", "keydown"].forEach((type) =>
   document.addEventListener(type, () => { if (!document.hidden) Audio0.wake(); }, { capture: true, passive: true }));
 document.addEventListener("visibilitychange", () => { if (document.hidden) { Audio0.sleep(); hold(); } else Audio0.wake(); });
+window.addEventListener("blur", hold);           // the page can still be seen, but the player works in another window
 
 /* ---------------- Main loop ---------------- */
 let last = performance.now();
@@ -786,6 +800,9 @@ function step(dt) {
   if (!calm()) updatePetals(dt);
   player.update(dt);
   enemy.update(dt);
+  // the name band of the intro would hide the head of a long enemy: there it stands a little further right
+  const aside = G.scene === "intro" && W > H ? RIGHT + 0.05 : RIGHT;
+  enemyAt = calm() ? aside : enemyAt + (aside - enemyAt) * (1 - Math.exp(-10 * dt));
   shake = calm() ? 0 : Math.max(0, shake - dt * 40);
 }
 
@@ -800,7 +817,7 @@ function draw(t) {
   player.scale = FIGHTER_SCALE;
   enemy.scale = FIGHTER_SCALE * enemySize;
   player.draw(ctx, W * LEFT, GROUND);
-  enemy.draw(ctx, W * RIGHT, GROUND);
+  enemy.draw(ctx, W * enemyAt, GROUND);
   World.front(ctx, petals, t);           // leaves, rain or snow in front
 
   ctx.restore();
@@ -808,6 +825,8 @@ function draw(t) {
 
 /* ---------------- Boot ---------------- */
 Progress.load();
+G.best = Math.max(G.best, stored(BEST_KEY)); G.streak = stored(STREAK_KEY);
+Store.set(FOES_KEY, Store.get(FOES_KEY) || "");     // changes nothing, but shows at once whether this browser keeps anything
 Audio0.muted = Store.get(MUTE_KEY) === "1";
 Music.mute(Audio0.muted);
 showMuted();
@@ -820,3 +839,11 @@ setEnemy(0);              // the first enemy already waits on the title screen
 titleMusic();
 requestAnimationFrame((t) => { last = t; loop(t); });
 Offline.start();
+
+/* index.html shows the buttons switched off until every script is there; it looks at gameReady to tell. */
+function openGate() {
+  setButton(D.startBtn, "始", "BEGIN");
+  D.startBtn.disabled = byId("bookBtn").disabled = false;
+  window.gameReady = true;
+}
+openGate();

@@ -107,7 +107,7 @@ const WORDS = {
   畏: [["畏敬", "いけい", "awe; reverence"], ["畏れる", "おそれる", "to be in awe of"]],
   慰: [["慰める", "なぐさめる", "to console"], ["慰安", "いあん", "comfort; recreation"]],
   彙: [["語彙", "ごい", "vocabulary"], ["語彙力", "ごいりょく", "command of vocabulary"]],
-  淫: [["淫ら", "みだら", "lewd; indecent"], ["淫乱", "いんらん", "lewdness"]],
+  淫: [["淫ら", "みだら", "lewd; indecent"], ["淫乱", "いんらん", "lewd; promiscuous"]],
   韻: [["韻", "いん", "rhyme"], ["余韻", "よいん", "reverberation; lingering effect"]],
   渦: [["渦", "うず", "whirlpool"], ["渦中", "かちゅう", "in the middle of (a scandal)"]],
   詠: [["詠む", "よむ", "to compose (a poem)"], ["朗詠", "ろうえい", "recitation (of a poem)"]],

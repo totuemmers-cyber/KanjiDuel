@@ -92,7 +92,7 @@ const OWN = {
   亥: { kun: "い", on: "ガイ", parts: "亥", words: [["亥年", "いどし", "year of the boar"]] },
 };
 /* Rare or outdated readings are left out. */
-const KUN = `頁 -, 贅 -, 晦 つごもり, 凛 -, 烏 からす, 灸 -, 伊 -, 墟 -, 阿 おもね.る, 燭 -, 唖 -, 狗 いぬ, 歪 ゆが.む ひず.む, 纏 +まと.める まと.う`, ON = `唖 ア`;
+const KUN = `頁 -, 贅 -, 晦 つごもり, 凛 -, 烏 からす, 灸 -, 伊 -, 墟 -, 阿 おもね.る, 燭 -, 唖 -, 狗 いぬ, 歪 ゆが.む ひず.む, 纏 +まと.める まと.う, 翔 +か.ける, 靭 +しな.やか`, ON = `唖 ア, 斐 +ヒ イ`;
 const WORDS = {
   汲: [["汲む", "くむ", "to scoop up (water)"], ["汲み取る", "くみとる", "to sense (feelings)"]], 馴: [["馴染む", "なじむ", "to get used to"], ["馴染み", "なじみ", "familiarity"]],
   叩: [["叩く", "たたく", "to hit, to knock"], ["叩き", "たたき", "seared, chopped fish"]], 咥: [["咥える", "くわえる", "to hold in the mouth"]],

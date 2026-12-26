@@ -34,7 +34,7 @@ const claws = (f, c, k) => {
 };
 defineFoe({
   id: "susanoo", level: "n1", temper: "heavy", name: "須佐", sub: "SUSANOO · THE STORM BREAKER", call: "HIM", size: 1.18,
-  intro: "Heaven threw him out for bad manners. He cut an eight-headed serpent to pieces and then wrote a poem about it. He would like to see your handwriting.",
+  intro: "Heaven threw him out for bad manners. He cut an eight-headed serpent to pieces and then wrote a poem about it. You are expected to know it by heart.",
   colors: { foe: "#2f8cff", deep: "#123f8c", glow: "#d5f0ff", slab: "#0f3470", under: "#081226", name: "#ffdf9a" },
   palette: { robe: "#2468cf", trim: "#d8943a", skin: "#d99868", helm: "#2a3a78", crest: "#f0b850", cloth: "#1f6fd6" },
   crest: [
@@ -233,7 +233,7 @@ function surf(f, c, S, len) {
   const u = clamp((f.t - 0.21) / 0.24, 0, 1);
   if (u > 0.08) for (let i = 0; i < 9; i++) { const a = -2.7 + i * 0.32, d = (22 + (i * 17) % 26) * easeOut(u); f.ball(c, tip[0] + Math.cos(a) * d, tip[1] + Math.sin(a) * d + u * u * 34, (3 + (i * 5) % 4) * (1 - u * 0.6), i % 3 ? FOAM : PALE, 2.8); }
 }
-/* ===== Nue: ape's face, badger's hide, tiger's limbs, and a tail with opinions of its own =====
+/* ===== Nue: ape's face, raccoon dog's hide, tiger's limbs, and a tail with opinions of its own =====
    It undoes the turn of the falling body and lies down flat. Extra numbers of a pose: nk = lean of the neck, jaw = open 0-1;
    kx, ky, ka, km = head of the snake: place, angle, mouth; ax, ay and qx, qy = pull of its curve at the root and at the head; cl = size of the cloud. */
 const more = (p, extra) => Object.assign(p, extra);
@@ -250,7 +250,7 @@ const striped = (f, c, a, b, w0, w1, col, dark, bulge, at) => {
 };
 defineFoe({
   id: "nue", level: "n1", temper: "quick", name: "鵺", sub: "NUE · THE NIGHT CHIMERA", call: "IT", size: 1.16,
-  intro: "Ape, badger, tiger, snake: it was put together like a difficult kanji. An emperor lost his sleep over it. Try reading it one part at a time.",
+  intro: "Ape, raccoon dog, tiger, snake: it was put together like a difficult kanji. An emperor lost his sleep over it. Try reading it one part at a time.",
   colors: { foe: "#7d6bff", deep: "#33248a", glow: "#e4deff", slab: "#251a5e", under: "#0a0718", name: "#f6f37a" },
   palette: { robe: "#4a3f8f", trim: "#f08a2c", skin: "#d9655c", helm: "#2a2358", crest: "#f0ee3c", cloth: "#7d6bff" },
   crest: [

@@ -1,5 +1,5 @@
 /* ============================================================
-   Kanji Duel — two last bosses of N1: Izanami, queen of the land of the dead, and Fudō Myōō, whom nothing moves
+   Kanji Duel — more N1 enemies: Izanami, queen of the land of the dead, and Fudō Myōō, whom nothing moves
    draw and weapon are called with the Fighter as `this`; its brushes are in fighter.js.
    Izanami's poses carry the angle of her torch (ta).
    ============================================================ */
@@ -372,7 +372,7 @@ defineFoe({
     const fist = (h, col) => { this.ball(c, h[0], h[1], 8, col, 3.6); for (const q of [-3, 0.4, 3.8]) this.line(c, [[h[0] + q, h[1] - 1], [h[0] + q * 0.9, h[1] + 4.4]], cut, 1.6); };
     const muscle = (m, col, metal) => { this.limb(c, m.el, m.h, 9.4, 7.4, col, 1.2); this.limb(c, m.sh, m.el, 13, 9.8, col, 1.16); ring(mid(m.sh, m.el, 0.5), m.el, 12.6, metal); ring(mid(m.h, m.el, 0.3), m.el, 9.4, metal); };
     // left arm and the rope: a coil at rest, a line to the opponent in the attack
-    const X = this.reach * (1 - r.dash) + B.gap - r.px, out = atk ? Math.min(easeOut(ramp(atk, 0.05, 0.16)), 1 - ramp(atk, 0.46, 0.62)) : 0, thrown = out > 0.01 && !still;
+    const X = this.reach * (1 - r.dash) + B.gap - r.px + 48 * ramp(atk, 0.23, 0.3), out = atk ? Math.min(easeOut(ramp(atk, 0.05, 0.16)), 1 - ramp(atk, 0.46, 0.62)) : 0, thrown = out > 0.01 && !still;
     const reach = (sh, to) => { const [l1, l2] = B.arm, d = Math.hypot(to[0] - sh[0], to[1] - sh[1]), z = Math.min(1, (l1 + l2 - 0.5) / (d || 1)), h = [sh[0] + (to[0] - sh[0]) * z, sh[1] + (to[1] - sh[1]) * z]; return { sh, h, el: joint(sh[0], sh[1], h[0], h[1], l1, l2, to[0] < sh[0] - 6 ? -1 : 1) }; }, far = reach(spine(-20, B.spine - 11), [r.ox, r.oy]), near = reach(spine(22, B.spine - 11), [r.wx, r.wy]);
     const farArm = () => {
       const h = far.h, w = Math.sin(now * 1.6) * 1.5;

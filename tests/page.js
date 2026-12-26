@@ -18,10 +18,12 @@ function makePage({ storage = {}, blocked = false, seed = 1, record = false, sou
   const nothing = () => {}, gradient = () => ({ addColorStop: nothing });
   let now = 0, timers = [], frame = null, order = 0;
   const ctx = new Proxy({}, {
-    get: (t, p) => (/^create.*Gradient$/.test(p) ? gradient : record ? (...a) => { calls.push([p, ...a]); } : nothing),
+    get: (t, p) => checked(p, /^create.*Gradient$/.test(p) ? gradient : record ? (...a) => { calls.push([p, ...a]); } : nothing),
     set: () => true,
   });
   const calls = [];
+  const sizes = { arc: [2], ellipse: [2, 3], createRadialGradient: [2, 5] };       // a real canvas throws on a negative radius
+  const checked = (p, f) => (sizes[p] ? (...a) => { if (sizes[p].some((i) => a[i] < 0)) throw new Error(`IndexSizeError: ${p}(${a})`); return f(...a); } : f);
   function el(tag, id) {
     const cls = new Set(), handlers = {}, attrs = {};
     let text = "";
@@ -66,7 +68,7 @@ function makePage({ storage = {}, blocked = false, seed = 1, record = false, sou
     createBufferSource() { return this.node(); } createBuffer(c, n) { return { getChannelData: () => new Float32Array(n) }; }
   }
   const localStorage = { getItem: (k) => (k in storage ? storage[k] : null), setItem: (k, v) => { storage[k] = String(v); } };
-  const win = { innerWidth: 1180, innerHeight: 820, devicePixelRatio: 2, addEventListener() {}, AudioContext: sound === "none" ? undefined : AudioStub,
+  const win = { innerWidth: 1180, innerHeight: 820, devicePixelRatio: 2, handlers: {}, addEventListener(type, fn) { (this.handlers[type] = this.handlers[type] || []).push(fn); }, AudioContext: sound === "none" ? undefined : AudioStub,
     OfflineAudioContext: class { decodeAudioData(b, done) { done({ duration: 3, sampleRate: 100, getChannelData: () => new Float32Array(300).fill(0.5) }); } },
     get localStorage() { if (blocked) throw new Error("SecurityError"); return localStorage; } };
   let s = seed;                                      // repeatable randomness

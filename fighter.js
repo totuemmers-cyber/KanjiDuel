@@ -98,7 +98,7 @@ class Fighter {
       r = this.track(t, [
         [0, idle],
         [I * 0.38, { ...K.coil, px: -10 }, easeOut],
-        [I * 0.82, { ...K.dash, dash: 0.88 * go, lift: -hop }, (e) => e * e],
+        [I * 0.82, { ...K.dash, dash: 0.88 * go, lift: still ? 0 : -hop }, (e) => e * e],
         [I, { ...K.strike, dash: go }, easeOut],
         [I + 0.17, { ...K.follow, dash: go, px: 5 }, easeOut],
         [I + 0.27, { ...K.follow, dash: go, px: 4 }],

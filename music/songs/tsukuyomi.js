@@ -122,7 +122,7 @@
   const halfMoon = (S, p) => {
     S.tempo(92); S.bars(24); S.volume(0.77);
     const { left, right, tune, bells, ghost, vibes, cello, viola, under, trumpet, koto, bass, timpani, frame, sea, triangle, suzu, marks } = players(S, {
-      left: ["piano", 0.55, -0.35, 0.28, PEDAL], right: ["piano", 0.42, 0.25, 0.3, PEDAL], tune: ["piano", 0.85, 0.05, 0.35, PEDAL], bells: ["handchime", 0.55, 0.45, 0.45], ghost: ["bowvibes", 0.3, -0.1, 0.45, { release: 0.7 }], vibes: ["vibes", 0.55, 0.45, 0.4],
+      left: ["piano", 0.55, -0.35, 0.28, PEDAL], right: ["piano", 0.42, 0.25, 0.3, PEDAL], tune: ["piano", 0.85, 0.05, 0.35, PEDAL], bells: ["handchime", 0.55, 0.45, 0.45], ghost: ["bowvibes", 0.3, -0.1, 0.45, { release: 0.7 }], vibes: ["vibes", 0.55, 0.45, 0.4, PEDAL],
       cello: ["cello", 0.85, -0.18, 0.36, { attack: 0.04 }], viola: ["viola", 1, 0.12, 0.38, { attack: 0.04 }], under: ["viola", 0.5, -0.3, 0.38, { attack: 0.1 }], trumpet: ["mutetrumpet", 2.4, -0.3, 0.5, FAR], koto: ["koto", 0.5, 0.5, 0.45], bass: ["bass", 1.35, 0, 0.12, { attack: 0.03 }],
       timpani: ["timpani", 0.7, 0.1, 0.3], frame: ["framedrum", 0.95, -0.15, 0.28], sea: ["sea", 0.4, 0, 0.3, SURF], triangle: ["triangle", 0.24, 0.5, 0.4], suzu: ["suzu", 0.2, -0.5, 0.4], marks: ["marktree", 0.22, 0.4, 0.45] });
     const first = `${HA1} ${HA2} AS`, far = `${HB1} ${HB2}`, last = `${HF} ${HA2} AS`;
@@ -154,7 +154,7 @@
   const farSide = (S, p) => {
     S.tempo(108); S.bars(32); S.volume(0.76);
     const { left, right, tune, bells, ghost, vibes, cello, viola, under, trumpet, koto, bass, timpani, frame, didge, sea, triangle, suzu, marks } = players(S, {
-      left: ["piano", 0.6, -0.35, 0.25, PEDAL], right: ["piano", 0.42, 0.25, 0.28, PEDAL], tune: ["piano", 0.9, 0.05, 0.4, PEDAL], bells: ["handchime", 0.6, 0.45, 0.45], ghost: ["bowvibes", 0.36, -0.1, 0.48, { release: 0.7 }], vibes: ["vibes", 0.5, 0.45, 0.4],
+      left: ["piano", 0.6, -0.35, 0.25, PEDAL], right: ["piano", 0.42, 0.25, 0.28, PEDAL], tune: ["piano", 0.9, 0.05, 0.4, PEDAL], bells: ["handchime", 0.6, 0.45, 0.45], ghost: ["bowvibes", 0.36, -0.1, 0.48, { release: 0.7 }], vibes: ["vibes", 0.5, 0.45, 0.4, PEDAL],
       cello: ["cello", 0.9, -0.18, 0.34, { attack: 0.03 }], viola: ["viola", 1.05, 0.12, 0.36, { attack: 0.03, tone: 3000 }], under: ["viola", 0.5, -0.3, 0.36, { attack: 0.08 }], trumpet: ["mutetrumpet", 2.6, -0.2, 0.5, FAR], koto: ["koto", 0.55, 0.5, 0.42], bass: ["bass", 1.6, 0, 0.1, { attack: 0.02 }],
       timpani: ["timpani", 0.9, 0.1, 0.28], frame: ["framedrum", 0.8, -0.15, 0.25], didge: ["didge", 0.62, 0, 0.25, { damp: true, attack: 0.3, release: 1 }], sea: ["sea", 0.4, 0, 0.3, SURF], triangle: ["triangle", 0.25, 0.5, 0.4], suzu: ["suzu", 0.24, -0.5, 0.35], marks: ["marktree", 0.24, 0.4, 0.45] });
     const dark = `${HB1} ${HB2D}`, behind = `${HM1} ${HM2}`, still = "D ED D ED GB ED AS AS", far = `${HB1} ${HB2}`, flood = HF.replace("AC AC", "FM FM");
@@ -188,7 +188,7 @@
   const fullMoon = (S, p) => {
     S.tempo(124); S.bars(36); S.volume(0.73);
     const { left, right, tune, bells, ghost, vibes, cello, viola, under, trumpet, koto, bass, timpani, frame, didge, sea, triangle, suzu, marks } = players(S, {
-      left: ["piano", 0.62, -0.38, 0.22, PEDAL], right: ["piano", 0.44, 0.28, 0.25, PEDAL], tune: ["piano", 0.85, 0.05, 0.35, PEDAL], bells: ["handchime", 0.62, 0.45, 0.42], ghost: ["bowvibes", 0.32, -0.1, 0.45, { release: 0.6 }], vibes: ["vibes", 0.5, 0.48, 0.34],
+      left: ["piano", 0.62, -0.38, 0.22, PEDAL], right: ["piano", 0.44, 0.28, 0.25, PEDAL], tune: ["piano", 0.85, 0.05, 0.35, PEDAL], bells: ["handchime", 0.62, 0.45, 0.42], ghost: ["bowvibes", 0.32, -0.1, 0.45, { release: 0.6 }], vibes: ["vibes", 0.5, 0.48, 0.34, PEDAL],
       cello: ["cello", 1, -0.18, 0.32, { attack: 0.02 }], viola: ["viola", 1.2, 0.1, 0.36, { attack: 0.03, tone: 3000 }], under: ["viola", 0.5, -0.32, 0.34, { attack: 0.06 }], trumpet: ["mutetrumpet", 2.6, -0.25, 0.45, FAR], koto: ["koto", 0.55, 0.52, 0.36], bass: ["bass", 1.75, 0, 0.1, { attack: 0.02 }],
       timpani: ["timpani", 1, 0.1, 0.25], frame: ["framedrum", 0.85, -0.15, 0.22], didge: ["didge", 0.62, 0, 0.25, { damp: true, attack: 0.3, release: 0.8 }], sea: ["sea", 0.45, 0, 0.3, SURF], triangle: ["triangle", 0.26, 0.5, 0.36], suzu: ["suzu", 0.28, -0.5, 0.3], marks: ["marktree", 0.28, 0.4, 0.4] });
     const first = `${HA1} ${HA2} AS`, broad = twice(first), RISE = "a! c e b! d f", CREST = "a! c e b! d f c! e f b! d f";

@@ -1,5 +1,5 @@
 /* ============================================================
-   Kanji Duel — two final bosses for the summit at sunrise: Yamata no Orochi and the Kirin
+   Kanji Duel — more N1 enemies: Yamata no Orochi and the Kirin
    Their poses carry extra numbers of their own; the engine blends them like the usual ones.
    ============================================================ */
 "use strict";

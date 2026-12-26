@@ -20,13 +20,13 @@ defineFoe({
     { fill: "#2a0807", d: "M34 68Q50 62 66 68 62 80 50 80 38 80 34 68Z" },
     { fill: "#fff3d6", d: "M36 72 39 58 44 70ZM64 72 61 58 56 70Z" },
   ],
-  build: { leg: [27, 29], arm: [33, 34], spine: 54, neck: 7, chains: [[1.1, -16, 6, 9, 0.6]], gap: 104, size: 1.17, hop: 26, drop: [30, -11, 0.02] },
+  build: { leg: [27, 29], arm: [33, 34], spine: 54, neck: 7, chains: [[1.1, -16, 6, 9, 0.6]], gap: 112, size: 1.17, hop: 26, drop: [30, -11, 0.02] },
   poses: {
     idle:   pose(-8, -48, 0.36, -0.1, 27, -72, -2.42, 30, 0, -36, 0, 40, -46),
     coil:   pose(-20, -40, 0, 0, -6, -132, -2.7, 28, 0, -42, 0, 38, -92),
     dash:   pose(10, -54, 0.3, 0, 8, -146, -2.6, 38, -16, -40, -22, 50, -80),
     strike: pose(10, -36, 0.72, -0.4, 60, -50, 0.36, 48, 0, -48, 0, 46, -28),
-    follow: pose(11, -34, 0.92, -0.45, 58, -42, 0.42, 48, 0, -48, 0, 44, -22),
+    follow: pose(11, -34, 0.92, -0.45, 58, -42, 0.27, 48, 0, -48, 0, 44, -22),
     hit:    pose(-16, -46, -0.3, -0.35, 10, -112, -2.6, 30, -7, -38, 0, 36, -108),
     win:    pose(-4, -52, 0, -0.2, 16, -146, -1.6, 26, 0, -28, 0, 44, -118),
     fall:   pose(0, -52, 0, -0.2, 22, -70, 0, 14, -4, -2, 0, 26, -122),
@@ -67,13 +67,14 @@ defineFoe({
     this.at(c, S.head[0] + 17, S.head[1] - 1, r.torso * 0.3 + r.head, () => {
       const hair = "#2a1830";
       this.shape(c, [[-18, 8], [-29, 2], [-21, -4], [-28, -15], [-15, -14], [-14, -27], [-4, -19], [5, -28], [9, -17], [16, -12], [0, 0]], hair);
-      const horn = (x, k) => this.shape(c, [[x - 5, -15], [x - 11 * k, -30, x + 1 * k, -46], [x + 5 * k + 2, -30, x + 6, -16]], this.cel(0, -46, 0, -14, "#fff6dc", "#d8a24a", 0.55), 3.6);
-      horn(-5, 1); 
+      const horn = (pts) => this.shape(c, pts, this.cel(0, -46, 0, -14, "#fff6dc", "#d8a24a", 0.55), 3.6);
+      horn([[-10, -15], [-16, -30, -4, -46], [2, -30, 1, -16]]);
       this.shape(c, [[-14, -10], [2, -22, 17, -11], [21, -4], [19, 8], [12, 17, 0, 16], [-11, 13, -14, -10]], this.cel(-14, 0, 20, -4, dim, P.skin, 0.4));
       this.shape(c, [[-14, -5], [-25, -9], [-15, 5]], dim, 3.2);
-      horn(9, -0.7);
+      horn([[4, -15], [6, -30, 9, -44], [19, -32, 15, -16]]);
       this.flat(c, [[-3, -9], [6, -3], [5, 1], [-3, -3]], INK); this.flat(c, [[20, -9], [10, -3], [11, 1], [20, -4]], INK);   // brows
-      this.flat(c, [[-2, -2], [6, 1.5], [0, 3]], "#ffe14d"); this.flat(c, [[19, -2.5], [11, 1.5], [17, 2.6]], "#ffe14d");
+      if (this.state === "hit" || !this.holds()) for (const [x, y, s] of [[1.5, 0.5, 3.6], [15.5, 0.5, 3]]) { this.line(c, [[x - s, y - s], [x + s, y + s]], "#ffe14d", 2.6); this.line(c, [[x + s, y - s], [x - s, y + s]], "#ffe14d", 2.6); }
+      else { this.flat(c, [[-2, -2], [6, 1.5], [0, 3]], "#ffe14d"); this.flat(c, [[19, -2.5], [11, 1.5], [17, 2.6]], "#ffe14d"); }
       this.flat(c, [[-3, 7], [8, 4, 19, 6], [17, 13, 8, 13.5], [0, 13, -3, 7]], "#3a0d16");
       this.flat(c, [[-1, 12.5], [1, 3], [4, 12]], "#fff6dc"); this.flat(c, [[13, 12], [15.6, 3], [17.6, 11]], "#fff6dc");
       this.flat(c, [[5, 6], [12, 6], [10, 8.4], [7, 8.4]], "#fff6dc");
@@ -130,7 +131,7 @@ defineFoe({
       this.flat(c, [[14, -44], [9, -28], [16, -35]], P.skin);
       this.shape(c, [[-14, -9], [14, -9], [14, 0], [-14, 0]], "#b5472f", 3.4);
     });
-    if (this.holds()) this.sheath(c, S, "#3a1620", P.crest);
+    this.at(c, r.hx, r.hy, clamp(-r.tilt / 1.4, 0, 1) * 1.35, () => { c.translate(-r.hx, -r.hy); this.sheath(c, S, "#3a1620", P.crest); });      // in the fall it turns until it lies flat
     if (!drawn && this.holds()) this.at(c, r.wx, r.wy, r.wa + Math.PI, () => {     // only the grip shows
       this.shape(c, [[-13, -3.2], [13, -3.2], [13, 3.2], [-13, 3.2]], "#e9dcb8", 3.4);
       if (this.mode === "ink") for (let i = -9; i < 11; i += 5) this.line(c, [[i, -2.6], [i + 3, 2.6]], "#3a1620", 1.8);
@@ -169,7 +170,7 @@ defineFoe({
     { fill: "#e0a93a", d: "M24 58 50 64 76 58Q74 80 50 92 26 80 24 58Z" },
     { fill: "#1a1322", d: "M34 72H66L60 80 56 74 50 82 44 74 40 80Z" },
   ],
-  build: { leg: [36, 36], arm: [27, 28], spine: 49, neck: 14, chains: [[0.98, -12, 9, 14, 0.3]], gap: 106, size: 1, drop: [48, -99, 1.72] },
+  build: { leg: [36, 36], arm: [27, 28], spine: 49, neck: 18, chains: [[0.98, -12, 9, 14, 0.3]], gap: 106, size: 1, drop: [48, -99, 1.72] },
   poses: {
     idle:   pose(-3, -64, 0.03, 0.05, 45, -86, -0.98, 25, 0, -30, 0, -34, -62),
     coil:   pose(-14, -54, -0.1, 0.15, -14, -104, -3.0, 30, 0, -42, 0, 34, -96),
@@ -207,8 +208,11 @@ defineFoe({
       this.shape(c, [[-4, 3], [4, 6, 15, 2], [17, 6], [11, 14], [3, 19, -6, 10]], this.cel(-6, 0, 16, 0, "#b5701e", gold, 0.42), 3);
       this.flat(c, [[4, 10], [6.4, 15], [8, 9.6]], "#fff6dc"); this.flat(c, [[10.6, 9.4], [12, 13.6], [13.6, 8.6]], "#fff6dc");
       this.line(c, [[2, 9.6], [14, 8]], INK, 1.8);
-      this.flat(c, [[-1, -4], [6, -0.8], [0, 1.4]], "#ff5a3c"); this.flat(c, [[14, -4.4], [8.6, -0.8], [13.6, 0.8]], "#ff5a3c");
-      this.flat(c, [[0.6, -2.8], [5, -0.8], [1.4, 0.3]], "#fff0c2"); this.flat(c, [[13, -3], [9.6, -0.9], [12.8, 0]], "#fff0c2");
+      if (!this.holds() && this.t > 0.38) { this.line(c, [[-1, -2.4], [3, 0.4], [6, -0.6]], "#ff5a3c", 2); this.line(c, [[14, -2.6], [11.4, 0.2], [8.6, -0.6]], "#ff5a3c", 2); }      // the glow goes out
+      else {
+        this.flat(c, [[-1, -4], [6, -0.8], [0, 1.4]], "#ff5a3c"); this.flat(c, [[14, -4.4], [8.6, -0.8], [13.6, 0.8]], "#ff5a3c");
+        this.flat(c, [[0.6, -2.8], [5, -0.8], [1.4, 0.3]], "#fff0c2"); this.flat(c, [[13, -3], [9.6, -0.9], [12.8, 0]], "#fff0c2");
+      }
       this.shape(c, [[-16, -7], [-17, -26, 0, -26], [16, -25, 16, -8], [0, -3, -16, -7]], this.cel(-9, -24, 5, -2, plate, deep, 0.62, tint(plate, 0.45)));
       this.shape(c, [[-4, -9], [14, -13, 21, -5], [12, -3, -4, -4]], gold, 3.2);
       horn([[4, -17], [30, -20, 42, -56], [42, -24, 14, -10]]);
@@ -217,7 +221,7 @@ defineFoe({
     if (this.holds()) this.weapon(c, r.wx, r.wy, r.wa);
     const near = this.arm(c, S, 9, [r.wx, r.wy], 11, 8, plate, plate);
     this.handOn(c, near.h, gold, 6.4);
-    this.plate(c, near, plate, gold, gold, 1.28);
+    this.plate(c, near, plate, gold, gold, 1);
   },
   weapon(c, x, y, a) {
     this.katana(c, x, y, a, 104, { wide: 1.35, glow: "#ffb52e", steel: "#fff0c2", spine: "#e8962a", guard: this.palette.crest });

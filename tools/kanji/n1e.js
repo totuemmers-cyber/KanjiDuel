@@ -6,8 +6,8 @@
 const MEANINGS = `殆 almost, 悉 all / entirely, 頗 very / extremely, 淵 deep pool / abyss, 菖 iris, 蒲 cattail / iris,
   菩 bodhisattva, 薩 bodhisattva, 袈 monk's robe, 裟 monk's robe, 之 this (old word),
   也 to be (old word), 此 this (old spelling), 淀 stagnate / settle, 硯 inkstone, 糠 rice bran, 桐 paulownia (tree),
-  茜 madder red, 萩 bush clover, 槌 hammer / mallet, 禿 bald, 稜 ridge line / edge, 鞠 ball (old game), 佃 rented rice field,
-  撥 repel / flick away, 托 saucer / alms bowl, 鋲 tack / rivet, 稟 submit for approval, 杵 pestle (for mochi),
+  茜 madder red, 萩 bush clover, 槌 hammer / mallet, 禿 bald, 稜 ridge line / edge, 鞠 ball (old game), 佃 cultivated rice field,
+  撥 repel / flick away, 托 hold out / saucer, 鋲 tack / rivet, 稟 submit for approval, 杵 pestle (for mochi),
   婉 indirect / graceful, 扁 flat, 腱 tendon, 贔 favoritism, 屓 favoritism, 羹 hot soup / bean jelly,
   竄 tamper with, 烹 cook, 芥 mustard / tiny bits, 廻 go around, 瞰 look down from above, 剽 plagiarize / comical,
   陀 sound da (Buddha), 迦 Shakyamuni (Buddha), 註 note / annotation, 虔 pious / devout, 蛹 pupa / chrysalis,
@@ -112,7 +112,7 @@ const OWN = {
   黴: own("かび か.びる", "バイ", "微黒", "黴|かび|mold", "黴菌|ばいきん|germs"),
   姜: own("-", "キョウ", "羊女", "生姜|しょうが|ginger", "紅生姜|べにしょうが|red pickled ginger"),
   椒: own("-", "ショウ", "木叔", "胡椒|こしょう|pepper", "山椒|さんしょう|Japanese pepper"),
-  跨: own("また.ぐ またが.る", "コ", "足夸", "跨ぐ|またぐ|to step over", "跨がる|またがる|to straddle"),
+  跨: own("また.ぐ またが.る", "コ", "足夸", "跨ぐ|またぐ|to step over", "跨る|またがる|to straddle; to span"),
   縋: own("すが.る", "ツイ", "糸追", "縋る|すがる|to cling to", "縋り付く|すがりつく|to cling tightly to"),
   碌: own("-", "ロク", "石录", "碌に|ろくに|hardly, not properly", "碌でもない|ろくでもない|good-for-nothing"),
   忽: own("たちま.ち", "コツ", "勿心", "忽ち|たちまち|in an instant", "忽然|こつぜん|all of a sudden"),
@@ -200,8 +200,8 @@ const OWN = {
   闊: own("-", "カツ", "門活舌", "迂闊|うかつ|careless", "闊歩|かっぽ|striding along"),
   巷: own("ちまた", "コウ", "共己", "巷|ちまた|the streets, the public", "巷間|こうかん|around town"),
   凱: own("-", "ガイ", "豈几", "凱旋|がいせん|triumphant return", "凱旋門|がいせんもん|triumphal arch"),
-  妓: own("-", "ギ コ", "女支", "舞妓|まいこ|apprentice geisha", "芸妓|げいぎ|geisha"),
-  曰: own("いわ.く", "-", "日", "曰く|いわく|according to; to say"),
+  妓: own("-", "ギ", "女支", "舞妓|まいこ|apprentice geisha", "芸妓|げいぎ|geisha"),
+  曰: own("いわ.く", "-", "日", "曰く|いわく|according to ..., ... says"),
   俄: own("にわか", "ガ", "亻我", "俄雨|にわかあめ|rain shower", "俄然|がぜん|suddenly"),
   揆: own("-", "キ", "扌癸", "一揆|いっき|(peasant) uprising"),
   淹: own("い.れる", "-", "氵奄", "淹れる|いれる|to make (tea, coffee)"),
@@ -218,9 +218,9 @@ const OWN = {
 };
 
 /* Rare or outdated readings are left out. */
-const KUN = `頗 すこぶ.る, 爺 じじ, 廟 -, 也 なり, 稟 -, 昌 -, 芥 あくた, 羹 -, 醇 -, 劫 -, 駿 -, 庄 -, 鞠 まり, 綾 あや, 佃 つくだ, 桐 きり, 咄 -, 伽 とぎ, 鋲 -, 稜 -, 滓 かす, 截 -, 瓢 -,
+const KUN = `頗 すこぶ.る, 爺 じじ, 廟 -, 也 なり, 稟 -, 昌 -, 芥 あくた, 靖 +やす.んじる, 羹 -, 醇 -, 劫 -, 駿 -, 庄 -, 鞠 まり, 綾 あや, 佃 つくだ, 桐 きり, 咄 -, 伽 とぎ, 鋲 -, 稜 -, 滓 かす, 截 -, 瓢 -,
   殆 ほとん.ど, 悉 ことごと.く, 之 これ, 此 これ この, 乃 -, 輔 -, 愈 いよいよ, 吃 ども.る, 昏 -, 煉 -, 宥 なだ.める, 焉 -, 鳳 -`;
-const ON = `也 ヤ, 淀 デン, 佃 デン, 杞 キ, 桐 トウ, 伽 ガ, 駿 シュン, 輔 ホ, 截 セツ, 劫 コウ ゴウ, 乃 ナイ, 慧 ケイ エ, 曾 ソウ, 昏 コン, 掟 -, 杭 -`;
+const ON = `也 ヤ, 淀 デン, 佃 デン, 杞 キ, 桐 トウ, 伽 ガ, 駿 シュン, 輔 ホ, 截 セツ, 劫 コウ ゴウ, 乃 ナイ, 慧 ケイ エ, 芥 +カイ ケ, 曾 ソウ, 昏 コン, 掟 -, 杭 -`;
 const WORDS = {
   迦: [["釈迦", "しゃか", "Shakyamuni, the Buddha"]], 嚥: [["誤嚥", "ごえん", "swallowing the wrong way"], ["嚥下", "えんげ", "swallowing"]],
   廻: [["輪廻", "りんね", "cycle of rebirth"], ["廻る", "まわる", "to go around"]], 婉: [["婉曲", "えんきょく", "indirect, roundabout"]],
@@ -262,6 +262,8 @@ const CLOSE = `殆粗凡 悉皆全総斉 頗甚極 之此其是 淀滞沈 菖蒲
   托鉢 鍾洞窟 虔篤 猜惑 逼挨 狛獅狗 牌碑 恍悦 抉彫 稀乏 掠奪攫 賽奉献捧 悶憂 慟哭哀 訊諮 垢塵穢 爛腐 昂隆 噎窒 溜淀
   茹煮沸炊 惹魅引誘 仇敵恨讐怨 昏暮晩宵暗冥 掟則規律法戒 煉練錬 隕落墜 蛤貝鮑 誹謗罵侮嘲毀 戮殺 晰明瞭昭析 裔孫嗣 逢会遇遭邂逅 只唯但 涜汚穢辱 宥慰赦許寛 仄淡微幽朧朦 偲慕懐憶
   聳嵩高 窪凹陥 靡揺 撼振震揺 寵愛恵恩 讃褒誉賛称謳 焉終末了 杭柱棒 函箱 闊広寛 巷街町 凱勝 曰云言 俄突急頓忽 淹煎 壕堀溝 洩漏 咀嚼噛 朦朧曖昧霞茫 橙柑 囮餌 庵舎荘 罫線
-  脛足脚腿 肋骨胸 肛尻 彗星 挽臼 套蓋 托託 宣曰 窪洞窟 堕隕陥 剖剪裁 瞰覧 咥咀嚼 喰咀嚼 葱韮 鯖鯵 淹漬浸 阿陀迦薩 至赴`;
+  脛足脚腿 肋骨胸 肛尻 彗星 挽臼 套蓋 托託 宣曰 窪洞窟 堕隕陥 剖剪裁 瞰覧 咥咀嚼 喰咀嚼 葱韮 鯖鯵 淹漬浸 阿陀迦薩 至赴
+  憾懺 暇隙閑 赴趣 禍祟 践蹂躙 瘍瘤 睡瞑 遵辿 結綴 昌昭 昌晰 椎槌 維綱縄 維締縛 綺綾 慨慟 憧惚 泌滲 叩敲 撃敲 殴敲 拍敲 撲敲 廟宮 昏玄 博闊汎 詐嘘 循廻 獰激烈 誇矜驕傲慢 渋躊躇逡憚 塀屏垣 唸轟 攫掴獲
+  洪溢 茸菌 咄噺 蛤蜃 昏晦冥 獲貰 是尤 雅婉 悟諒 疎怠 疎忌 催奨 汰擢 歪捩 烹茹 須筈 鞄嚢 模塑 伊其`;
 
 module.exports = { level: "n1", meanings: MEANINGS, own: OWN, kun: KUN, on: ON, words: WORDS, close: CLOSE };

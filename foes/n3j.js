@@ -85,7 +85,7 @@ const wheel = (f, c, x, y, R, turn, dim) => f.at(c, x, y, turn, () => {
   f.ball(c, 0, 0, 4.4, gold, 2.6);
 });
 defineFoe({
-  id: "fuguruma", level: "n3", temper: "steady", name: "文車", sub: "FUGURUMA · THE LETTER WRAITH", call: "HER", size: 1.08,
+  id: "fuguruma", level: "n3", temper: "steady", name: "文車", sub: "FUGURUMA-YŌHI · LETTER WRAITH", call: "HER", size: 1.08,
   intro: "A hundred love letters, never answered and never thrown away. She is still waiting for a reply. Yours had better be legible.",
   colors: { foe: "#ff86b8", deep: "#7c2850", glow: "#ffe3e6", slab: "#6f2347", under: "#170f20", name: "#fff0dc" },
   palette: { robe: "#f6e6c6", trim: "#e0a94a", skin: "#fbeae2", helm: "#1d1524", crest: "#e0608f", cloth: "#ff86b8" },

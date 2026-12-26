@@ -470,9 +470,9 @@ const World = (() => {
     const want = G.enemyIndex, key = `${want}|${W}|${H}|${GROUND}|${DPR}`;
     if (key !== built) {
       const moved = place !== want && L && !calm();
-      if (moved) {                                   // keep one flat picture of the old place to fade from
+      if (moved) {                                   // keep one flat picture of the old place to fade from, without the fighters
         old = old || document.createElement("canvas"); old.width = W; old.height = H;
-        old.getContext("2d").drawImage(canvas, 0, 0, W, H); since = time;
+        old.getContext("2d").drawImage(flat, 0, 0, W, H); since = time;
       } else since = time - 9;
       place = want; w = W; h = H; g0 = GROUND; built = key; light = 0;
       build();
@@ -493,7 +493,7 @@ const World = (() => {
     const come = (1 - easeOut(age)) * PAD * 0.8, sway = Math.sin(t * 0.13) * 7;
 
     put(ctx, L.sky);
-    const d = L.disc, dy = Math.max(Y(p.from + (p.to - p.from) * light), 100 + d.r * (p.under || 1));
+    const d = L.disc, dy = Math.max(Y(p.from + (p.to - p.from) * light), Math.min(100, g0 * 0.15) + d.r * (p.under || 1));
     ctx.drawImage(d.c, w / 2 - d.R, dy - d.R, d.R * 2, d.R * 2);
     if (L.far) { ctx.globalAlpha = p.veil || 0.36; put(ctx, L.far, sway * 1.6, Math.sin(t * 0.35) * 4); ctx.globalAlpha = 1; }
     put(ctx, L.bands, clamp(Math.sin(t * 0.05) * 30 + come * 0.2, -PAD, PAD));

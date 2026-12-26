@@ -16,7 +16,7 @@
   const SECOND = ["G4:3 C5 Eb5:2", "Db5:4 Bb4:2", "Ab4:3 Eb5 Ab5:2", "G5:4 Eb5:2", "F5:3 Ab5 C6:2", "C6:4 G5:2", "F5:3 Ab5 F5:2", "Eb5:6"];   // second voice of the chorale, over the theme an octave below
   const LAMENT = ["Eb5:6", "Eb5:2 Db5:4", "Db5:2 C5:4", "C5:2 Bb4:4", "Bb4:2 Ab4:4", "Ab4:2 G4:2 C5:2", "F5:4 Bb4:2", "C5:6"];               // sighs that hang over every bar line
   const HOLLOW = ["G3+C4:6", "Bb3+F4:6", "Eb4+Ab4:6", "Eb3+Eb4:6", "C4+F4:6", "C4+Eb4:6", "Db4+F4:6", "Eb4+G4:6"];                                             // held notes that leave the sighs their place
-  const FLAMES = ["C5:2 G4 Ab4 G4 Eb4", "F4:2 Db4 Eb4 F4:2", "Eb5:2 C5 Db5 C5 Ab4", "Bb4:2 G4 Ab4 Bb4:2", "C5 Db5 C5 Ab4 F4 Ab4", "G4:2 C5:2 Eb5:2", "F5 Eb5 Db5 C5 Bb4 Ab4", "G4:2 C5:4"];
+  const FLAMES = ["C5:2 G4 Ab4 G4 Eb4", "F4:2 Db4 Eb4 F4:2", "Eb5:2 C5 Db5 C5 Ab4", "Bb4:2 G4 Ab4 Bb4:2", "C5 Db5 C5 Ab4 F4 Ab4", "Eb4:2 C5:2 Eb5:2", "F5 Eb5 Db5 C5 Bb4 Ab4", "G4:2 C5:4"];
   const PLEA = ["Ab4:3 Bb4 C5:2", "G4:4 Bb4:2", "F4:3 G4 Ab4:2", "Eb4:6", "F4:3 Ab4 Db5:2", "C5:4 F5:2", "D5:3 Eb5 D5:2", "B4:6"];               // the tune of B
   const CHASE = ["Eb5:2 G5 Db5:2 F5", "C5:2 Eb5 Bb4:2 G4", "Ab4:2 C5 C5:2 Eb5", "F5:2 Db5 C5:3", "Eb5:2 G5 Db5:2 F5", "C5:2 Eb5 Bb4:2 G4", "Ab4:2 C5 C5:2 G5", "F5:2 Bb5 G5:3"];
   /* ---- Harmony, bar by bar: r the ground, d the contrabass, m t riff notes, abc the three upper voices ---- */
@@ -101,7 +101,7 @@
         say(mist, 8, fig(A, "c:6"), { vel: 0.42 });
         // B: silence in the court, the plea
         say(cello, 16, up(PLEA, -1), { vel: 0.68 }); say(bass, 16, fig(B, "d:6"), { vel: 0.5 }); say(ground, 16, GROUND_B.slice(0, 4), { vel: 0.35 });
-        if (odd) say(koto2, 16, fig(B, ".:2 b, c:3"), { vel: 0.7 }); else say(trem, 16, fig(B, "c:6"), { vel: 0.42, cres: [0.7, 1.2] });
+        if (odd) say(koto2, 16, fig(B, ".:2 b, c:3"), { vel: 0.7 }); if (pass !== 1) say(trem, 16, fig(B, "c:6"), { vel: 0.42, cres: [0.7, 1.2] });
         // A'': the koto takes fire over horns
         say(koto, 24, pass === 2 ? SUNG : FLAMES, { vel: 0.8 }); say(horn, 24, HOLLOW, { vel: 0.5, cres: [0.8, 1.15] });
         say(koto2, 24, fig(A, ".:4 a b"), { vel: 0.65 }); say(strings, 24, LAMENT, { vel: 0.42, cres: [0.7, 1.1] });

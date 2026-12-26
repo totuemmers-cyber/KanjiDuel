@@ -242,12 +242,12 @@ defineFoe({
     strike: more({ ba: -0.42, bd: 106, bt: 0.1, open: 0.5, puff: 0.3, beak: 1 }, 6, -58, 0.42, -0.16, 74, -20, 0, 26, 0, -20, 0, 74, -40),
     follow: more({ ba: -0.2, bd: 104, bt: 0.1, open: 0.85, puff: 0.2, beak: 0.6 }, 8, -55, 0.46, -0.2, 74, -8, 0, 26, 0, -20, 0, 74, -28),
     hit:    more({ ba: -2.7, bd: 62, bt: -0.2, open: 0.7, puff: 1, beak: 1 }, -10, -64, -0.26, -0.2, 30, -44, 0, 18, -6, -20, 0, 42, -44),
-    win:    more({ ba: -2.98, bd: 60, bt: 0, open: 0.7, puff: 0.35, beak: 0.55 }, 2, -64, -0.08, -0.06, -30, 22, 0, 17, 0, -13, 0, 68, -36),
+    win:    more({ ba: -2.98, bd: 60, bt: 0, open: 0.7, puff: 0.35, beak: 0.55 }, 2, -64, -0.08, -0.06, -30, 22, 0, 17, 0, -13, 0, 66, -22),
     fall:   more({ ba: 0, bd: 80, bt: 0, open: 1, puff: 0.2, beak: 0.5 }, 0, -60, 0, 0, 40, 0, 0, 40, -4, 8, 0, 40, 0),
   },
   draw(c, S) {
     const { P } = S, out = this.state === "defeat", q = out ? clamp((this.t - 0.1) / (this.dur - 0.16), 0, 1) : 0, e = q * q * (3 - 2 * q), hurt = this.state === "hit" || out, won = this.state === "win";
-    const LIE = { ...POSES.suzume.fall, hx: -68, hy: -41, torso: -1.52, head: -0.14, wx: 22, wy: 30, ox: 26, oy: -30, fx: -4, fy: -92, bx: -30, by: -98, ba: 0.02, bd: 88, open: 1, puff: 0.15 };
+    const LIE = { ...POSES.suzume.fall, hx: -68, hy: -41, torso: -1.52, head: -0.14, wx: 22, wy: 30, ox: 26, oy: -30, fx: -4, fy: -92, bx: -30, by: -98, ba: 0.12, bd: 88, open: 1, puff: 0.15 };
     const r = out && this.t >= 0.1 ? { ...mix(POSES.suzume.hit, LIE, e), px: 0, lift: 0, tilt: 0 } : S.r;
     const live = idling(this), now = calm() ? 0 : this.clock;
     const brown = P.robe, dark = "#6d3319", cream = P.skin, buff = "#cfa67c", red = P.cloth;

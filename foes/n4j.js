@@ -76,7 +76,7 @@
 
   defineFoe({
     id: "samebito", level: "n4", temper: "heavy", name: "鮫人", sub: "SAMEBITO · THE SHARK MAN", call: "HIM", size: 1.14,
-    intro: "Banished from the Dragon Palace, he lodges under the bridge. His tears turn into rubies. One look at your handwriting, and he is rich.",
+    intro: "Banished from the Dragon Palace, he lodges under the bridge. His tears turn into rubies. Three of your answers, and he is rich.",
     colors: { foe: "#2fd0b5", deep: "#0f5660", glow: "#c8fff0", slab: "#143a60", under: "#200f1c", name: "#f0fff6" },
     palette: { robe: "#d79f3c", trim: "#e6ece0", skin: "#3565a6", helm: "#8c2b48", crest: "#3ff0b8", cloth: "#b8283a" },
     crest: [

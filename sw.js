@@ -22,14 +22,23 @@ async function lastComplete() {
   for (const name of await releases()) { const hit = await (await caches.open(name)).match(HOME); if (hit) return hit; }
   return null;
 }
+/* GitHub's CDN ignores the number after the ? and keeps a file for ten minutes: just after a release it may still answer
+   with the file of the release before. All files of a release carry the same time there, so one with another time than
+   index.html is refused while the newer of the two is younger than a quarter of an hour. Later no old copy can be left:
+   a server that gives no times, or each file its own, never holds an update up for good. */
+const time = (r, name) => Date.parse(r.headers.get(name));        // not a number if the server does not say
+function mixed(a, b) {
+  const x = time(a, "Last-Modified"), y = time(b, "Last-Modified"), now = Math.max(time(a, "Date"), time(b, "Date"));
+  return Math.abs(x - y) > 60000 && now - Math.max(x, y) < 900000;
+}
 /* Asks the server, not the browser's own cache: that may hold an index.html ten minutes old. */
 async function freshIndex() {
   const r = await fetch(HOME, { cache: "no-cache" });
   if (!whole(r)) throw new Error("no index.html");
-  return r.text();
+  return { html: await r.text(), answer: r };
 }
 /* Puts a release on the device. After a broken attempt it goes on with what is missing. */
-async function save(html) {
+async function save({ html, answer }) {
   const number = numberOf(html); if (!number) throw new Error("not a release");
   const cache = await caches.open("kanji-duel-v" + number), before = await cache.match(HOME);
   if (before && (await before.text()) === html) return;
@@ -37,12 +46,15 @@ async function save(html) {
     const numbered = f.includes("?v="), url = new URL(f, HOME).href;
     if (numbered && (await cache.match(url))) return;
     const r = await fetch(url, { cache: numbered ? "default" : "no-cache" });
-    if (!whole(r)) throw new Error("no " + f);
+    if (!whole(r) || (numbered && mixed(answer, r))) throw new Error("no " + f);
     await cache.put(url, r);
   }));
   await cache.put(HOME, page(html));
-  // The release before stays: a page may just be loading from it. Older ones go.
-  for (const name of (await releases()).filter((n) => RELEASE.exec(n)[1] < number).slice(1)) await caches.delete(name);
+  // The last whole release before stays: a page may just be loading from it. Older ones and broken attempts go.
+  let kept = false;
+  for (const name of (await releases()).filter((n) => RELEASE.exec(n)[1] < number)) {
+    if (!kept && (await (await caches.open(name)).match(HOME))) kept = true; else await caches.delete(name);
+  }
 }
 
 self.addEventListener("install", (e) => e.waitUntil(freshIndex().then(save).then(() => self.skipWaiting())));
@@ -54,7 +66,7 @@ async function openGame(event) {
   event.waitUntil(saved.catch(() => {}));         // goes on in the background, for the next visit
   const old = await lastComplete().catch(() => null);
   if (!old) return fetch(event.request);
-  try { const html = await inTime(index, WAIT_INDEX); await inTime(saved, WAIT_FILES); return page(html); } catch (e) { return old; }
+  try { const { html } = await inTime(index, WAIT_INDEX); await inTime(saved, WAIT_FILES); return page(html); } catch (e) { return old; }
 }
 async function file(request) {
   try {

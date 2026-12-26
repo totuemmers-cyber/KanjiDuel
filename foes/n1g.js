@@ -1,5 +1,5 @@
 /* ============================================================
-   Kanji Duel — the two final N1 enemies: Tenjin, Tsukuyomi
+   Kanji Duel — more N1 enemies: Tenjin, Tsukuyomi
    draw and weapon are called with the Fighter as `this`; its brushes are in fighter.js.
    ============================================================ */
 "use strict";

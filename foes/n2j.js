@@ -218,7 +218,7 @@
      tx, ty: tip of the tail, am: how much it winds · ta: where the talons point · jaw */
   defineFoe({
     id: "itsumade", level: "n2", temper: "quick", name: "以津", sub: "ITSUMADE · THE CRYING BIRD", call: "IT", size: 1.04,
-    intro: "“Until when?” it cries above the burning roofs, night after night. It means the war. It could also mean your revision. Answer quickly.",
+    intro: "“Until when?” it cries above the burning roofs, night after night. It means the unburied dead. It could also mean your revision. Answer quickly.",
     colors: { foe: "#d4e04a", deep: "#5d6614", glow: "#f6ffb0", slab: "#3a3d2c", under: "#14160f", name: "#f4ffb8" },
     palette: { robe: "#8b8d84", trim: "#d4e04a", skin: "#d8cfb4", helm: "#4b4d50", crest: "#ff5533", cloth: "#d8402c" },
     crest: [

@@ -1,5 +1,5 @@
 /* ============================================================
-   Kanji Duel — the last two of N1: Yatagarasu, the crow of the sun, and Otohime, the princess under the sea
+   Kanji Duel — more N1 enemies: Yatagarasu, the crow of the sun, and Otohime, the princess under the sea
    Some poses carry extra numbers of their own (tx, ty = third foot, wa/wi and oa/oi = outer and inner feathers of a wing …).
    ============================================================ */
 "use strict";
@@ -300,7 +300,7 @@ defineFoe({
     { fill: "#ffd277", stroke: "#140d1c", "stroke-width": "2.2", d: "M30 26 34 14 42 19 50 4 58 19 66 14 70 26Q50 18 30 26Z" },
     { fill: "#fff6f0", stroke: "#140d1c", "stroke-width": "1.8", d: "M50 11A6 6 0 1 0 50 23 6 6 0 1 0 50 11Z" },
   ],
-  build: { leg: [35, 35], arm: [26, 27], spine: 46, neck: 14, chains: [], gap: 176, size: 1, hop: 16, drop: [84, -1, 0] },
+  build: { leg: [35, 35], arm: [26, 27], spine: 46, neck: 18, chains: [], gap: 176, size: 1, hop: 16, drop: [84, -1, 0] },
   poses: {
     idle:   more(pose(-6, -66, 0.03, 0.04, 40, -80, 0.02, 24, 0, -34, 0, 36, -109), { lid: 0 }),
     coil:   more(pose(-20, -62, -0.2, 0.16, 12, -88, -0.1, 24, 0, -48, 0, 6, -117), { lid: 0 }),

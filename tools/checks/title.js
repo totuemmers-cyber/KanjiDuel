@@ -40,7 +40,7 @@ module.exports = ({ open, check, sleep, jobs, sizes }) => {
       body.scrollTop = 1e6; if (body.scrollHeight > body.clientHeight + 2 && !body.scrollTop) bad.push('does not scroll'); body.scrollTop = 0;
       return bad.join('; ');
     };`;
-  const more = { ...sizes, "narrowest-split": [320, 744], "ipad-13-upright": [1024, 1366], "phone-short": [375, 667] };
+  const more = { ...sizes, "narrowest-split": [320, 744], "ipad-13-upright": [1024, 1366], "phone-short": [375, 667], "split-wide": [694, 820], "ipad-mini-upright": [744, 1133] };
   /* iPhone Safari with its bars: the page is lower than 100vh says; game.js puts the real height into --vh */
   const bars = { "safari-bars": [390, 844, 664], "safari-bars-small": [375, 667, 553], "safari-bars-flat": [844, 390, 340] };
   for (const [name, [w, h, real]] of Object.entries({ ...more, ...bars })) jobs.push(async () => {
@@ -75,6 +75,11 @@ module.exports = ({ open, check, sleep, jobs, sizes }) => {
     check(`title, book, ends ${name} ${w}x${real || h}`, !bad.length, bad.join("\n        "));
   });
 
+  jobs.push(async () => {       // a script that does not arrive
+    const p = await open(1180, 820, { before: "new MutationObserver((l) => l.forEach((m) => m.addedNodes.forEach((s) => { if (s.tagName === 'SCRIPT' && /^game\\.js/.test(s.getAttribute('src') || '')) s.src = 'missing.js'; }))).observe(document, { childList: true, subtree: true });" });
+    check("a missing script is told, the dead buttons are gone", await p.eval("typeof G === 'undefined' && document.getElementById('loadNote').textContent.includes('did not load') && inside('#loadNote') && !shown('#startBtn') && !shown('#bookBtn') && document.getElementById('startBtn').disabled"));
+    const q = await open(1180, 820); check("the title is ready once everything has loaded", await q.eval("window.gameReady === true && !D.startBtn.disabled && !byId('bookBtn').disabled && /BEGIN/.test(D.startBtn.textContent) && !shown('#loadNote')"));
+  });
   jobs.push(async () => {       // the whole way with the keyboard, then the text field
     const p = await open(1180, 820), at = () => p.eval("document.activeElement.road || document.activeElement.id"), bad = [];
     const want = async (what, x) => { if (!(await p.eval(x))) bad.push(what); };
@@ -92,9 +97,9 @@ module.exports = ({ open, check, sleep, jobs, sizes }) => {
     await p.eval("document.querySelector('#bookBody textarea').value = JSON.stringify({ v: 2, count: 3, kanji: { [KANJI[0].k]: { level: 0, right: 0, wrong: 1, seen: 3, due: 1, miss: 'meaning' } } }); ''");
     await p.click("#bookBody .restore .btn:last-child"); await want("restore", "Progress.met() === 1 && byId('bookBody').textContent.includes('1 kanji added')");
     await p.eval("byId('bookBody').scrollTop = 1e6; ''"); await sleep(60); await p.click("#bookBody > :last-child .btn"); await sleep(60); await want("the reset asks first", "Progress.met() === 1 && document.activeElement.textContent === 'Keep it' && inside('.sure .danger') && hits('.sure .danger')");
-    await p.click(".sure .danger"); await want("the reset", "Progress.met() === 0 && byId('bookBody').textContent.includes('Everything is erased')");
+    await p.click(".sure .danger"); await want("the reset", "Progress.met() === 0 && byId('bookBody').textContent.includes('Everything is erased') && Roads.current === 'n5'");
     await p.key("Escape", "Escape", 27); await sleep(500); await want("Escape", "!Book.open && shown('#titleScreen') && !shown('#bookScreen') && document.activeElement.id === 'bookBtn'");
-    await p.click(".road:nth-child(2)"); await sleep(50); await want("a click on the chosen road does not start", "G.scene === 'intro' && G.road === 'n4'");
+    await p.click(".road:nth-child(1)"); await sleep(50); await want("a click on the chosen road does not start", "G.scene === 'intro' && G.road === 'n5'");
     check("title and book with keys and clicks", !bad.length, bad.join("; "));
   });
   jobs.push(async () => {       // saving really writes a file; the clipboard has the text or shows it

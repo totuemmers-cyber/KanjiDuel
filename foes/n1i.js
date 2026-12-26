@@ -1,5 +1,5 @@
 /* ============================================================
-   Kanji Duel — two final bosses for the summit at sunrise: Genbu and Shishi
+   Kanji Duel — more N1 enemies: Genbu and Shishi
    Genbu's poses carry extra numbers of its own; the engine blends them like the usual ones.
    ============================================================ */
 "use strict";
@@ -123,7 +123,7 @@ const spike = (f, c, x, h, w, a) => f.at(c, x, 3, a, () => {
 
 defineFoe({
   id: "genbu", level: "n1", temper: "heavy", name: "玄武", sub: "GENBU · THE BLACK TORTOISE", call: "IT", size: 1.14,
-  intro: "It guards the north and the winter. The tortoise thinks for a century, the snake bites at once. About your handwriting they agree for the first time.",
+  intro: "It guards the north and the winter. The tortoise thinks for a century, the snake bites at once. About your chances they agree for the first time.",
   colors: { foe: "#35d6a6", deep: "#0f5a50", glow: "#d6fbff", slab: "#0c423f", under: "#0a1a24", name: "#ffe9a8" },
   palette: { robe: "#1d8a70", trim: "#f6c44c", skin: "#86b3a2", helm: "#0f4a48", crest: "#a6ecff", cloth: "#35d6a6" },
   crest: [

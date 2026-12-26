@@ -4,7 +4,9 @@
    when the address ends in ?offline (tools/checks/offline.js does that). */
 "use strict";
 const Offline = {
+  RELEASE: (/\?v=\d+$/.exec((document.currentScript || {}).src) || [""])[0],
   MUSIC: "kanji-duel-music",      // the cache of the instruments, read by sw.js
+  LIST: "music/list",             // in there: the release that last had every instrument stored, and their addresses
   ready: false,                   // all of it is on the device
   nav: () => window.navigator || {},
 
@@ -19,7 +21,7 @@ const Offline = {
     };
     // the first song counts more than the copy for later
     if (document.readyState === "complete") go(); else window.addEventListener("load", go);
-    window.addEventListener("online", () => this.fetchMusic());
+    window.addEventListener("online", go);          // also installs the worker, if the first try broke off
   },
 
   /* All instruments, about 14 MB: one after the other, once the song of this run is there. */
@@ -31,8 +33,11 @@ const Offline = {
       await Music.loaded(); await rest(3000);
       const line = this.nav().connection || {}, sparing = !!line.saveData || /2g/.test(line.effectiveType || "");
       const songs = sparing ? ["title", G.lineup[4].id] : Object.keys(SONGS);        // the songs of this visit cost little more
-      const cache = await window.caches.open(this.MUSIC), keep = new Set();
+      const cache = await window.caches.open(this.MUSIC), keep = new Set(), list = new URL(this.LIST, document.baseURI).href;
+      if (await this.complete(cache, list)) { this.ready = true; this.busy = false; return; }
       for (const id of songs) {
+        // reading a song takes a slow device a moment: level by level, so that no tap has to wait
+        for (let l = 0; l < 5; l++) { Music.instruments(id, l); await rest(50); }
         for (const file of Music.files(id)) {
           const url = new URL(file, document.baseURI).href;
           if (keep.has(url)) continue;
@@ -43,16 +48,24 @@ const Offline = {
           await cache.put(url, r);
           await rest(250);
         }
-        await rest(100);
       }
       if (!sparing) {
         // instruments that were replaced; newer ones belong to a newer game in another tab
         const number = (url) => Number((/\?b=(\d+)$/.exec(url) || [])[1] || 0), mine = Math.max(...[...keep].map(number));
         for (const old of await cache.keys()) if (!keep.has(old.url) && number(old.url) <= mine) await cache.delete(old);
+        await cache.put(list, new Response(JSON.stringify({ release: this.RELEASE, files: [...keep] })));
         this.ready = true;
       }
     } catch (e) { /* no connection or no room: the next visit goes on from here */ }
     this.busy = false;
+  },
+
+  /* Was everything stored for this very release, and is it still there? Then no song has to be read for its instruments. */
+  async complete(cache, list) {
+    const note = await cache.match(list), { release, files } = note ? await note.json() : {};
+    if (!release || release !== this.RELEASE) return false;
+    const there = new Set((await cache.keys()).map((r) => r.url));
+    return files.every((f) => there.has(f));
   },
 
   /* Asks the browser to keep the progress. Some show a question then: so not before there is something

@@ -212,7 +212,7 @@
   const SHARD = [[-2.7, 70, 5], [-2.2, 92, 4], [-1.8, 74, 6], [-1.35, 100, 4.4], [-1, 78, 5.4], [-0.6, 96, 4], [-0.2, 72, 5], [0.3, 84, 4.4], [2.9, 82, 4], [-2.45, 48, 3.4], [-1.1, 50, 3.6]];
   defineFoe({
     id: "onigawara", level: "n2", temper: "heavy", name: "鬼瓦", sub: "ONIGAWARA · THE ROOF DEMON", call: "IT", size: 1.06,
-    intro: "Four centuries it scowled bad luck off this roof. Now the roof is gone, and it has come down to scowl at your handwriting. With both fists.",
+    intro: "Four centuries it scowled bad luck off this roof. Now the roof is gone, and it has come down to scowl at your guesses. With both fists.",
     colors: { foe: "#6fa8c9", deep: "#274860", glow: "#d6efff", slab: "#22384c", under: "#e8702a", name: "#e4f4ff" },
     palette: { robe: "#7596ac", trim: "#a9c9da", skin: "#7596ac", helm: "#3a4a62", crest: "#ff9a2e", cloth: "#4d6379" },
     crest: [

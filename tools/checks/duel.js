@@ -120,6 +120,38 @@ module.exports = ({ open: openPage, check, sleep, jobs, sizes }) => {
     check(`layout ${name} ${w}x${h}`, !bad.length, bad.join("; "));
   }));
 
+  /* Lessons of all kanji, where the page is narrow or low: no word torn in two, the buttons on the card, bars and answers free */
+  for (const [w, h] of [[694, 820], [744, 1133], [820, 1180], [375, 553], [320, 568], [320, 454]]) jobs.push(async () => {
+    const p = await open(w, h); await p.begin();
+    const bad = await p.eval(`(() => { still(); const out = []; ask("枚", "meaning"); G.timerActive = false;
+      KANJI.forEach((x, i) => { const kind = readingWord(x) ? "reading" : "meaning", y = KANJI[(i * 7 + 13) % KANJI.length]; G.question = quest(x, kind);
+        showLesson(x, { x: y, text: y.m, lang: "en", right: false, word: readingWord(y) || y.w[0] });
+        const l = box("#lesson"), say = (what) => out.push(x.k + " " + what);
+        if ([...document.querySelectorAll("#lesson .word, #lesson .kana")].some((e) => e.getClientRects().length > 1)) say("torn");
+        if (!inside("#lesson") || (innerHeight > 500 && over(l, box("#playerTag .hpbar"))) || over(l, box("#answers"))) say("card");
+        if (["#holdBtn", "#lessonBtn"].some((b) => !within(document.querySelector(b), D.lessonBtn.closest("#lesson"), 8)) || (shown("#muteBtn") && ["#lessonMeaning", "#lessonReadings", "#lessonWords"].some((t) => over(box(t), box("#muteBtn"))))) say("buttons"); });
+      return out.length ? out.length + ": " + out.slice(0, 8).join(", ") : ""; })()`);
+    check(`the lesson is easy to read ${w}x${h}`, !bad, bad);
+  });
+  /* how much of each enemy the slip covers; upright the slip hangs above the heads */
+  for (const [w, h, most] of [[694, 768, 5], [744, 1133, 2], [820, 1180, 2], [1024, 768, 15]]) jobs.push(async () => {
+    const p = await open(w, h); await p.begin();
+    const bad = await p.eval(`(() => { still(); step = () => {}; const cv = document.createElement("canvas"), slips = {}, out = []; cv.width = W; cv.height = H; const c = cv.getContext("2d", { willReadFrequently: true });
+      for (const [kind, k] of [["meaning", "枚"], ["reading", "末"], ["kanji", "枚"]]) { ask(k, kind); slips[kind] = box("#kanjiCard"); if (over(slips[kind], box("#roundBanner")) || over(slips[kind], box("#answers"))) out.push(kind + " slip on bars or answers"); }
+      for (const f of FOES) { const e = new Fighter("R"); e.foe = f; e.palette = f.palette; e.scale = FIGHTER_SCALE * (f.size || 1); e.trigger("idle"); c.clearRect(0, 0, W, H); e.draw(c, W * RIGHT, GROUND);
+        const d = c.getImageData(0, 0, W, H).data; let all = 0; const under = {};
+        for (let y = 0; y < H; y += 3) for (let x = 0; x < W; x += 3) if (d[(y * W + x) * 4 + 3] > 200) { all++; for (const kind in slips) { const s = slips[kind]; if (x > s.l && x < s.r && y > s.t && y < s.b) under[kind] = (under[kind] || 0) + 1; } }
+        for (const kind in under) if (under[kind] / all * 100 > ${most}) out.push(f.id + " " + kind + " " + Math.round(under[kind] / all * 100) + "%"); }
+      return out.slice(0, 10).join(", "); })()`);
+    check(`the slip leaves the enemies free ${w}x${h}`, !bad, bad);
+  });
+  jobs.push(async () => {       // the picture that fades out when the place changes must not hold the fighters
+    const p = await open(1180, 820); await p.begin();
+    const seen = await p.eval(`(() => { const t = performance.now() / 1000 + 100; G.enemyIndex = 3; World.back(ctx, t); World.back(ctx, t + 5);
+      ctx.fillStyle = "#ff00ff"; ctx.fillRect(0, 0, W, H); G.enemyIndex = 0; World.back(ctx, t + 5.1);
+      const d = ctx.getImageData(W / 2 * DPR, H / 2 * DPR, 1, 1).data; return [...d].slice(0, 3).join(); })()`);
+    check("Try again shows only one enemy while the place changes", seen !== "255,0,255", seen);
+  });
   jobs.push(async () => {
     const p = await open(1180, 820); await p.begin();
     await p.answer(true); await sleep(300);

@@ -210,10 +210,12 @@ const Music = (() => {
   }
   const used = {};
   function pick(name, ev, m) {
-    const notes = sounds[name]; if (!notes) return null;
-    if (ev.key) return notes.find((n) => n.k === ev.key) || null;
+    if (!sounds[name]) return null;
+    if (ev.key) return sounds[name].find((n) => n.k === ev.key) || null;
+    const notes = sounds[name].filter((n) => n.k !== "shake");      // the long roll of the suzu only where it is written
     const far = (n) => (m === undefined ? 0 : Math.abs(n.m - m)) + Math.abs(n.v - ev.vel) * (m === undefined ? 10 : 3);
-    const best = Math.min(...notes.map(far)), good = notes.filter((n) => far(n) < best + 0.3);
+    // only recordings of one pitch take turns: two as far away on either side would change the colour of a repeated note
+    const best = Math.min(...notes.map(far)), near = notes.find((n) => far(n) === best), good = notes.filter((n) => far(n) < best + 0.3 && (m === undefined || Math.abs(n.m - near.m) < 1));
     const n = good.length > 1 ? good.filter((x) => x !== used[name])[Math.floor(roll() * (good.length - 1))] : good[0];
     return (used[name] = n);
   }
@@ -249,6 +251,7 @@ const Music = (() => {
   /* ---------------- The running song ---------------- */
   const LOUD = 0.8, AHEAD = 0.35;
   let ac = null, now = null, muted = false, timer = null, level = 0;      // now: { id, desk, run }
+  let dying = null;                                             // the desk of a song that fades out
   const loop = (run, pass, at) => Object.assign(run, { pass, at, i: 0, bar: -1, score: compose(now.id, run.level, pass), until: Infinity });
   function begin(l, at) { const run = { level: l }; loop(run, 0, at); run.group = group(now.desk, run.score.volume); return run; }
   function tick() {
@@ -267,7 +270,11 @@ const Music = (() => {
         if (!muted && run.band.has(ev.part.inst)) voice(now.desk, run.group, ev, at, beat());
         run.i++; continue;
       }
-      if (end !== run.until) { loop(run, run.pass + 1, end); continue; }
+      if (end !== run.until) {
+        loop(run, run.pass + 1, end);
+        if (run.level !== level) run.until = end + beat() * run.score.meter;      // called for in the last moment of the loop
+        continue;
+      }
       // the bar is over: on to the next level
       run.group.fade(end, 1.2); setTimeout(() => run.group.close(), 6000);
       now.run = begin(level, end);
@@ -279,6 +286,7 @@ const Music = (() => {
     const all = instruments(id, l), there = all.filter((n) => sounds[n]);
     return there.length * 2 >= all.length && there.some((n) => sounds[n][0].m !== undefined);
   }
+  const hush = (time) => { if (dying) dying.out.gain.setTargetAtTime(0, dying.ac.currentTime, time); };
   return {
     tick, compose, instruments, prepare, load, sounds,
     files: (id) => ofSong(id).map(fileOf),                      // for offline.js
@@ -287,7 +295,7 @@ const Music = (() => {
        While the browser still holds the sound back, its clock stands still: the song then waits at its first note. */
     start(context, id, next) {
       if (!context) return;
-      this.stop(now && now.id === "title" ? 1 : 0.3); ac = context; level = 0; id = prepare(id, next); if (!id) return;
+      hush(0.08); this.stop(now && now.id === "title" ? 1 : 0.3); ac = context; level = 0; id = prepare(id, next); if (!id) return;
       const mine = now = { id, desk: desk(ac, SONGS[id]), run: null };
       mine.desk.out.gain.value = muted ? 0 : LOUD; mine.desk.dip.connect((typeof Audio0 === "object" && Audio0.ctx === ac && Audio0.out) || ac.destination);
       const go = () => { if (now !== mine || mine.run) return; mine.run = begin(level, ac.currentTime + 0.15); if (!timer) timer = setInterval(tick, 40); };
@@ -301,7 +309,7 @@ const Music = (() => {
       const run = now.run, bar = 60 / run.score.bpm * run.score.meter, from = ac.currentTime + AHEAD + 0.05;
       run.until = run.at + Math.max(1, Math.ceil((from - run.at) / bar)) * bar;
     },
-    mute(m) { muted = m; if (now) now.desk.out.gain.setTargetAtTime(m ? 0 : LOUD, ac.currentTime, 0.05); },
+    mute(m) { muted = m; if (m) hush(0.05); if (now) now.desk.out.gain.setTargetAtTime(m ? 0 : LOUD, ac.currentTime, 0.05); },
     /* Steps back quickly for a sound effect and comes back softly; mute, stop and level work on other knobs. */
     duck(seconds = 0.5) {
       if (!now) return;
@@ -311,9 +319,9 @@ const Music = (() => {
     /* The duel is over: the song dies away. */
     stop(seconds = 0.3) {
       if (!now) return;
-      const { desk: d } = now; now = null; clearInterval(timer); timer = null;
+      const { desk: d } = now; now = null; dying = d; clearInterval(timer); timer = null;
       d.out.gain.cancelScheduledValues(ac.currentTime); d.out.gain.setTargetAtTime(0, ac.currentTime, seconds / 4);
-      setTimeout(() => d.dip.disconnect(), seconds * 1000 + 500);
+      setTimeout(() => { d.dip.disconnect(); if (dying === d) dying = null; }, seconds * 1000 + 500);
     },
     playing: () => (now && now.run ? { id: now.id, level: now.run.level, pass: now.run.pass } : null),
     /* For the tools: one or more passes of a level into an offline context. */

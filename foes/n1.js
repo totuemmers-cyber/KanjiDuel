@@ -312,7 +312,7 @@ defineFoe({
 /* ===== Shinigami: hovering shroud, bone mask, scythe ===== */
 defineFoe({
   id: "shinigami", level: "n1", temper: "steady", name: "死神", sub: "SHINIGAMI · THE SOUL REAPER", call: "IT", size: 1.17,
-  intro: "It crossed the snow without leaving a footprint. It is never late and never angry, and it whetted its scythe on every reading you forgot.",
+  intro: "It climbed the mountain without drawing a breath. It is never late and never angry, and it whetted its scythe on every reading you forgot.",
   colors: { foe: "#a77bff", deep: "#46248f", glow: "#eadcff", slab: "#24143f", under: "#0b0812", name: "#f1ecff" },
   palette: { robe: "#4b4470", trim: "#e8dfca", skin: "#efe8d6", helm: "#1d1830", crest: "#b98cff", cloth: "#7d4fe0" },
   crest: [

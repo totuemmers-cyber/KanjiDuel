@@ -76,15 +76,29 @@ test("the reset asks first, then erases kanji and streak, and a file brings them
   p.Progress.record("日", true); p.Progress.record("月", false); p.G.best = 7; p.G.streak = 3; p.Audio0.muted = true; p.Roads.choose("n3"); const copy = p.Progress.text();
   press("Reset all progress"); ok(body.textContent.includes("Erase 2 met kanji") && body.textContent.includes("best streak of 7"), "says what goes"); ok(p.doc.activeElement === find(p, "button", "Keep it"), "the focus is on the harmless one"); is(p.Progress.met(), 2, "nothing is gone yet");
   press("Keep it"); ok(!find(p, "button", "Erase everything"), "closed again"); is(p.Progress.met(), 2, "kept");
-  press("Reset all progress"); press("Erase everything"); is(p.Progress.met(), 0, "kanji"); is(p.Progress.count, 0, "answers"); is(p.G.best + p.G.streak, 0, "streaks"); ok(body.textContent.includes("Everything is erased") && body.textContent.includes("Nothing to put right"), "the book shows it"); is(p.Roads.current, "n3", "the road stays");
+  press("Reset all progress"); press("Erase everything"); is(p.Progress.met(), 0, "kanji"); is(p.Progress.count, 0, "answers"); is(p.G.best + p.G.streak, 0, "streaks"); ok(body.textContent.includes("Everything is erased") && body.textContent.includes("Nothing to put right"), "the book shows it"); is(p.Roads.current, "n5", "the climb begins at the first step again");
   p.key("Escape"); is(p.doc.getElementById("titleStats").textContent, "", "the title shows it");
-  const again = makePage({ storage: p.storage }); is(again.Progress.met() + again.G.best + again.G.streak, 0, "after a reload"); is(again.Progress.restore(copy).added, 2, "the saved copy comes back"); is(makePage({ storage: p.storage }).Progress.met(), 2, "and stays");
+  const again = makePage({ storage: p.storage }); is(again.Progress.met() + again.G.best + again.G.streak, 0, "after a reload"); is(again.Roads.current, "n5", "so does the climb"); is(again.Progress.restore(copy).added, 2, "the saved copy comes back"); is(again.G.best, 7, "with the record"); is(makePage({ storage: p.storage }).Progress.met(), 2, "and stays");
 });
 test("a reset holds against another tab that still has the old progress", (ok, is) => {
   const a = makePage(); a.Progress.record("日", true); const b = makePage({ storage: a.storage }); is(b.Progress.met(), 1, "both tabs know it");
   a.Progress.erase(); b.Progress.record("月", true); is(b.Progress.met(), 1, "the other tab forgets too"); is(b.Progress.status("日"), "new", "the old kanji");
   a.Progress.record("火", true); is(a.Progress.met(), 2, "both go on together"); a.Progress.erase(); is(makePage({ storage: a.storage }).Progress.met(), 0, "a second reset");
   const newer = makePage({ storage: { kanjiDuelProgress: '{"v":99,"kanji":{}}' } }); let said = ""; try { newer.Progress.erase(); } catch (e) { said = e.message; } ok(said.includes("newer"), "a newer save is not touched"); ok(newer.storage.kanjiDuelProgress.includes("99"), "it is still there");
+});
+test("a tab that comes back shows what another one did, and saves that", async (ok, is) => {
+  const a = makePage(), b = makePage({ storage: a.storage }); a.KANJI.slice(0, 40).forEach((x) => a.Progress.record(x.k, true)); b.fire(b.doc, "visibilitychange");
+  is(slab(b, "n5").textContent.slice(0, 5), "N550%", "the steps"); miss(a, a.KANJI.slice(40, 42)); const body = openBook(b); ok(body.textContent.includes("To put right: 2 kanji"), "the book");
+  miss(a, a.KANJI.slice(42, 44)); let copied; b.win.navigator = { clipboard: { writeText: async (t) => { copied = t; } } }; b.click(find(b, "button", "Copy")); await settle(); is(Object.keys(JSON.parse(copied).kanji).length, 44, "the copy");
+});
+test("a restored save raises the first step of a new app, but not one that was chosen; a streak alone is worth a word", (ok, is) => {
+  const far = makePage(); far.KANJI.filter((x) => x.lvl === "n3").slice(0, 3).forEach((x) => far.Progress.record(x.k, true)); const copy = far.Progress.text(); far.G.best = 9;
+  for (const [chosen, want] of [["", "n3"], ["n4", "n4"]]) { const p = makePage(); if (chosen) p.Roads.choose(chosen); const body = openBook(p); p.Book.restore(copy); is(p.Roads.current, want, "chosen before: " + chosen); p.Book.restore(far.Progress.text()); ok(body.textContent.includes("0 kanji added, 0 updated. Best streak: 9."), "the streak"); }
+});
+test("the book names its sources, and links open beside the game", (ok, is) => {
+  const p = makePage(), body = openBook(p), links = all(body).filter((e) => e.tagName === "A"); ok(["JMdict", "KANJIDIC2", "KanjiVG", "CC BY-SA 4.0", "CC BY-SA 3.0", "Versilian"].every((t) => body.textContent.includes(t)), "credits");
+  ok(links.length > 4 && links.every((a) => /^https:/.test(a.href) && a.target === "_blank" && a.rel === "noopener"), "links"); ok(p.Book.over.textContent.endsWith("CC0."), "at the end");
+  p.G.best = 3; p.click(find(p, "button", "Reset all progress")); for (const t of ["Keep it", "Erase everything"]) is(find(p, "button", t).attrs["aria-describedby"], "sureText", t + " is read with the question");
 });
 test("restore merges, says what it did, and the title follows", async (ok, is) => {
   const far = makePage(); miss(far, far.KANJI.slice(0, 5)); far.KANJI.slice(5, 9).forEach((x) => far.Progress.record(x.k, true, "meaning"));

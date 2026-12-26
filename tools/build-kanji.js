@@ -38,6 +38,8 @@ const STROKES = "一丨丶丿";
 const window = {};
 for (const f of ["kanji-data.js", "kanji-n1.js"]) new Function("window", fs.readFileSync(path.join(source, "en", f), "utf8"))(window);
 const ref = new Map([...window.KANJI_DATA, ...window.KANJI_N1_DATA].map((x) => [x.kanji, x]));
+/* With --check, kanji that only another file brings along: a close group may name them. */
+const elsewhere = new Set(only ? FILES.flatMap((f) => require(path.join(__dirname, "kanji", f + ".js"))).flatMap((p) => Object.keys(p.own || {})) : []);
 const joyo = new Set(JSON.stringify(JSON.parse(fs.readFileSync(path.join(source, "scripts", "joyo-kanji.json"), "utf8"))).match(/[\u4e00-\u9fff]/g));
 for (const k of "頬剥叱") joyo.add(k);      // the forms people write and type; the official 頰剝𠮟 are not in the source
 
@@ -102,7 +104,7 @@ for (const p of parts) for (const [k, m] of table(p.meanings, p.file)) {
 }
 for (const [what, list] of [["readings", [...chosen.kun.keys(), ...chosen.on.keys()]], ["words", Object.keys(words)], ["parts", Object.keys(ownParts)]])
   for (const k of list) if (!seen.has(k) && !only) problems.push(`${k}: has ${what} but no meaning`);
-for (const k of close.join("")) if (!seen.has(k) && (!only || !ref.has(k))) problems.push(`${k}: in a close group but not in the game`);
+for (const k of close.join("")) if (!seen.has(k) && (!only || !(ref.has(k) || elsewhere.has(k)))) problems.push(`${k}: in a close group but not in the game`);
 const levels = new Set(parts.map((p) => p.level));
 const wanted = (x) => LEVELS.includes((x.jlpt || "").toLowerCase()) && (joyo.has(x.kanji) || x.jlpt !== "N1");
 const missing = only ? (fs.existsSync(opt("--draft") || "") ? fs.readFileSync(opt("--draft"), "utf8").split("\n").map((l) => l[0]).filter((k) => ref.has(k) && !seen.has(k)) : [])
@@ -116,12 +118,13 @@ const cache = path.join(source, ".content-cache", "JMdict_e.gz"), kept = path.jo
 const hiragana = (s) => s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 96));
 const isKanji = (c) => /[一-鿿]/.test(c), all = (text, re) => [...text.matchAll(re)].map((m) => m[1]);
 function readJMdict() {
+  /* Irregular readings (ik) count: 保つ is also read もつ. Search-only ones (sk) do not. */
   const asked = new Map(), other = {}, common = {}, basic = new Set();
   for (const e of out) for (const [word, reading] of e.w) asked.set(word, [...(asked.get(word) || []), reading]);
   /* how common a word is: 1 to 4, from the newspaper ranks (nf01 to nf48) and the lists of basic words (ichi1 …) */
   const worth = (marks) => Math.max(0, ...marks.map((m) => (/^nf/.test(m) ? (49 - m.slice(2)) / 24 + 1 : /1$/.test(m) ? 2 : 1))) + (marks.includes("ichi1") ? 1 : 0);
   for (const entry of zlib.gunzipSync(fs.readFileSync(cache)).toString().split("<entry>").slice(1)) {
-    const kana = all(entry, /<r_ele>([\s\S]*?)<\/r_ele>/g).filter((r) => !/re_nokanji|&(sk|ik);/.test(r))
+    const kana = all(entry, /<r_ele>([\s\S]*?)<\/r_ele>/g).filter((r) => !/re_nokanji|&sk;/.test(r))
       .map((r) => ({ r: all(r, /<reb>(.*?)</g)[0], only: all(r, /<re_restr>(.*?)</g) }));
     for (const el of all(entry, /<k_ele>([\s\S]*?)<\/k_ele>/g)) {
       const word = all(el, /<keb>(.*?)</g)[0], marks = all(el, /<ke_pri>(.*?)</g), w = worth(marks);
@@ -183,7 +186,10 @@ fs.writeFileSync(path.join(root, "kanji.js"), `/* ==============================
    k kanji · m meaning (answer button) · kun / on readings, "." before the okurigana
    w example words [word, reading, meaning] · p components · lvl "n5" to "n1"
    f how common among the kanji of its level: 1 frequent, 2 ordinary, 3 rare
-   Other readings and word frequencies: JMdict, © Electronic Dictionary Research and Development Group, CC BY-SA 4.0
+   Adapted from: JMdict (words, meanings, other readings, frequencies) and KANJIDIC2 (readings),
+   © Electronic Dictionary Research and Development Group (https://www.edrdg.org/edrdg/licence.html), CC BY-SA 4.0;
+   KanjiVG (components), © Ulrich Apel (https://kanjivg.tagaini.net), CC BY-SA 3.0. Selected, shortened and partly rewritten.
+   This file is offered under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
    ============================================================ */
 const KANJI = [
 ${out.map(line).join(",\n")}
@@ -192,7 +198,7 @@ ${out.map(line).join(",\n")}
 /* Groups of kanji too close in meaning to be offered against each other. */
 const CLOSE_MEANINGS = ${JSON.stringify(close)};
 
-/* Other valid readings of the example words, some only in one of their senses: never a wrong answer. */
+/* Other readings of the example words, some irregular or only in one of their senses: never a wrong answer. */
 const OTHER_READINGS = {
 ${lines(Object.entries(jmdict.other).map(([w, r]) => `${/^[a-z]/i.test(w) ? `"${w}"` : w}:${JSON.stringify(r)}`))}
 };

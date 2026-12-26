@@ -76,7 +76,7 @@
       }
       c.save();
       if (this.state === "defeat") { c.rotate(-r.tilt); c.translate(0, -r.lift * down); }                         // it topples backwards and lies stretched out
-      else if (r.spin) { c.translate(pivot[0], pivot[1] - 36 * Math.max(0, Math.abs(Math.sin(r.spin / 2)) - 0.06)); c.rotate(r.spin); c.translate(-pivot[0], -pivot[1]); }
+      else if (r.spin && !calm()) { c.translate(pivot[0], pivot[1] - 36 * Math.max(0, Math.abs(Math.sin(r.spin / 2)) - 0.06)); c.rotate(r.spin); c.translate(-pivot[0], -pivot[1]); }
       const D = (p, q) => lerp2(p, q, down), sway = Math.sin(now * 1.5) * 3 * live, chest = D([r.hx, Math.min(-25, r.hy)], [-38, -25]), neck = D([r.wx, r.wy], [-8, -28]), arc = Math.sin(Math.PI * down) * 26, root = D([r.ex + sway - arc * 1.6, r.ey - arc], [-124, -9]);
       const N = 17, pts = spline([neck, chest, D([r.cx, r.cy], [-68, -25]), D([r.ox + sway * 0.4 - arc, r.oy], [-98, -16]), root], N);
       const half = pts.map((_, i) => { const t = i / (N - 1); return t < 0.35 ? 20 + 5 * Math.sin(t / 0.35 * Math.PI / 2) : lerp(25, 7, Math.pow((t - 0.35) / 0.65, 1.05)); });

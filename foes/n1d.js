@@ -1,5 +1,5 @@
 /* ============================================================
-   Kanji Duel — the last N1 enemies: Amaterasu, Ashura
+   Kanji Duel — more N1 enemies: Amaterasu, Ashura
    draw and weapon are called with the Fighter as `this`; its brushes are in fighter.js.
    Ashura's poses carry extra numbers for his other arms.
    ============================================================ */

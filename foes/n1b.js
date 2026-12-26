@@ -227,7 +227,7 @@ const foxfire = (f, c, x, y, k, i) => {
 };
 defineFoe({
   id: "tamamo", level: "n1", temper: "steady", name: "玉藻", sub: "TAMAMO · THE NINE-TAILED FOX", call: "HER", size: 1.12,
-  intro: "An emperor fell ill for love of her, and his whole court never noticed a single tail. At sunrise she shows you all nine, which is not a compliment.",
+  intro: "An emperor fell ill for love of her, and only his diviner ever noticed a tail. At sunrise she shows you all nine, which is not a compliment.",
   colors: { foe: "#f583c4", deep: "#8c2468", glow: "#ffe3f2", slab: "#6e1f5c", under: "#1b0d26", name: "#ffe6a6" },
   palette: { robe: "#8238a6", trim: "#f2bc48", skin: "#fbe9dc", helm: "#1f1730", crest: "#ffd66b", cloth: "#f583c4" },
   crest: [
@@ -244,7 +244,7 @@ defineFoe({
     { fill: "#f6c04a", stroke: "#1f1730", "stroke-width": "2", d: "M24 22 28 4 38 14 50-6 62 14 72 4 76 22Q50 12 24 22Z" },
     { fill: "#e0315c", d: "M50 5A5 5 0 1 0 50 15 5 5 0 1 0 50 5Z" },
   ],
-  build: { leg: [36, 36], arm: [26, 27], spine: 47, neck: 13, chains: [[1.16, -10, 11, 10, 0.07]], gap: 112, size: 1, hop: 14, drop: [40, -14, -0.35] },
+  build: { leg: [36, 36], arm: [26, 27], spine: 47, neck: 17, chains: [[1.16, -10, 11, 10, 0.07]], gap: 112, size: 1, hop: 14, drop: [40, -14, -0.35] },
   poses: {
     idle:   pose(-2, -66, 0.0, 0.03, 40, -92, -0.95, 26, 0, -30, 0, 26, -70),
     coil:   pose(-16, -58, -0.16, 0.12, -44, -112, -2.75, 28, 0, -42, 0, 44, -96),

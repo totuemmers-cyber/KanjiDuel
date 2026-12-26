@@ -187,7 +187,7 @@ defineFoe({
     strike: pose(14, -42, 0.44, 0, 86, -72, 0.04, 50, 0, -46, 0, -28, -76),
     follow: pose(16, -40, 0.54, 0, 82, -48, 0.42, 50, 0, -48, 0, -30, -84),
     hit:    pose(-20, -46, -0.32, 0, 24, -84, -0.5, 26, -6, -40, 0, -56, -110),
-    win:    pose(-8, -52, -0.06, 0, 46, -92, -1.0, 20, 0, -30, 0, 50, -132),
+    win:    pose(-8, -52, -0.06, 0, 50, -78, -1.0, 20, 0, -30, 0, 50, -132),
     fall:   pose(20, -48, 0.02, 0, 48, -66, 1.5, 32, -4, 10, 0, 40, -112),
   },
   draw(c, S) {
@@ -413,7 +413,7 @@ defineFoe({
 /* ===== Hyakume: a hill of dark cloth that looks back with a hundred eyes ===== */
 defineFoe({
   id: "hyakume", level: "n3", temper: "steady", name: "百目", sub: "HYAKUME · THE HUNDRED EYES", call: "HIM", size: 1.08,
-  intro: "A hundred eyes open in the dark between the stalks, and every one of them reads over your shoulder. He saw your mistake before you made it.",
+  intro: "A hundred eyes open in the dark between the stalks, and not one of them is looking at the moon. He saw your mistake before you made it.",
   colors: { foe: "#ffdf3a", deep: "#6b4a10", glow: "#fff8c4", slab: "#2b1240", under: "#b88f1c", name: "#ffe65c" },
   palette: { robe: "#5a2c78", trim: "#c9414f", skin: "#c3a9cf", helm: "#341648", crest: "#ffdf3a" },
   crest: [

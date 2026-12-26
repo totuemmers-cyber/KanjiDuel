@@ -115,7 +115,7 @@
 
   /* ---------------- N4: steps on the roof ---------------- */
   const steps = (S, p) => {
-    S.tempo(112); S.bars(40); S.volume(0.92);
+    S.tempo(112); S.bars(40); S.volume(0.85);
     const { vibes, comp, clarinet, glass, kokyu, bassoon, marimba, pizz, drum, rim, wood, shime } = players(S, {
       vibes: ["vibes", 1.1, -0.1, 0.36, SOFT], comp: ["vibes", 0.5, -0.3, 0.34, SOFT], clarinet: ["clarinet", 0.96, 0.18, 0.34], glass: ["glass", 0.26, 0.3, 0.5, SLOW], kokyu: ["kokyu", 0.4, 0.45, 0.6, { release: 0.5 }],
       bassoon: ["bassoon", 0.62, -0.3, 0.32], marimba: ["marimba", 0.62, 0.38, 0.32], pizz: ["pizz", 0.76, 0, 0.22], drum: ["framedrum", 0.7, 0.05, 0.32], rim: ["rim", 0.46, 0.42, 0.3], wood: ["wood", 0.5, -0.45, 0.35], shime: ["shime", 0.5, 0.25, 0.28] });

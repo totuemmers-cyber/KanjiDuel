@@ -92,7 +92,7 @@
     b.rim.hits([0, 12, 16], drops2[pass % 2], { vel: 1.1 }).hits([4, 8, 20], drops2[(pass + 1) % 2], { vel: 1.1 });
     shime.hits([17, 19, 21], "x.....o.....o.o.").hits([18, 22], "x.....o...ooo...");
     b.cello.play(0, "E2+B2 - | - - | E2+B2 - | A2+E3 E2+B2 | E2+B2 - | G2+D3 - | A2+E3 F2+C3 | B2+E3 E2+B2 |"
-      + " E2+B2 - | - - | G2+D3 - | - - | A2+E3 - | F2+C3 G2+D3 | B2+E3 - | - E2+B2 |"
+      + " E2+B2 - | - - | G2+D3 - | - - | A2+E3 - | F2+C3 G2+D3 | B2+E3 B2 | F2+C3 E2+B2 |"
       + " E2+B2 - | G2+D3 - | A2+E3 F2+C3 | B2+E3 E2+B2 | E2+B2 - | C2+G2 - | A2+E3 F2+C3 | E2+B2 -", { step: 2, vel: 0.55 });
     // 0-3: the riff in fragments; 4-7: the call and its answer
     b.shamisen.play(0, "E3! . . B3 . . E4! . | F4 E4 . B3 . . . . | E3! . . B3 . . D4! . | B3 A3 . F3 . . E3 .", { vel: 0.6 });
@@ -251,7 +251,7 @@
     b.brass.play([3, 27], BOLT, { vel: 0.74 }).play([0, 4, 24, 28], ZAP, { vel: 0.66 }).play([2, 6, 26, 30], ZAP_A, { vel: 0.66 });
     // tunes
     b.shamisen.play(8, riff(pickOf(pass, "E e E B", "E C down B")), { step: 0.25, vel: 0.85 }).play([0, 24], ASK + " | " + REPLY, { vel: 0.8 });
-    if (pass === 1) { b.strings.play(0, ASK, { vel: 0.85 }); b.flute.play(0, COUNTER, { vel: 0.8 }); } else { b.trombone.play(0, oct(ASK, -1), { vel: 0.75 }); b.strings.play(0, COUNTER, { vel: 0.6 }); }
+    if (pass === 1 || pass === 2) { b.strings.play(0, ASK, { vel: 0.85 }); b.flute.play(0, COUNTER, { vel: 0.8 }); } else { b.trombone.play(0, oct(ASK, -1), { vel: 0.75 }); b.strings.play(0, COUNTER, { vel: 0.6 }); }
     b.trombone.play(4, oct(REPLY, -1), { vel: 0.75 }); b.strings.play(4, REPLY, { vel: 0.82 });
     b.strings.play(12, SONG, { vel: 0.85 }); if (pass % 2 === 0) b.flute.play(12, oct(SONG, 1), { vel: 0.6 });
     b.trombone.play(12, UNDER_SONG, { vel: 0.6 });

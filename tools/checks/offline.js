@@ -48,6 +48,9 @@ module.exports = ({ open, check, sleep, jobs }) => {
       check("the game starts without a connection", await a.eval(all(9)));
       await a.eval("Progress.count = 5"); await a.begin(); check("the browser is asked once to keep the progress", await a.eval("kept === 1"));
       await a.until(heard).catch(() => {}); check("and has its music", await a.eval(heard));
+      // asked for past the browser's own cache, which would still have them: only the worker's copy can answer
+      const gone = await a.eval(`Promise.all([...new Set(["./", ...[...document.scripts].map((s) => s.src), ...Object.keys(SONGS).flatMap(Music.files)])].map((f) => fetch(f, { cache: "no-store" }).then((r) => (r.ok ? 0 : f), () => f))).then((x) => x.filter(Boolean))`);
+      check("every script and instrument comes from the worker's copy", !gone.length, `${gone.length}: ${gone.slice(0, 5).join(", ")}`);
       check("and its icon", await a.eval(`fetch("icons/icon-192.png").then((r) => r.ok)`));
 
       // a new release: one tab in a duel, the other opens it
@@ -55,7 +58,7 @@ module.exports = ({ open, check, sleep, jobs }) => {
       const b = await open(1180, 820, { address: site.at, beside: a });
       check("a new release arrives at once and whole", await b.eval(all(10)), await b.eval("servedBy.join()"));
       check("a running duel is not disturbed", await a.eval(`same && G.scene !== "title" && ${all(9)}`));
-      await b.eval("Music.loaded()"); check("the instruments are not loaded again", !site.asked.some((f) => f.startsWith("music/bank")), site.asked.join(", "));
+      await b.eval("Music.loaded()"); await b.until("Offline.ready", 60000); check("the instruments are not loaded again", !site.asked.some((f) => f.startsWith("music/bank")), site.asked.join(", "));
       site.cut(); await a.go(site.at); await b.go(site.at);
       check("offline both tabs then have the new release", await a.eval(all(10)) && await b.eval(all(10)));
 

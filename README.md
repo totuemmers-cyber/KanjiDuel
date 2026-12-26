@@ -2,7 +2,7 @@
 
 A browser-based 2D turn-based dueling game, inspired by classics like *International Karate +* and *Barbarian*, in the look of old woodblock prints. You face **five enemies**, drawn at random from 120 for every run. Each one "attacks" by hurling a **kanji** — choose the right answer from three to land your blow. Answer wrong, or run out of time, and the blade falls on you.
 
-**2,813 kanji from JLPT N5 to N1.** Train one level, or climb through all five. The game asks for meanings, readings and the kanji themselves, brings each back after days, and works without a connection.
+**2,813 kanji from JLPT N5 to N1.** Choose how high to climb, from N5 alone up to N1. The game asks for meanings, readings and the kanji themselves, brings each back after days, and works without a connection.
 
 **Play it:** https://totuemmers-cyber.github.io/KanjiDuel/ — or just open `index.html` in a browser. No build step, no dependencies.
 
@@ -15,21 +15,21 @@ A browser-based 2D turn-based dueling game, inspired by classics like *Internati
 - **After every answer** the options and the solution stay for a moment, with a **Pause** button whose fuse burns down. Leave it and the duel goes on by itself, or tap to go on at once; press Pause and everything stays, with readings and example words, until you continue.
 - **After a miss** the game shows the kanji with its readings, two example words and the kanji you mixed it up with. That stays longer, and if your time ran out it waits for you. At the end of a run you get a list of everything you missed.
 - **Title theme:** 門前, *Before the Gate*, a calm piece of three minutes for flute, koto, cello, horn and strings. Browsers allow no sound before the first tap or key press: until then the ♪ button glows, and any tap starts the music from its first note.
-- **Background music:** twenty-four songs, one for each N1 boss. The boss waiting at the end of your run decides which one you hear from the first duel on, and it grows with every level: more instruments, more drums, a faster tempo. It is played live from recordings of real instruments. The ♪ button below the enemy's bar mutes everything and is remembered.
+- **Background music:** twenty-four songs, one for each N1 boss. The boss waiting at the end of your run decides which one you hear from the first duel on, and it grows with every level: more notes, a faster tempo, and at first more instruments and drums too. It is played live from recordings of real instruments. The ♪ button below the enemy's bar mutes everything and is remembered.
 - **The bars:** the enemy's has one segment per hit it takes. From two right answers in a row a flame counts your streak; it burns hotter at 5 and 9, and carries on from run to run.
-- **Progress** (帳) opens your practice book: every level, every kanji still to put right, saving, and at the very end **Reset all progress**, which asks once more before it erases every kanji and the streak.
+- **Progress** (帳) opens your practice book: every level, every kanji still to put right, saving, **Reset all progress**, which asks once more before it erases every kanji and the streak and returns the climb to N5, and at the very end the sources.
 
 ## How it chooses kanji
 
 - **Three questions.** A kanji first comes as itself: what does it mean? Once you know that, the game asks how one of its words is read (今週 → こんしゅう), and later which kanji belongs to a meaning.
-- **Due days.** After a right answer a kanji rests for a day, then about 3, 7, 16, 35 and 90 days. What is due comes first, then a few new kanji, the common ones before the rare ones.
-- **Missed kanji** return a few questions later, in the same form, and again in the next run.
+- **Due days.** After a right answer a kanji rests for a day (in a level you clearly know, four to twelve days at once), then about 3, 7, 16, 35 and 90 days. What is due comes first, then a few new kanji, the common ones before the rare ones. While 30 or more kanji of a level are due, it brings no new ones.
+- **Missed kanji** return a few questions later, in the same form, and again the next day; one not put right comes back in the next run.
 - **Known** means right on two different days.
-- **Wrong answers** come from the same level and are never right as well (思 and 考 are not offered together). The later the enemy, the more of them look like the right one.
+- **Wrong answers:** meanings and kanji come from the same level, readings from words that look alike. None should be right as well (思 and 考 are not offered together). The later the enemy, the more of them look like the right one.
 
 ## Keeping your progress
 
-Progress lives in your browser only. **Safari deletes the data of a site after seven days of use without a visit**, unless the game is on the Home Screen (Share → Add to Home Screen). The Home Screen app starts with its own empty progress: save yours in the progress book first, then restore it there. Restoring merges, it never deletes.
+Progress lives in your browser only. **Safari deletes the data of a site after seven days of use without a visit**, unless the game is on the Home Screen (Share → Add to Home Screen). The Home Screen app starts with its own empty progress: save yours in the progress book first, then restore it there. Restoring merges, it never deletes. The best streak is part of the save.
 
 After the first visit the game also starts and plays without a connection, music included.
 
@@ -57,7 +57,7 @@ You are a samurai in blue armour, with a crescent on the helmet and a long red s
 
 Quick enemies leave one second less and hit 3 softer; heavy ones leave one second more and hit 4 harder.
 
-The kanji numbers are those of the level; hits, timer, damage and look-alikes belong to the place in the run, however high you climb. Reading questions give two seconds more, kanji questions one.
+The kanji numbers are those of the level; hits, timer, damage and look-alikes belong to the place in the run, however high you climb. Reading questions give two seconds more, kanji questions one. Kanji questions always have at least one look-alike where there are enough.
 
 You start with 100 vigor and recover +25 between victories.
 
@@ -84,7 +84,6 @@ You start with 100 vigor and recover +25 between victories.
 - `tools/build-samples.js` — builds `music/bank/` from the two sound libraries named under Data. Only needed for new instruments.
 - `tools/build-icons.js` — draws the app icons.
 - `tools/foe-sheet.js` — pictures of enemies in every pose, for drawing new ones: `node tools/foe-sheet.js sheet.png --level n3`.
-- `render_preview.js` — renders the player + one enemy per level to `preview_fighters.png` (`npm i canvas && node render_preview.js`). Dev-only.
 
 ## Extending
 
@@ -94,4 +93,8 @@ Add an enemy with `defineFoe({ … })` in `foes/`: level, temper, texts, colours
 
 Levels, readings, example words and components come from Nihongo Explorer, whose `CONTENT-SOURCES.md` names its sources, among them KANJIDIC2 and JMdict (EDRDG, CC BY-SA 4.0) and KanjiVG (Ulrich Apel, CC BY-SA 3.0). JLPT publishes no official kanji lists; the levels are the usual approximation. 14 kanji often listed above N4 (耳, 県, 軽 …) are part of the N4 pool. N1 holds the remaining common-use (Jōyō) kanji and about 665 others that everyday words, signs and books use (噂, 鞄, 鰻 …; `n1d.js` and `n1e.js` in `tools/kanji/`). Characters used only in names, and very rare ones, are left out. Other readings and word frequencies come straight from JMdict (EDRDG, CC BY-SA 4.0).
 
-The instruments are recordings from the [Versilian Community Sample Library](https://github.com/sgossner/VCSL) and [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) by Versilian Studios, both CC0 (public domain). A Vietnamese đàn tranh stands in for the koto, a strumstick for the shamisen, a concert flute for the shakuhachi, a piccolo for the shinobue, an agogo bell for the kane, and concert, tom and large ethnic drums for the taiko. A small Renaissance organ plays the shō, an oboe the hichiriki, a bowed psaltery the kokyū, sleigh bells the suzu, a harmonica the bandoneon of the bone tango. The songs were written for this game.
+The instruments are recordings from the [Versilian Community Sample Library](https://github.com/sgossner/VCSL) and [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) by Versilian Studios, both CC0 (public domain), among them the pipe organ and the upright piano recorded by Simon Dalzell (Ivy Audio). A Vietnamese đàn tranh stands in for the koto, a strumstick for the shamisen, a concert flute for the shakuhachi, a piccolo for the shinobue, an agogo bell for the kane, and concert, tom and large ethnic drums for the taiko. A small Renaissance organ plays the shō, an oboe the hichiriki, a bowed psaltery the kokyū, sleigh bells the suzu, a harmonica the bandoneon of the bone tango. The songs were written for this game.
+
+## Licence
+
+`kanji.js` and `tools/kanji/jmdict.json` are adapted (selected, shortened, partly rewritten) from [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project) and [KANJIDIC2](https://www.edrdg.org/wiki/index.php/KANJIDIC_Project), © [Electronic Dictionary Research and Development Group](https://www.edrdg.org/edrdg/licence.html), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and [KanjiVG](https://kanjivg.tagaini.net/), © Ulrich Apel, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Both files are available under CC BY-SA 4.0. The recordings in `music/bank/` are CC0. No licence is given for the code, the drawings and the songs.
