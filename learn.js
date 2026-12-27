@@ -31,6 +31,11 @@ const REST = [0, 1, 3, 7, 16, 35, 90];                                          
 const ASKED = ["meaning", "meaning", "reading", "kanji", "reading", "kanji", "meaning"];  // what is asked at each level
 const LEVEL_IDS = ["n5", "n4", "n3", "n2", "n1"];
 const SAVE_VERSION = 2;
+/* High scores: the best finished runs up to each level, { miss: mistakes, ms: time with a question open, at: when }.
+   Fewer mistakes win, then less time, then who was there first. */
+const SCORES_KEPT = 10;
+const noScores = () => Object.fromEntries(LEVEL_IDS.map((id) => [id, []]));
+const betterRun = (a, b) => a.miss - b.miss || a.ms - b.ms || a.at - b.at;
 const FROM_NEWER = "This save was made by a newer Kanji Duel. Close the game, open it again to update it, then try once more.";
 const kanjiOf = new Map(KANJI.map((x) => [x.k, x]));
 const kanjiIn = new Map(LEVEL_IDS.map((id) => [id, KANJI.filter((x) => x.lvl === id)]));
@@ -41,11 +46,12 @@ const Progress = {
   kanji: {},              // kanji -> { level, right, wrong, seen, day: of the last answer, due: day, miss: "" or the kind of question missed last }
   best: 0,                // the longest streak ever; in the save, so that a copy brings it back
   streak: 0,              // right answers in a row now; game.js keeps it, a reset in another tab ends it
+  scores: noScores(),     // level climbed to -> its high scores, the best first; in the save as well
   reset: 0,               // when the player erased everything last; what was saved before that no longer counts
   stored: null,           // the text in storage that is already in here
   newer: false,           // storage holds a save of a newer version: play on, but never write over it
   load() {
-    this.count = this.best = this.streak = 0; this.kanji = {}; this.reset = 0; this.stored = null; this.newer = false;
+    this.count = this.best = this.streak = 0; this.kanji = {}; this.scores = noScores(); this.reset = 0; this.stored = null; this.newer = false;
     this.sync();
   },
   /* Another tab may have saved more since. Reading a big save takes a moment, so only when it has changed. */
@@ -56,12 +62,13 @@ const Progress = {
     const saved = readSave(text);
     this.newer = saved === "newer";
     if (!saved || this.newer || saved.reset < this.reset) return;
-    if (saved.reset > this.reset) { this.reset = saved.reset; this.count = this.best = this.streak = 0; this.kanji = {}; }      // erased in another tab
+    if (saved.reset > this.reset) { this.reset = saved.reset; this.count = this.best = this.streak = 0; this.kanji = {}; this.scores = noScores(); }      // erased in another tab
     this.merge(saved);
   },
-  /* Adds a save to this one and never takes anything away: of each kanji the entry with more answers wins. */
+  /* Adds a save to this one and never takes anything away: of each kanji the entry with more answers wins,
+     and the high scores of both are ranked together. */
   merge(saved) {
-    const done = { added: 0, updated: 0 };
+    const done = { added: 0, updated: 0, runs: 0 };
     this.count = Math.max(this.count, saved.count); this.best = Math.max(this.best, saved.best);
     for (const [k, e] of Object.entries(saved.kanji)) {
       const mine = this.kanji[k];
@@ -69,22 +76,37 @@ const Progress = {
       this.kanji[k] = e;
       if (mine) done.updated++; else done.added++;
     }
+    for (const id of LEVEL_IDS) for (const run of saved.scores[id]) if (this.rank(id, run)) done.runs++;
     return done;
+  },
+  /* puts a run on the list of its level -> its place, 0 when it is not among the best or already there */
+  rank(id, run) {
+    const list = this.scores[id];
+    if (list.some((r) => !betterRun(r, run))) return 0;
+    list.push(run); list.sort(betterRun); list.splice(SCORES_KEPT);
+    return list.indexOf(run) + 1;
+  },
+  /* a finished run -> { run, place } */
+  addScore(id, miss, seconds) {
+    this.sync();
+    const run = { miss, ms: Math.round(seconds * 1000), at: Clock.now() }, place = this.rank(id, run);
+    this.save();
+    return { run, place };
   },
   save() {
     if (this.newer) { Store.failed.add(this.KEY); return; }
     const text = this.text();
     if (Store.set(this.KEY, text)) this.stored = text;
   },
-  text() { return JSON.stringify({ v: SAVE_VERSION, count: this.count, ...(this.best ? { best: this.best } : {}), ...(this.reset ? { reset: this.reset } : {}), kanji: this.kanji }); },
-  /* Forgets every kanji and streak. The time is kept, so that another tab does not bring the old progress back. */
+  text() { return JSON.stringify({ v: SAVE_VERSION, count: this.count, ...(this.best ? { best: this.best } : {}), ...(this.reset ? { reset: this.reset } : {}), ...(LEVEL_IDS.some((id) => this.scores[id].length) ? { scores: this.scores } : {}), kanji: this.kanji }); },
+  /* Forgets every kanji, streak and high score. The time is kept, so that another tab does not bring the old progress back. */
   erase() {
     this.sync();
     if (this.newer) throw new Error("Your progress comes from a newer Kanji Duel. Close the game and open it again, then try once more.");
-    this.reset = Math.max(Clock.now(), this.reset + 1); this.count = this.best = this.streak = 0; this.kanji = {};
+    this.reset = Math.max(Clock.now(), this.reset + 1); this.count = this.best = this.streak = 0; this.kanji = {}; this.scores = noScores();
     this.save();
   },
-  /* A saved text, from a file or pasted -> { added, updated }; throws an Error whose message is for the player. */
+  /* A saved text, from a file or pasted -> { added, updated, runs }; throws an Error whose message is for the player. */
   restore(text) {
     const saved = readSave(String(text).replace(/^\uFEFF/, ""));
     if (!saved) throw new Error("This is not a Kanji Duel save.");
@@ -145,7 +167,7 @@ const Progress = {
   missed(level) { return this.of(level).filter((x) => this.status(x.k) === "missed").sort((a, b) => this.kanji[b.k].seen - this.kanji[a.k].seen); },
 };
 
-/* A saved text -> { count, best, reset, kanji } with every entry in order, null when it is none, "newer" when it
+/* A saved text -> { count, best, reset, scores, kanji } with every entry in order, null when it is none, "newer" when it
    comes from a later version. Kanji this version does not have stay in: another one may know them. */
 function readSave(text) {
   let saved = null;
@@ -160,7 +182,9 @@ function readSave(text) {
   }
   if (entries.length && !Object.keys(kanji).length) return null;      // something else with a list of kanji
   if (!(saved.v >= 2)) giveDays(Object.values(kanji));
-  return { count: whole(saved.count), best: whole(saved.best), reset: whole(saved.reset), kanji };
+  const scores = noScores(), fine = (r) => !!r && [r.miss, r.ms, r.at].every((n) => Number.isInteger(n) && n >= 0);
+  for (const id of LEVEL_IDS) { const list = saved.scores && saved.scores[id]; if (Array.isArray(list)) scores[id] = list.filter(fine).map(({ miss, ms, at }) => ({ miss, ms, at })); }
+  return { count: whole(saved.count), best: whole(saved.best), reset: whole(saved.reset), scores, kanji };
 }
 /* A save from before there were days. What was missed last or not seen for longest comes first,
    and only so many a day: nobody shall open the game to hundreds of due kanji. */

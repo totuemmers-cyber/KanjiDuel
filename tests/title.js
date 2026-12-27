@@ -100,6 +100,22 @@ test("the book names its sources, and links open beside the game", (ok, is) => {
   ok(links.length > 4 && links.every((a) => /^https:/.test(a.href) && a.target === "_blank" && a.rel === "noopener"), "links"); ok(p.Book.over.textContent.endsWith("CC0."), "at the end");
   p.G.best = 3; p.click(find(p, "button", "Reset all progress")); for (const t of ["Keep it", "Erase everything"]) is(find(p, "button", t).attrs["aria-describedby"], "sureText", t + " is read with the question");
 });
+/* --- high scores --- */
+const rows = (p) => find(p, "table", "Mistakes").children[1].children.map((r) => r.children.slice(0, 3).map((c) => c.textContent).join(" "));
+test("high scores: fewest mistakes first, then time, ten per level, kept after a reload", (ok, is) => {
+  const p = makePage(); ok(openBook(p).textContent.includes("Defeat all five foes"), "an empty list says how to fill it"); p.key("Escape");
+  is(p.Progress.addScore("n5", 2, 50).place, 1, "the first run"); is(p.Progress.addScore("n5", 0, 125.04).place, 1, "fewer mistakes, though slower"); is(p.Progress.addScore("n5", 0, 61.5).place, 1, "as many, but faster"); is(p.Progress.addScore("n5", 2, 70).place, 4, "as many, but slower");
+  p.Progress.addScore("n3", 7, 200); const again = makePage({ storage: p.storage }); openBook(again);
+  is(rows(again).join(), "1 0 1:01.5,2 0 2:05.0,3 2 0:50.0,4 2 1:10.0", "the list of the chosen road"); again.click(find(again, "button", "N3")); is(rows(again).join(), "1 7 3:20.0", "the other level");
+  for (let i = 0; i < 9; i++) p.Progress.addScore("n5", 1, 80 + i); is(p.Progress.scores.n5.length, 10, "ten are kept"); is(p.Progress.addScore("n5", 9, 10).place, 0, "not among them");
+});
+test("high scores come along in a save, once each, and go with a reset; a damaged list does no harm", (ok, is) => {
+  const far = makePage(); far.Progress.addScore("n4", 1, 90); const copy = far.Progress.text(), p = makePage(); p.Progress.addScore("n4", 0, 95); const body = openBook(p);
+  p.Book.restore(copy); ok(body.textContent.includes("High scores added: 1."), "says so"); is(rows(p).join(), "1 0 1:35.0,2 1 1:30.0", "ranked together"); p.Book.restore(copy); ok(body.textContent.includes("Nothing new"), "the same again"); is(p.Progress.scores.n4.length, 2, "not twice");
+  const tab = makePage({ storage: p.storage }); tab.Progress.addScore("n4", 3, 60); p.Progress.record("日", true); is(p.Progress.scores.n4.length, 3, "from another tab");
+  p.click(find(p, "button", "Reset all progress")); ok(body.textContent.includes("your high scores"), "the reset names them"); p.click(find(p, "button", "Erase everything")); ok(body.textContent.includes("Defeat all five foes"), "gone"); is(makePage({ storage: p.storage }).Progress.scores.n4.length, 0, "after a reload");
+  const odd = makePage({ storage: { kanjiDuelProgress: '{"v":2,"kanji":{},"scores":{"n5":[null,{"miss":-1,"ms":5,"at":1},{"miss":1,"ms":"x","at":1},{"miss":1,"ms":5000,"at":1}],"n4":7,"n9":[]}}' } }); is(odd.Progress.scores.n5.length + odd.Progress.scores.n4.length, 1, "only the whole one");
+});
 test("restore merges, says what it did, and the title follows", async (ok, is) => {
   const far = makePage(); miss(far, far.KANJI.slice(0, 5)); far.KANJI.slice(5, 9).forEach((x) => far.Progress.record(x.k, true, "meaning"));
   const p = makePage(); miss(p, p.KANJI.slice(20, 22)); p.Progress.record(p.KANJI[5].k, true, "meaning"); far.Progress.record(far.KANJI[5].k, false, "meaning");

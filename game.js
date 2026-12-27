@@ -81,6 +81,7 @@ const G = {
   get streak() { return Progress.streak; }, set streak(n) { Progress.streak = n; },     // goes on from run to run, only a miss ends it
   get best() { return Progress.best; }, set best(n) { Progress.best = n; },              // the record
   asked: 0, right: 0,
+  time: 0,               // seconds of this run with a question open: breaks and lessons cost nothing
   longest: 0,            // the longest streak reached in this run
   missed: new Map(),     // kanji missed in this run, in order
   missedWords: new Map(),         // and the word, where its reading was missed
@@ -313,7 +314,7 @@ function startGame() {
   G.timerActive = false;
   G.reviewLeft = 0;
   G.playerHp = G.playerMaxHp;
-  G.asked = 0; G.right = 0; G.longest = 0;
+  G.asked = 0; G.right = 0; G.time = 0; G.longest = 0;
   G.missed = new Map(); G.missedWords = new Map(); G.mended = new Set();
   G.road = Roads.current;
   G.before = { met: Progress.met(upTo(G.road)), known: Progress.known(upTo(G.road)), best: G.best };
@@ -387,7 +388,7 @@ function showMessage({ kind, stamp, level, title, sub, button, body }) {
   D.msg.classList.remove("hidden");
   // the focus goes to the button: a screen reader hears the rest from here, without the long list of missed kanji
   const list = body.findIndex((e) => e.tagName === "UL");
-  const lines = (list < 0 ? body : body.slice(0, list - 1)).flatMap((e) => (e.tagName === "DIV" ? [...e.children] : [e]));
+  const lines = (list < 0 ? body : body.slice(0, list - 1)).filter((e) => e.tagName !== "TABLE").flatMap((e) => (e.tagName === "DIV" ? [...e.children] : [e]));
   say(ja(title), `. ${level ? level + ". " : ""}${sub}. `, lines.map((e) => e.textContent.replace(/[.:]$/, "")).join(". ") + ".");
   D.msgBtn.focus({ preventScroll: true });
 }
@@ -643,8 +644,8 @@ function dueText() {
   return [now && `${now} due now`, days.size && `${days.get(next)} due ${wait === 1 ? "tomorrow" : `in ${wait} days`}`].filter(Boolean);
 }
 
-/* The end of a run: what it brought, and every kanji missed in it. */
-function runSummary(...lines) {
+/* The end of a run: how it ended, what it brought, its place among the best, and every kanji missed in it. */
+function runSummary(ending, ...score) {
   const all = upTo(G.road), met = Progress.met(all), known = Progress.known(all), total = Progress.of(all).length;
   const change = (n) => (n > 0 ? ` (+${n})` : n < 0 ? ` (−${-n})` : "");
   const stat = (label, n, of = "") => { const p = node("p", "stat"), v = node("span"); fill(v, en(String(n), "n"), en(of, "of")); fill(p, node("b", "", label + " "), v); return p; };
@@ -655,7 +656,7 @@ function runSummary(...lines) {
     stat("Kanji met:", met, ` of ${total}${change(met - G.before.met)}`),
     stat("Known:", known, change(known - G.before.known)));
   const gains = [G.mended.size && `${G.mended.size} put right`, ...dueText(), G.streak > 1 && `your streak of ${G.streak} goes on`].filter(Boolean).join(" · ");
-  const body = [...lines, stats];
+  const body = [ending, stats, ...score];
   if (gains) body.push(node("p", "gains", gains[0].toUpperCase() + gains.slice(1)));
   if (G.missed.size) {
     body.push(node("p", "missedHead", "To study — these will come back:"));
@@ -677,10 +678,11 @@ function victory() {
   enter("victory");
   player.trigger("win");
   Audio0.win(); Music.stop(4);
+  const score = Progress.addScore(G.road, G.asked - G.right, G.time);      // only a finished run counts
   showMessage({ kind: "victory", stamp: "勝利", title: "天下無双", sub: "VICTORY · UNRIVALLED", button: ["再", "DUEL AGAIN"],
     body: runSummary(node("p", "", G.road === "n5"
       ? `All five have fallen. The first step is yours, samurai — with ${G.playerHp} vigor left.`
-      : `From N5 to ${G.road.toUpperCase()}, all five have fallen. The ascent is yours, samurai — with ${G.playerHp} vigor left.`)) });
+      : `From N5 to ${G.road.toUpperCase()}, all five have fallen. The ascent is yours, samurai — with ${G.playerHp} vigor left.`), ...scoreNodes(G.road, score)) });
 }
 
 function gameOver() {
@@ -781,7 +783,7 @@ function loop(now) {
 
 function step(dt) {
   if (G.timerActive) {
-    G.timeLeft -= dt;
+    G.timeLeft -= dt; G.time += dt;
     const frac = clamp(G.timeLeft / G.timeMax, 0, 1);
     D.timerArc.style.strokeDashoffset = RING_C * (1 - frac);
     D.timerSpark.style.strokeDashoffset = -RING_C * frac;

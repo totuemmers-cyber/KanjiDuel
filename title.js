@@ -77,6 +77,35 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && G.
 
 window.addEventListener("resize", () => Title.measure());
 
+/* ---------------- High scores ---------------- */
+/* 83400 -> "1:23.4" */
+function clockText(ms) { const t = Math.round(ms / 100); return `${Math.floor(t / 600)}:${((t % 600) / 10).toFixed(1).padStart(4, "0")}`; }
+const mistakes = (n) => (n ? `${n} mistake${n === 1 ? "" : "s"}` : "no mistakes");
+const roadName = (id) => (id === "n5" ? "" : "up to ") + id.toUpperCase();
+/* The first `top` runs up to a level; the run `mine` is marked, and listed too when it stands lower. */
+function scoreTable(id, top = SCORES_KEPT, mine = null) {
+  const table = node("table", "scores"), head = node("thead"), names = node("tr"), body = node("tbody");
+  const cell = (tag, scope, text, cls) => { const c = node(tag, cls, text); if (scope) c.setAttribute("scope", scope); return c; };
+  fill(names, cell("th", "col", "Place"), cell("th", "col", "Mistakes"), cell("th", "col", "Time"), cell("th", "col", "Date"));
+  fill(head, names);
+  Progress.scores[id].forEach((run, i) => {
+    if (i >= top && run !== mine) return;
+    const row = node("tr", run === mine ? "mine" : ""), day = new Date(run.at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+    if (run === mine) row.setAttribute("aria-current", "true");
+    fill(row, cell("th", "row", String(i + 1)), cell("td", "", String(run.miss)), cell("td", "", clockText(run.ms)), cell("td", "", day, "date"));
+    body.appendChild(row);
+  });
+  fill(table, head, body);
+  return table;
+}
+/* for the victory screen: what a finished run was worth */
+function scoreNodes(id, { run, place }) {
+  const result = `${mistakes(run.miss)} in ${clockText(run.ms)}`, nth = ["", "", "2nd", "3rd"][place] || place + "th";
+  const text = !place ? `${result[0].toUpperCase() + result.slice(1)}: not among your ${SCORES_KEPT} best runs ${roadName(id)}.`
+    : place === 1 ? `New high score ${roadName(id)}: ${result}!` : `${nth} place ${roadName(id)}: ${result}.`;
+  return [node("p", "scoreLine", text), scoreTable(id, 3, run)];
+}
+
 /* ---------------- Progress book ---------------- */
 const Book = {
   open: false, level: null,       // whose missed kanji are listed; null = of all levels
@@ -84,9 +113,9 @@ const Book = {
   STATES: [["known", "Known"], ["learning", "Learning"], ["missed", "Missed"], ["new", "New"]],
   show() {
     this.open = true; this.level = null; Progress.sync();
-    this.counts = node("div"); this.list = node("div"); this.safe = node("div"); this.over = node("div");
-    fill(byId("bookBody"), this.counts, this.list, this.safe, this.over);
-    this.drawCounts(); this.drawList(); this.drawSafe(); this.drawReset();
+    this.counts = node("div"); this.scores = node("div"); this.list = node("div"); this.safe = node("div"); this.over = node("div");
+    fill(byId("bookBody"), this.counts, this.scores, this.list, this.safe, this.over);
+    this.drawCounts(); this.drawScores(); this.drawList(); this.drawSafe(); this.drawReset();
     byId("titleScreen").classList.add("hidden");          // not to be seen, tapped or reached by Tab meanwhile
     byId("bookScreen").classList.remove("hidden");
     const body = byId("bookBody"); body.tabIndex = 0; body.scrollTop = 0;
@@ -118,6 +147,29 @@ const Book = {
     const warning = Progress.newer ? "Your progress comes from a newer Kanji Duel. Close the game and open it again to update it; until then nothing new is saved."
       : Store.ok ? "" : "This browser is not keeping your progress. Save it to a file (below) before you close the game.";
     fill(this.counts, ...(warning ? [node("p", "warning", warning)] : []), table);
+  },
+
+  /* the best runs, one list for each level climbed to; first that of the climb now chosen */
+  drawScores() {
+    const levels = LEVEL_IDS.filter((id) => Progress.scores[id].length), head = node("h2", "", "High scores");
+    if (!levels.length) { fill(this.scores, head, node("p", "", "Defeat all five foes and your run is listed here: fewest mistakes first, then the shortest time.")); return; }
+    const tabs = node("div", "tabs"), line = node("p"), place = node("div");
+    tabs.setAttribute("role", "group"); tabs.setAttribute("aria-label", "High scores up to");
+    const draw = (id) => {
+      buttons.forEach((b) => b.setAttribute("aria-pressed", String(b.level === id)));
+      const name = roadName(id);
+      line.textContent = `Runs ${name}. Fewest mistakes first, then the shortest time; the clock runs only while a question is open.`;
+      fill(place, scoreTable(id));
+    };
+    const buttons = levels.map((id) => {
+      const b = node("button", "tab", id.toUpperCase());
+      b.type = "button"; b.level = id;
+      b.addEventListener("click", () => draw(id));
+      return b;
+    });
+    fill(tabs, ...buttons);
+    draw(levels.includes(Roads.current) ? Roads.current : levels[levels.length - 1]);
+    fill(this.scores, head, ...(levels.length > 1 ? [tabs] : []), line, place);
   },
 
   /* every kanji missed and not yet put right, the latest first */
@@ -226,9 +278,10 @@ const Book = {
   restore(text) {
     if (!text || !text.trim()) { this.tell("Choose a file or paste the text first.", true); return; }
     const best = G.best; let done; try { done = Progress.restore(text); } catch (e) { this.tell(e.message, true); return; }
-    Roads.restored(); this.togglePanel(false); this.drawCounts(); this.drawList(); Title.refresh();
+    Roads.restored(); this.togglePanel(false); this.drawCounts(); this.drawScores(); this.drawList(); Title.refresh();
     const streak = G.best > best ? ` Best streak: ${G.best}.` : "";
-    this.tell(done.added || done.updated || streak ? `${done.added} kanji added, ${done.updated} updated.${streak}` : "Nothing new: you already have all of this.");
+    const runs = done.runs ? ` High scores added: ${done.runs}.` : "";
+    this.tell(done.added || done.updated || streak || runs ? `${done.added} kanji added, ${done.updated} updated.${streak}${runs}` : "Nothing new: you already have all of this.");
     if (!Store.ok) this.tell("Restored, but this browser cannot keep it after you close the game.", true);
     this.restoreBtn.focus({ preventScroll: true });
   },
@@ -245,7 +298,7 @@ const Book = {
       say(""); ask.setAttribute("aria-expanded", "true");
       const keep = button("Keep it", "quiet", close), sweep = button("Erase everything", "danger", erase), row = node("div", "msgBtns");
       fill(row, keep, sweep);
-      fill(sure, question(`Erase ${met} met kanji, everything to put right and your ${G.best ? `best streak of ${G.best}` : "streak"}? This cannot be undone. If you may want them back, save them to a file first.`, keep, sweep), row);
+      fill(sure, question(`Erase ${met} met kanji, everything to put right, your high scores and your ${G.best ? `best streak of ${G.best}` : "streak"}? This cannot be undone. If you may want them back, save them to a file first.`, keep, sweep), row);
       if (sure.scrollIntoView) sure.scrollIntoView({ block: "nearest" });
       keep.focus({ preventScroll: true });
     });
@@ -255,11 +308,11 @@ const Book = {
     const erase = () => {
       try { Progress.erase(); } catch (e) { close(); say(e.message, true); return; }
       forgetStreak(); Roads.forget();
-      close(); this.tell(""); this.drawCounts(); this.drawList(); Title.refresh();
+      close(); this.tell(""); this.drawCounts(); this.drawScores(); this.drawList(); Title.refresh();
       if (Store.ok) say("Everything is erased. A fresh start!"); else say("Erased for now, but this browser could not save that.", true);
     };
     ask.setAttribute("aria-expanded", "false"); fill(row, ask);
-    fill(this.over, node("h2", "", "Start over"), node("p", "", "Forget every kanji and streak on this device, as if you had never played."), row, sure, note, ...this.sources());
+    fill(this.over, node("h2", "", "Start over"), node("p", "", "Forget every kanji, streak and high score on this device, as if you had never played."), row, sure, note, ...this.sources());
   },
   /* the licences of the data ask for this */
   sources() {

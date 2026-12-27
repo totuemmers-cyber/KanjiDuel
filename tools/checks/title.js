@@ -2,7 +2,7 @@
 "use strict";
 module.exports = ({ open, check, sleep, jobs, sizes }) => {
   /* the best player there can be: everything known, everything due, but a few missed ones in every level */
-  const master = `(() => { const day = today(); KANJI.forEach((x, i) => { Progress.kanji[x.k] = { level: 4, right: 9, wrong: 1, seen: i, due: day, miss: "" }; }); Progress.count = 9999; G.best = 188; Title.refresh(); })()`;
+  const master = `(() => { const day = today(); KANJI.forEach((x, i) => { Progress.kanji[x.k] = { level: 4, right: 9, wrong: 1, seen: i, due: day, miss: "" }; }); Progress.count = 9999; G.best = 188; LEVEL_IDS.forEach((id) => { for (let i = 0; i < 10; i++) Progress.rank(id, { miss: 10 + i, ms: 754300 + i, at: Date.UTC(2026, 8, 20 + i) }); }); Title.refresh(); })()`;
   const missSome = `(() => { KANJI.forEach((x, i) => { if (i % 9 === 0) { Progress.kanji[x.k].miss = "meaning"; Progress.kanji[x.k].level = 0; } }); Title.refresh(); })()`;
   const helpers = `
     window.ends = () => document.getAnimations().every((a) => a.playState !== 'running' || a.effect.getTiming().iterations === Infinity);
@@ -60,7 +60,7 @@ module.exports = ({ open, check, sleep, jobs, sizes }) => {
     await look("book with everything open", book);
     await p.eval("Book.hide()"); await calm();
     for (const n of [0, 8, 20]) for (const end of ["gameOver", "victory"]) {
-      await p.eval(`startGame(); KANJI.slice(700, ${700 + n}).forEach((x) => G.missed.set(x.k, x)); G.asked = 38; G.right = 19; G.before = { met: 2700, known: 2700 }; ${end}(); ''`); await calm();
+      await p.eval(`startGame(); KANJI.slice(700, ${700 + n}).forEach((x) => G.missed.set(x.k, x)); G.asked = 38; G.right = 19; G.time = 754.36; G.before = { met: 2700, known: 2700 }; ${end}(); ''`); await calm();
       await look(`${end} with ${n}`, "pageProblems('#msgScreen', '#msgBody', ['#msgBtn', '#homeBtn'])");
       if (n) await p.shot(`${name}-${end === "victory" ? "victory" : "defeat"}-${n}`);
     }
@@ -123,9 +123,11 @@ module.exports = ({ open, check, sleep, jobs, sizes }) => {
     await p.eval(master); await p.eval(missSome); await p.eval("Roads.choose('n3')"); await sleep(400);
     low.push(...await measure([[".below .name"], [".below .count"], ...[".chosen", ".below", ".road:last-of-type"].flatMap((s) => ["met", "known"].flatMap((on) => [[s + " .name", on], [s + " .count", on]])), [".road .due", sun], [".roadLine .one", night], ["#titleStats", night]]));
     await p.click("#bookBtn"); await sleep(700); await p.eval("Book.togglePanel(true); Book.tell('No.', true); Book.over.querySelector('.btn').click(); ''");
-    low.push(...await measure([[".counts th", paper], [".counts thead th:last-child", paper], [".counts .none", paper], [".tab[aria-pressed=true]"], [".tab[aria-pressed=false]"], [".missedReading .one", paper], [".missedMeaning", paper], [".missedWord", paper], [".missedWord .kana", paper], [".note", paper], ["#bookBody .btn", paper], [".sure p", paper], [".sure .danger", "rgb(125,20,24)"], ["#bookBody textarea"]]));
+    low.push(...await measure([[".counts th", paper], [".counts thead th:last-child", paper], [".counts .none", paper], [".tab[aria-pressed=true]"], [".tab[aria-pressed=false]"], [".scores thead th", paper], [".scores .date", paper], [".missedReading .one", paper], [".missedMeaning", paper], [".missedWord", paper], [".missedWord .kana", paper], [".note", paper], ["#bookBody .btn", paper], [".sure p", paper], [".sure .danger", "rgb(125,20,24)"], ["#bookBody textarea"]]));
     await p.eval("Book.hide(); startGame(); KANJI.slice(120, 128).forEach((x) => G.missed.set(x.k, x)); gameOver(); ''"); await sleep(700);
     low.push(...await measure([[".stat b", "rgb(223,220,211)"], [".stat .of", "rgb(223,220,211)"], [".end .missedReading .one", "rgb(223,220,211)"], [".end .oku", "rgb(223,220,211)"], ["#homeBtn", "rgb(223,220,211)"]]));
+    await p.eval("startGame(); G.asked = 20; G.right = 19; G.time = 60; victory(); ''"); await sleep(700);
+    low.push(...await measure([[".scoreLine", "rgb(245,232,200)"], [".scores .mine td"], [".scores .mine .date"], [".scores tr:not(.mine) .date", "rgb(245,232,200)"]]));
     check("title, book and end screens: contrast and size of the text", !low.length, JSON.stringify(low));
     const sizes = await p.eval("[parseFloat(getComputedStyle(document.querySelector('.stat b')).fontSize), parseFloat(getComputedStyle(document.querySelector('.missedReading .one')).fontSize)].join()");
     check("labels and readings of the end screen are large enough on an iPad", sizes === "15,16", sizes);

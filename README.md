@@ -17,7 +17,9 @@ A browser-based 2D turn-based dueling game, inspired by classics like *Internati
 - **Title theme:** 門前, *Before the Gate*, a calm piece of three minutes for flute, koto, cello, horn and strings. Browsers allow no sound before the first tap or key press: until then the ♪ button glows, and any tap starts the music from its first note.
 - **Background music:** twenty-four songs, one for each N1 boss. The boss waiting at the end of your run decides which one you hear from the first duel on, and it grows with every level: more notes, a faster tempo, and at first more instruments and drums too. It is played live from recordings of real instruments. The ♪ button below the enemy's bar mutes everything and is remembered.
 - **The bars:** the enemy's has one segment per hit it takes. From two right answers in a row a flame counts your streak; it burns hotter at 5 and 9, and carries on from run to run.
-- **Progress** (帳) opens your practice book: every level, every kanji still to put right, saving, **Reset all progress**, which asks once more before it erases every kanji and the streak and returns the climb to N5, and at the very end the sources.
+- **Progress** (帳) opens your practice book: every level, your high scores, every kanji still to put right, saving, **Reset all progress**, which asks once more before it erases every kanji, the streak and the high scores and returns the climb to N5, and at the very end the sources.
+
+- **High scores:** a run in which all five enemies fall is ranked, on a list of its own for every level you can climb to, ten runs each. Fewest mistakes come first (time running out is one too), then the shortest time. The clock runs only while a question is open, so reading a lesson or pausing costs nothing. The victory screen shows your place, the progress book the whole lists.
 
 ## How it chooses kanji
 
@@ -29,7 +31,7 @@ A browser-based 2D turn-based dueling game, inspired by classics like *Internati
 
 ## Keeping your progress
 
-Progress lives in your browser only. **Safari deletes the data of a site after seven days of use without a visit**, unless the game is on the Home Screen (Share → Add to Home Screen). The Home Screen app starts with its own empty progress: save yours in the progress book first, then restore it there. Restoring merges, it never deletes. The best streak is part of the save.
+Progress lives in your browser only. **Safari deletes the data of a site after seven days of use without a visit**, unless the game is on the Home Screen (Share → Add to Home Screen). The Home Screen app starts with its own empty progress: save yours in the progress book first, then restore it there. Restoring merges, it never deletes. The best streak and the high scores are part of the save.
 
 After the first visit the game also starts and plays without a connection, music included.
 
@@ -66,7 +68,7 @@ You start with 100 vigor and recover +25 between victories.
 - `index.html` — the markup. Raise every `?v=` number with every release, all to the same number: the offline copy depends on it.
 - `kanji.js` — the kanji data. Generated, do not edit.
 - `learn.js` — progress, due days, the choice of kanji, question and wrong answers.
-- `title.js` — the five steps and the progress book.
+- `title.js` — the five steps, the high scores and the progress book.
 - `duel.css` — the bars, the slip, the answers, the lesson.
 - `screens.css`, `ink.js` — the title, book, enemy, victory and defeat screens; `ink.js` draws their brushed edges.
 - `world.js` — the five places behind the duel, and their weather.

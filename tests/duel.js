@@ -28,6 +28,13 @@ test("a full run: five enemies, healing, victory", (ok, is) => {
   ok(t.includes(`${hits} of ${hits + 2} right`) && t.includes(`Kanji met: ${met} of ${all} (+${met})`), t);
   ok(makePage({ storage: p.storage }).doc.getElementById("titleStats").textContent.includes(`Kanji met: ${met} of ${all}`), "progress on the title screen");
 });
+test("a finished run is ranked by mistakes and by the time with a question open, a lost or left one is not", (ok, is) => {
+  const p = makePage(); p.begin(); p.wait(1000); p.key("p"); is(p.G.scene, "waiting", "a break"); p.wait(60000); p.click(p.D.resumeBtn); p.wait(500);
+  p.wrong(); p.click(p.D.holdBtn); p.wait(60000); p.goOn(); while (p.G.scene === "duel") p.beatEnemy(); is(p.G.scene, "victory", "end");
+  const [run] = p.Progress.scores.n5; is(run.miss, 1, "mistakes"); is(run.ms, Math.round(p.G.time * 1000), "time"); ok(run.ms > 1500 && run.ms < 40000, "without the break, the paused lesson and the answers: " + run.ms);
+  ok(p.D.msgBody.textContent.includes("New high score N5: 1 mistake in 0:"), p.D.msgBody.textContent); ok(p.doc.getElementById("status").textContent.includes("New high score"), "read out"); ok(!p.doc.getElementById("status").textContent.includes("Place"), "without the table");
+  p.wait(500); p.click(p.D.msgBtn); is(p.G.time, 0, "the next run starts at zero"); p.face(); while (p.G.scene !== "gameover") { p.wrong(); p.goOn(); } is(p.Progress.scores.n5.length, 1, "a lost run");
+});
 test("hits, time, damage and look-alikes are those of the table in README.md", (ok, is) => {
   const table = { n5: [3, 9, 15, 0], n4: [3, 8.5, 18, 1], n3: [4, 8, 21, 1], n2: [4, 7.5, 24, 2], n1: [5, 7, 28, 2] }, more = { steady: [0, 0], quick: [-1, -3], heavy: [1, 4] }, seen = new Set();
   for (let seed = 1; seed < 40; seed++) makePage({ seed: seed * 7919 }).G.lineup.forEach((e, i) => {

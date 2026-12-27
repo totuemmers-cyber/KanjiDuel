@@ -302,16 +302,16 @@ test("a full store is noticed, forgets nothing in memory, and recovers", (ok, is
 test("a restored save is added, never deletes, and nonsense is refused", (ok, is) => {
   const a = page(), b = page(); a.Progress.record("日", true); a.Progress.record("月", true); a.Progress.record("月", false);
   b.Progress.record("月", true); b.Progress.record("火", true);
-  is(JSON.stringify(b.Progress.restore("\uFEFF" + a.Progress.text() + "\n")), '{"added":1,"updated":1}', "restored");
+  is(JSON.stringify(b.Progress.restore("\uFEFF" + a.Progress.text() + "\n")), '{"added":1,"updated":1,"runs":0}', "restored");
   is(b.Progress.met() + b.Progress.status("月"), "3missed", "after it"); is(page({ storage: b.storage }).Progress.met(), 3, "saved");
-  is(JSON.stringify(b.Progress.restore(a.Progress.text())), '{"added":0,"updated":0}', "a second time");
+  is(JSON.stringify(b.Progress.restore(a.Progress.text())), '{"added":0,"updated":0,"runs":0}', "a second time");
   const before = b.storage[KEY];
   for (const bad of ["", "hello", "[1]", "{}", undefined]) { let m = ""; try { b.Progress.restore(bad); } catch (e) { m = e.message; } ok(/not a Kanji Duel save/.test(m), `${bad}: ${m}`); }
   is(b.storage[KEY], before, "after nonsense");
 });
 test("the longest streak is part of the save: the longer one wins, a reset forgets it", (ok, is) => {
   const a = page(); a.Progress.record("日", true); a.G.best = 42; const copy = a.Progress.text(); is(JSON.parse(copy).best, 42, "in the save");
-  const b = page({ storage: { kanjiDuelBest: "9" } }); is(JSON.stringify(b.Progress.restore(copy)), '{"added":1,"updated":0}', "restored"); is(b.G.best, 42, "the longer one"); is(page({ storage: b.storage }).G.best, 42, "after a reload");
+  const b = page({ storage: { kanjiDuelBest: "9" } }); is(JSON.stringify(b.Progress.restore(copy)), '{"added":1,"updated":0,"runs":0}', "restored"); is(b.G.best, 42, "the longer one"); is(page({ storage: b.storage }).G.best, 42, "after a reload");
   const c = page({ storage: { kanjiDuelBest: "50" } }); c.Progress.restore(copy); is(c.G.best, 50, "its own is longer");
   const old = JSON.parse(copy); delete old.best; const d = page({ storage: { [KEY]: JSON.stringify(old), kanjiDuelBest: "7" } }); is(d.Progress.met() + " " + d.G.best, "1 7", "a save from before");
   const other = page({ storage: b.storage }); b.Progress.erase(); b.storage.kanjiDuelBest = "0"; is(b.G.best, 0, "reset"); other.Progress.record("月", true); is(other.G.best, 0, "in the other tab"); is(page({ storage: b.storage }).G.best, 0, "after a reload");
