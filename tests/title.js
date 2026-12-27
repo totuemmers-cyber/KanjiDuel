@@ -31,20 +31,21 @@ test("a run climbs from N5 to the chosen level, and the answers are of the kanji
     is(p.G.scene, "victory", id); is(seen.map((s) => [...s].join("+")).join(), way, "levels asked up to " + id);
   }
 });
-test("the steps show how much is met and known, the chosen one all that is due up to it", (ok, is) => {
+test("the steps show how much is met and known, the chosen one what is left to do today", (ok, is) => {
   const p = makePage(), day = p.today(), n5 = p.KANJI.filter((x) => x.lvl === "n5"), n1 = p.KANJI.filter((x) => x.lvl === "n1");
   const put = (x, level, due) => (p.Progress.kanji[x.k] = { level, right: 2, wrong: 0, seen: ++p.Progress.count, due, miss: "" });
   n5.slice(0, 7).forEach((x, i) => put(x, 3, i < 2 ? day : day + 3)); n1.slice(0, 150).forEach((x) => put(x, 1, day - 1)); p.Roads.choose("n1");
   const layers = (id) => slab(p, id).children[0].children.map((e) => ["met", "known"].filter((c) => e.classList.contains(c)) + " " + e.style.transform).join();
   is(layers("n5"), "met scaleY(0.0875),known scaleY(0.0875)", "7 met, all known"); is(layers("n4"), "met scaleY(0),known scaleY(0)", "nothing yet"); is(layers("n1"), `met scaleY(${150 / n1.length}),known scaleY(0)`, "met, none known");
-  is(slab(p, "n5").textContent, "N59%", "7 of 80"); is(slab(p, "n4").textContent, "N40%", "N4"); is(slab(p, "n1").textContent, "N19%99+", "what is met counts; the seal of the chosen one");
-  ok(slab(p, "n1").attrs["aria-label"].includes("152 due today") && slab(p, "n1").attrs["aria-label"].includes("150 of 1758 N1 kanji met, 0 known"), slab(p, "n1").attrs["aria-label"]);
+  is(slab(p, "n5").textContent, "N59%", "7 of 80"); is(slab(p, "n4").textContent, "N40%", "N4"); is(slab(p, "n1").textContent, "N19%15", "what is met counts; the seal of the chosen one: a day's worth, not all 152");
+  ok(slab(p, "n1").attrs["aria-label"].includes("15 kanji to go today") && slab(p, "n1").attrs["aria-label"].includes("150 of 1758 N1 kanji met, 0 known"), slab(p, "n1").attrs["aria-label"]);
   put(n1[0], 3, day + 9); p.Title.refresh(); is(layers("n1").split(",")[1], "known scaleY(0.04)", "a first known one is seen");
   put(p.KANJI.find((x) => x.lvl === "n2"), 1, day + 9); p.Title.refresh(); is(slab(p, "n2").textContent, "N21%", "one is more than nothing");
-  tap(p, slab(p, "n4")); ok(p.doc.getElementById("roads").textContent.includes("2 due today"), "only what is due up to N4"); is(slab(p, "n1").textContent, "N19%", "no seal above");
+  tap(p, slab(p, "n4")); ok(p.doc.getElementById("roads").textContent.includes("2 kanji to go today"), "only what is due up to N4"); is(slab(p, "n1").textContent, "N19%", "no seal above");
   p.Clock.now = () => Date.now() + 3 * 864e5; p.fire(p.doc, "visibilitychange"); is(slab(p, "n4").textContent, "N40%7", "three days later, the page still open");
-  n5.slice(0, 79).forEach((x) => put(x, 1, day + 9)); p.Roads.choose("n5"); is(slab(p, "n5").textContent, "N599%", "not all of them"); ok(!p.doc.getElementById("roads").textContent.includes("Ready for"), "met is not known");
-  n5.forEach((x, i) => put(x, i < 79 ? 3 : 1, day + 9)); p.Title.refresh(); is(slab(p, "n5").textContent, "N5100%", "all met"); ok(p.doc.getElementById("roads").textContent.includes("You know most of N5. Ready for N4?"), "the next step is offered");
+  p.Roads.choose("n1"); n1.slice(0, 15).forEach((x) => p.Progress.record(x.k, true)); p.Title.refresh(); is(slab(p, "n1").textContent, "N19%済", "done for today"); ok(slab(p, "n1").attrs["aria-label"].includes("Done for today.") && p.doc.getElementById("roads").textContent.includes("Done for today."), "in words"); ok(!slab(p, "n5").textContent.includes("済"), "on one step only");
+  n5.slice(0, 79).forEach((x) => put(x, 1, day + 9)); p.Roads.choose("n5"); is(slab(p, "n5").textContent, "N599%済", "not all of them"); ok(!p.doc.getElementById("roads").textContent.includes("Ready for"), "met is not known");
+  n5.forEach((x, i) => put(x, i < 79 ? 3 : 1, day + 9)); p.Title.refresh(); is(slab(p, "n5").textContent, "N5100%済", "all met"); ok(p.doc.getElementById("roads").textContent.includes("You know most of N5. Ready for N4?"), "the next step is offered");
 });
 
 /* --- progress book --- */
@@ -111,24 +112,25 @@ function shelf() {
 }
 test("the numbers of the book lead to their kanji, and Back to where one was", (ok, is) => {
   const s = shelf(), { p, n5, body, way } = s, ks = (from, to) => n5.slice(from, to).map((x) => x.k).join("");
-  for (const [state, want] of [["known", ks(0, 2)], ["learning", ks(2, 4)], ["missed", ks(4, 6)], ["due", n5[1].k + ks(3, 6)], ["new", ks(6)], ["", ks(0)]]) {
+  for (const [state, want] of [["known", ks(0, 2)], ["learning", ks(2, 4)], ["missed", ks(4, 6)], ["new", ks(6)], ["", ks(0)]]) {
     body.scrollTop = 77; p.click(way("n5", state)); is(s.shown(), want, state || "all"); is(body.scrollTop, 0, "from the top"); ok(!body.textContent.includes("High scores"), "a view of its own");
     p.click(p.doc.getElementById("bookCloseBtn")); is(p.Book.open, true, "Back leads to the book"); ok(body.textContent.includes("High scores") && body.textContent.includes("Keep your progress safe"), "all of it"); is(body.scrollTop, 77, "where it was"); ok(p.doc.activeElement === way("n5", ""), "the focus is on the level");
   }
-  ok(!way("n4", "known") && !way("n4", "due") && way("n4", "new"), "a zero leads nowhere"); is(["", "known", "due"].map((x) => way("n5", x).tabIndex === -1).join(), "false,true,true", "with Tab from level to level");
+  ok(!way("n4", "known") && way("n4", "new"), "a zero leads nowhere"); is(["", "known"].map((x) => way("n5", x).tabIndex === -1).join(), "false,true", "with Tab from level to level");
+  ok(!way("n5", "due") && body.textContent.includes("Today: 0 of 4 kanji."), "no number of all that is due, but the goal of the day"); ok(!body.textContent.includes("can wait"), "nothing more is waiting");
   is(way("n5", "missed").attrs["aria-label"], "2 missed, show them", "for a screen reader");
 });
 test("the collection: level and state are chosen above it, and it says what a state means", (ok, is) => {
   const s = shelf(), { p, n5, body } = s; p.click(s.way("n5", "")); const pressed = () => all(body).filter((e) => e.attrs["aria-pressed"] === "true").map((e) => e.textContent).join();
   is(pressed(), "N5,All 80", "at first"); s.tab("Known"); is(pressed(), "N5,Known 2", "a state"); ok(s.line().includes("two different days"), s.line()); is(s.shown(), n5[0].k + n5[1].k, "its kanji");
   s.tab("N4"); is(pressed(), "N4,Known 0", "the state stays"); is(s.shown(), "", "none"); ok(s.line().startsWith("None yet"), s.line()); s.tab("New"); is(s.shown().length, 140, "a first portion"); s.tab("N5"); is(s.shown().length, 74, "N5 again");
-  s.tab("All"); is([0, 2, 4, 6].map((i) => s.tile(i).textContent).join("|"), [[0, "known"], [2, "learning"], [4, "missed, due"], [6, "new"]].map(([i, t]) => `${n5[i].k}, ${n5[i].m}, ${t}`).join("|"), "what a screen reader says");
-  is([0, 2, 4, 6].map((i) => (s.tile(i).children[2] ? s.tile(i).children[2].classList.contains("band") : "no")).join(), "true,true,true,no", "a band for all that were met"); ok(s.tile(1).classList.contains("isDue") && !s.tile(0).classList.contains("isDue"), "the corner of a due one");
+  s.tab("All"); is([0, 2, 4, 6].map((i) => s.tile(i).textContent).join("|"), [[0, "known"], [2, "learning"], [4, "missed, next up"], [6, "new"]].map(([i, t]) => `${n5[i].k}, ${n5[i].m}, ${t}`).join("|"), "what a screen reader says");
+  is([0, 2, 4, 6].map((i) => (s.tile(i).children[2] ? s.tile(i).children[2].classList.contains("band") : "no")).join(), "true,true,true,no", "a band for all that were met"); ok(s.tile(1).classList.contains("isDue") && !s.tile(0).classList.contains("isDue"), "the corner of one that is next up");
 });
 test("the card of a kanji says all about it, and leads through the selection", (ok, is) => {
   const s = shelf(), { p, n5, id } = s, has = (...texts) => texts.forEach((t) => ok(s.card().includes(t), `"${t}" in "${s.card()}"`)); p.click(s.way("n5", ""));
-  p.click(s.tile(0)); has(n5[0].k, n5[0].m, ...n5[0].w.flat(), ...n5[0].on, "N5 · 1 of 80", "Known. Right on two different days.", "Right 4", "Wrong 1", "Next due in 12 days"); is(id("bookCopy").inert, true, "nothing behind it can be reached"); ok(p.doc.activeElement === id("sheetCloseBtn"), "focus on Close");
-  p.click(id("sheetNextBtn")); has(n5[1].m, "Next due today"); p.key("ArrowRight"); has("Learning. Get it right on a second day and it is known.", "Next due tomorrow"); p.key("ArrowRight"); p.key("ArrowRight"); has("Missed. Last time you missed its reading.", "Wrong 2"); p.key("ArrowRight"); has("you missed the kanji for its meaning"); p.key("ArrowRight"); has("New. You have not met it yet."); ok(!s.card().includes("Right"), "no numbers yet");
+  p.click(s.tile(0)); has(n5[0].k, n5[0].m, ...n5[0].w.flat(), ...n5[0].on, "N5 · 1 of 80", "Known. Right on two different days.", "Right 4", "Wrong 1", "Comes back in 12 days"); is(id("bookCopy").inert, true, "nothing behind it can be reached"); ok(p.doc.activeElement === id("sheetCloseBtn"), "focus on Close");
+  p.click(id("sheetNextBtn")); has(n5[1].m, "Comes back soon"); p.key("ArrowRight"); has("Learning. Get it right on a second day and it is known.", "Comes back tomorrow"); p.key("ArrowRight"); p.key("ArrowRight"); has("Missed. Last time you missed its reading.", "Wrong 2"); p.key("ArrowRight"); has("you missed the kanji for its meaning"); p.key("ArrowRight"); has("New. You have not met it yet."); ok(!s.card().includes("Right"), "no numbers yet");
   p.key("Escape"); is(s.card(), "", "Escape closes the card"); ok(s.inside() && id("sheet").classList.contains("gone"), "and nothing else"); ok(p.doc.activeElement === s.tile(6), "the focus is on the kanji shown last"); is(id("bookCopy").inert, false, "the page is back");
   s.tab("Missed"); p.click(s.tile(1)); has("N5 · 2 of 2"); p.click(id("sheetNextBtn")); has("1 of 2", n5[4].m); p.click(id("sheetPrevBtn")); has("2 of 2"); p.click(id("sheetBody")); ok(s.card(), "a tap on the card keeps it"); p.fire(id("sheet"), "click"); is(s.card(), "", "one beside it closes it");
   p.key("Enter"); p.key(" "); is(p.G.scene, "title", "no duel starts behind it"); p.key("Escape"); ok(p.Book.open && !s.inside(), "then to the book"); p.key("Escape"); is(p.Book.open, false, "then to the title");

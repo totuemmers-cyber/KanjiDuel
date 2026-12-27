@@ -19,8 +19,8 @@ const Roads = {
     return all.length === 1 ? "N5 only, the first step." : `${all.length < 4 ? all.join(" + ") : `${all[0]} to ${all[all.length - 1]}`}, harder with every foe.`;
   },
 };
-/* a red seal with the number of kanji due today */
-const dueSeal = (text) => node("span", "due", String(text));
+/* today's goal: a red seal with the kanji still to go, a green one (済, done) when there are none left, null before there is any */
+function daySeal({ left, done }) { return left ? node("span", "due", String(left)) : done ? ja("済", "due done") : null; }
 
 /* ---------------- Title screen ---------------- */
 const Title = {
@@ -54,25 +54,25 @@ const Title = {
   refresh() {
     if (!this.slabs) this.build();
     this.measure(); Progress.sync();                      // another tab may have gone on meanwhile
-    const all = upTo(Roads.current), due = Progress.summary(all).due;
+    const all = upTo(Roads.current), day = Progress.daily(all), goal = day.left ? `${day.left} kanji to go today.` : day.done ? "Done for today." : "";
     this.slabs.forEach((b, i) => {
       const id = b.road, on = id === Roads.current, name = id.toUpperCase(), s = Progress.summary(id), met = s.total - s.new, fillUp = node("span", "fill");
       const percent = met === s.total ? 100 : met ? Math.min(99, Math.max(1, Math.round(100 * met / s.total))) : 0;
       const layer = (kind, n) => { const e = node("i", kind); e.style.transform = `scaleY(${n ? Math.max(0.04, n / s.total) : 0})`; return e; };      // a first kanji among 1758 must be seen too
-      b.className = "road" + (on ? " chosen" : all.includes(id) ? " below" : "") + (on && due ? " sealed" : "");
+      b.className = "road" + (on ? " chosen" : all.includes(id) ? " below" : "") + (on && goal ? " sealed" : "");
       b.style.setProperty("--n", i);
       b.setAttribute("aria-checked", String(on));
-      b.setAttribute("aria-label", `Up to ${name}. ${met} of ${s.total} ${name} kanji met, ${s.known} known.${on && due ? ` ${due} due today.` : ""}`);
+      b.setAttribute("aria-label", `Up to ${name}. ${met} of ${s.total} ${name} kanji met, ${s.known} known.${on && goal ? " " + goal : ""}`);
       b.tabIndex = on ? 0 : -1;
       fill(fillUp, layer("met", met), layer("known", s.known));
-      fill(b, fillUp, en(name, "name"), en(percent + "%", "count"), ...(on && due ? [dueSeal(due > 99 ? "99+" : due)] : []));
+      fill(b, fillUp, en(name, "name"), en(percent + "%", "count"), ...(on && goal ? [daySeal(day)] : []));
     });
-    fill(this.line, en(Roads.about(Roads.current) + " "), ...(due ? [en(`${due} due today.`, "one")] : []));
+    fill(this.line, en(Roads.about(Roads.current) + " "), ...(goal ? [en(goal, "one")] : []));
     byId("titleScreen").classList.toggle("played", Progress.count > 0);       // small screens then drop the rules
     byId("titleStats").textContent = Progress.count ? `Kanji met: ${Progress.met()} of ${KANJI.length} · known: ${Progress.known()} · best streak: ${G.best}` : "";
   },
 };
-/* An iPad keeps the page open for days: count again what is due when it comes back. */
+/* An iPad keeps the page open for days: count again what is to do when it comes back. */
 document.addEventListener("visibilitychange", () => { if (!document.hidden && G.scene === "title" && !Book.open) Title.refresh(); });
 
 window.addEventListener("resize", () => Title.measure());
@@ -150,19 +150,20 @@ const Book = {
       return b;
     };
     const table = node("table", "counts"), head = node("thead"), top = node("tr"), cell = (tag, scope, ...inside) => { const c = node(tag); if (scope) c.setAttribute("scope", scope); fill(c, ...inside); return c; };
-    fill(top, cell("th", "col", en("Level", "srOnly")), ...this.STATES.map(([id, name]) => cell("th", "col", node("i", "chip is-" + id), en(name))), cell("th", "col", en("Due")));
+    fill(top, cell("th", "col", en("Level", "srOnly")), ...this.STATES.map(([id, name]) => cell("th", "col", node("i", "chip is-" + id), en(name))));
     fill(head, top);
     fill(table, head, ...LEVEL_IDS.map((id) => {
       const s = Progress.summary(id), body = node("tbody"), row = node("tr"), under = node("tr"), wide = node("td"), bar = node("div", "share");
-      const name = id.toUpperCase(), number = (state, text) => { const b = way(id, state, "", `${s[state]} ${text}, show them`); fill(b, state === "due" ? dueSeal(s.due) : en(String(s[state]))); return b; };
-      fill(row, cell("th", "row", way(id, "", name, `${name}, show its kanji`)), ...[...this.STATES, ["due", "due"]].map(([state, text]) => cell("td", "", s[state] ? number(state, text.toLowerCase()) : en("0", "none"))));
+      const name = id.toUpperCase(), number = (state, text) => { const b = way(id, state, "", `${s[state]} ${text}, show them`); fill(b, en(String(s[state]))); return b; };
+      fill(row, cell("th", "row", way(id, "", name, `${name}, show its kanji`)), ...this.STATES.map(([state, text]) => cell("td", "", s[state] ? number(state, text.toLowerCase()) : en("0", "none"))));
       fill(bar, ...this.STATES.filter(([state]) => s[state]).map(([state]) => { const part = node("i", "is-" + state); part.style.flexGrow = String(s[state]); return part; }));
-      wide.colSpan = 6; under.setAttribute("aria-hidden", "true");
+      wide.colSpan = 5; under.setAttribute("aria-hidden", "true");
       fill(wide, bar); fill(under, wide); fill(body, row, under);
       return body;
     }));
-    const warning = notKept("below");
-    fill(this.counts, ...(warning ? [node("p", "warning", warning)] : []), table, node("p", "wayLine", "Tap a level or a number to see its kanji."));
+    const warning = notKept("below"), { done, left, waiting } = Progress.daily(upTo(Roads.current)), goal = node("p", "goal");
+    fill(goal, node("b", "", left ? `Today: ${done} of ${done + left} kanji.` : "Today's kanji are done."), ...(waiting > left ? [en(" The others can wait: your runs bring the most important ones first.")] : []));
+    fill(this.counts, ...(warning ? [node("p", "warning", warning)] : []), ...(left || done ? [goal] : []), table, node("p", "wayLine", "Tap a level or a number to see its kanji."));
   },
 
   /* the best runs, one list for each level climbed to; first that of the climb now chosen */
@@ -346,16 +347,16 @@ const Book = {
 const Shelf = {
   open: false, level: "n5", state: "",       // state: "" = all, one of Book.STATES, or "due"
   PAGE: 140,                                 // squares drawn at a time: N1 has more than a thousand
+  next: new Set(),                           // the kanji of the level that are next up
   all: [], tiles: [],                        // the selection, and the squares of it that are there already
   at: 0,                                     // the square with the tab stop, and the kanji on the card
   card: false, from: 0,                      // the card is open; how far the book was scrolled
-  FILTERS: [["", "All"], ...Book.STATES, ["due", "Due"]],
+  FILTERS: [["", "All"], ...Book.STATES, ["due", "Next up"]],
   SAYS: {
     "": "Tap a kanji for its readings and words.", known: "Right on two different days.", learning: "Right once. A second day makes them known.",
-    missed: "Wrong last time. They return until you get them right.", new: "Not met yet. Your runs bring the common ones first.", due: "Their day has come. Your next runs ask for them.",
+    missed: "Wrong last time. They return until you get them right.", new: "Not met yet. Your runs bring the common ones first.", due: "Your next runs ask for these first.",
   },
-  NONE: { known: "None yet. A kanji is known when you got it right on two different days.", learning: "None. What you get right for the first time is listed here.", missed: "None. Everything you missed is put right.", new: "None. You have met them all!", due: "None today." },
-  status(x, day = today()) { return { state: Progress.status(x.k), due: Progress.isDue(x.k, day) }; },
+  NONE: { known: "None yet. A kanji is known when you got it right on two different days.", learning: "None. What you get right for the first time is listed here.", missed: "None. Everything you missed is put right.", new: "None. You have met them all!", due: "None. Your runs bring new kanji, or the weakest ones." },
 
   show(level, state = "") {
     const body = byId("bookBody"), tabs = (label, list, step) => {
@@ -386,32 +387,32 @@ const Shelf = {
   },
 
   choose(level, state) {
-    const day = today(), of = Progress.of(level), s = Progress.summary(level), name = level.toUpperCase();
-    this.level = level; this.state = state;
+    const next = Progress.nextUp(level), s = { ...Progress.summary(level), due: next.length }, name = level.toUpperCase();
+    this.level = level; this.state = state; this.next = new Set(next);
     [...this.levels.children].forEach((b) => { b.textContent = b.pick.toUpperCase(); b.setAttribute("aria-pressed", String(b.pick === level)); });
     this.FILTERS.forEach(([id, text], i) => {
       const b = this.states.children[i];
       fill(b, ...(id ? [node("i", id === "due" ? "chip dueMark" : "chip is-" + id)] : []), en(`${text} ${id ? s[id] : s.total}`));
       b.setAttribute("aria-pressed", String(id === state));
     });
-    this.all = of.filter((x) => !state || (state === "due" ? Progress.isDue(x.k, day) : Progress.status(x.k) === state));
+    this.all = state === "due" ? next : Progress.of(level).filter((x) => !state || Progress.status(x.k) === state);
     this.line.textContent = this.all.length ? this.SAYS[state] : this.NONE[state];
     this.grid.setAttribute("aria-label", `${name} kanji${state ? ", " + this.FILTERS.find(([id]) => id === state)[1].toLowerCase() : ""}`);
     this.tiles = []; this.at = 0; fill(this.grid); this.add(); this.stop(0);
   },
   /* draws the next squares, at least up to number `upTo` */
   add(upTo = 0) {
-    const day = today(), from = this.tiles.length;
-    for (const x of this.all.slice(from, Math.max(from + this.PAGE, upTo + 1))) { const b = this.tile(x, this.tiles.length, day); this.tiles.push(b); this.grid.appendChild(b); }
+    const from = this.tiles.length;
+    for (const x of this.all.slice(from, Math.max(from + this.PAGE, upTo + 1))) { const b = this.tile(x, this.tiles.length); this.tiles.push(b); this.grid.appendChild(b); }
     const rest = this.all.length - this.tiles.length;
     this.more.classList.toggle("gone", rest <= 0);
     this.more.textContent = `Show ${Math.min(this.PAGE, rest)} more of ${rest}`;
   },
-  tile(x, i, day) {
-    const { state, due } = this.status(x, day), b = node("button", "tile of-" + state + (due ? " isDue" : ""));
+  tile(x, i) {
+    const state = Progress.status(x.k), due = this.next.has(x), b = node("button", "tile of-" + state + (due ? " isDue" : ""));
     b.type = "button"; b.tabIndex = -1;
     // the state is a band at the foot: full, half, hatched or none, so it can be told without colour
-    fill(b, ja(x.k), en(`, ${x.m}, ${state}${due ? ", due" : ""}`, "srOnly"), ...(state === "new" ? [] : [node("i", "band is-" + state)]));
+    fill(b, ja(x.k), en(`, ${x.m}, ${state}${due ? ", next up" : ""}`, "srOnly"), ...(state === "new" ? [] : [node("i", "band is-" + state)]));
     b.addEventListener("click", () => this.openCard(i));
     return b;
   },
@@ -457,7 +458,7 @@ const Shelf = {
   fillCard(i) {
     if (i >= this.tiles.length) this.add(i);
     this.stop(i);
-    const x = this.all[i], day = today(), e = Progress.kanji[x.k], { state, due } = this.status(x, day);
+    const x = this.all[i], day = today(), e = Progress.kanji[x.k], state = Progress.status(x.k);
     byId("sheetKanji").textContent = x.k;
     byId("sheetCount").textContent = `${this.level.toUpperCase()} · ${i + 1} of ${this.all.length}`;
     byId("sheetMeaning").textContent = x.m;
@@ -467,8 +468,8 @@ const Shelf = {
     const what = { meaning: "its meaning", reading: "its reading", kanji: "the kanji for its meaning" }[e && e.miss] || "it";
     const text = { new: "You have not met it yet.", learning: "Get it right on a second day and it is known.", known: "Right on two different days.", missed: `Last time you missed ${what}. It comes back until you get it right.` }[state];
     fill(head, node("i", "chip is-" + state), node("b", "", name + ". "), en(text));
-    const fact = (label, value, cls) => { const s = en("", "fact"); fill(s, en(label + " "), node("b", cls, value)); return s; };
-    if (e) fill(facts, fact("Right", String(e.right)), fact("Wrong", String(e.wrong)), fact("Next due", due ? "today" : wait === 1 ? "tomorrow" : `in ${wait} days`, due ? "now" : ""));
+    const fact = (label, value) => { const s = en("", "fact"); fill(s, en(label + " "), node("b", "", value)); return s; };
+    if (e) fill(facts, fact("Right", String(e.right)), fact("Wrong", String(e.wrong)), fact("Comes back", Progress.isDue(x.k, day) ? "soon" : wait === 1 ? "tomorrow" : `in ${wait} days`));
     fill(byId("sheetState"), head, ...(e ? [facts] : []));
     byId("sheetBody").scrollTop = 0;
   },

@@ -289,13 +289,16 @@ test("the banner follows the climb, the enemies stay their own strength, and the
   is(p.G.scene, "victory", "end"); const t = p.D.msgBody.textContent;
   ok(t.includes("From N5 to N3, all five have fallen") && t.includes(`Up to N3, this run: ${p.G.right} of ${p.G.asked} right`) && t.includes(`Kanji met: ${p.Progress.met()} of 620 (+${p.Progress.met()})`), t);
 });
-test("the end screen is honest: known can go down, and it says what was put right and what is due", (ok, is) => {
+test("the end screen is honest: known can go down, and it says what was put right and what is left for today", (ok, is) => {
   const day = makePage().today(), kanji = {}; "一二三四五六七八九十".split("").forEach((k, i) => (kanji[k] = { level: 3, right: 3, wrong: 0, seen: i + 1, day: day - 1, due: day + 1, miss: "" }));
   const p = makePage({ storage: { kanjiDuelProgress: JSON.stringify({ v: 2, count: 10, kanji }), kanjiDuelRoad: "n5" } }); p.begin(); const known = p.Progress.known("n5"); is(known, 10, "known before");
   next(p, "一", "meaning"); p.G.enemyHits = 9; p.right(); p.wrong(); next(p, "二", "meaning"); p.goOn(); next(p, "一", "meaning"); p.wrong(); p.goOn(); p.right();
   next(p, "三", "meaning"); p.G.playerHp = 1; p.right(); p.wrong(); p.goOn(); is(p.G.scene, "gameover", "end");
   const t = p.D.msgBody.textContent, now = p.Progress.known("n5"); ok(now < known && t.includes(`Known: ${now} (−${known - now})`), t); ok(t.includes("1 put right"), t);
-  const s = p.Progress.summary("n5").due, soon = Object.values(p.Progress.kanji).filter((e) => e.due === day + 1).length; ok(t.includes(`${s} due now`) && t.includes(`${soon} due tomorrow`), t);
+  const { left, waiting } = p.Progress.daily("n5"); ok(left > 0 && left === waiting && t.includes(`${left} to go today`), t);
+  /* all right and nothing waits: done for today */
+  const q = makePage({ storage: { kanjiDuelProgress: JSON.stringify({ v: 2, count: 10, kanji }), kanjiDuelRoad: "n5" } }); q.begin(); for (let i = 0; i < 90 && q.G.scene !== "victory"; i++) { if (q.G.scene === "intro") q.face(); else if (q.G.scene === "duel") q.right(); else q.wait(500); }
+  const u = q.D.msgBody.textContent; is(q.Progress.daily("n5").left, 0, "none left"); ok(/[Dd]one for today · 1[0-5] tomorrow/.test(u), u);
 });
 test("the rest between two fights heals exactly 25, also after a heavy enemy", (ok, is) => {
   for (let seed = 1; seed < 60; seed++) {

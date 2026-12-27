@@ -696,15 +696,16 @@ function enemyDefeated() {
   });
 }
 
-/* "3 due now · 12 due tomorrow", for the kanji of this road */
-function dueText() {
-  const now = Progress.summary(upTo(G.road)).due, day = today(), days = new Map();
+/* "6 to go today", or "done for today · 12 tomorrow", for the kanji of this road */
+function dayText() {
+  const { left, waiting } = Progress.daily(upTo(G.road)), day = today(), days = new Map();
+  if (left) return [`${left} to go today`];
   for (const x of Progress.of(upTo(G.road))) {
     const e = Progress.kanji[x.k];
     if (e && e.due > day) days.set(e.due, (days.get(e.due) || 0) + 1);
   }
-  const next = Math.min(...days.keys()), wait = next - day;
-  return [now && `${now} due now`, days.size && `${days.get(next)} due ${wait === 1 ? "tomorrow" : `in ${wait} days`}`].filter(Boolean);
+  const next = waiting ? day + 1 : Math.min(...days.keys()), wait = next - day, n = Math.min(DAILY, waiting + (days.get(next) || 0));
+  return ["done for today", n && `${n} ${wait === 1 ? "tomorrow" : `in ${wait} days`}`];
 }
 
 /* The end of a run: how it ended, what it brought, its place among the best, and every kanji missed in it. */
@@ -718,7 +719,7 @@ function runSummary(ending, ...score) {
     stat("Longest streak:", G.longest, G.best > G.before.best ? " a new record" : ` record ${G.best}`),
     stat("Kanji met:", met, ` of ${total}${change(met - G.before.met)}`),
     stat("Known:", known, change(known - G.before.known)));
-  const gains = [G.mended.size && `${G.mended.size} put right`, ...dueText(), G.streak > 1 && `your streak of ${G.streak} goes on`].filter(Boolean).join(" · ");
+  const gains = [G.mended.size && `${G.mended.size} put right`, ...dayText(), G.streak > 1 && `your streak of ${G.streak} goes on`].filter(Boolean).join(" · ");
   const lost = notKept("in the progress book"), body = [ending, ...(lost ? [node("p", "warning", lost)] : []), stats, ...score];
   if (gains) body.push(node("p", "gains", gains[0].toUpperCase() + gains.slice(1)));
   if (G.missed.size) {

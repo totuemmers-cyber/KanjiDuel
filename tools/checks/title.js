@@ -183,8 +183,9 @@ module.exports = ({ open, check, sleep, jobs, sizes }) => {
     low.push(...await measure([["#titleScreen .copy > p", sun], ["#titleScreen .copy > p b", sun], [".chosen .name"], [".chosen .count"], [".road:not(.chosen) .name"], [".road:not(.chosen) .count"], [".roadLine", night], ["#bookBtn", night]]));
     await p.eval(master); await p.eval(missSome); await p.eval("Roads.choose('n3')"); await sleep(400);
     low.push(...await measure([[".below .name"], [".below .count"], ...[".chosen", ".below", ".road:last-of-type"].flatMap((s) => ["met", "known"].flatMap((on) => [[s + " .name", on], [s + " .count", on]])), [".road .due", sun], [".roadLine .one", night], ["#titleStats", night]]));
+    await p.eval("KANJI.slice(0, 15).forEach((x) => (Progress.kanji[x.k].day = today(), Progress.kanji[x.k].miss = '')); Title.refresh(); ''"); low.push(...await measure([[".road .due.done", "rgb(28,106,74)"]]));
     await p.click("#bookBtn"); await sleep(700); await p.eval("Book.togglePanel(true); Book.tell('No.', true); Book.over.querySelector('.btn').click(); ''");
-    low.push(...await measure([[".counts th", paper], [".counts thead th:last-child", paper], [".counts .none", paper], [".tab[aria-pressed=true]"], [".tab[aria-pressed=false]"], [".scores thead th", paper], [".scores .date", paper], [".missedReading .one", paper], [".missedMeaning", paper], [".missedWord", paper], [".missedWord .kana", paper], [".note", paper], ["#bookBody .btn", paper], [".sure p", paper], [".sure .danger", "rgb(125,20,24)"], ["#bookBody textarea"], [".counts th .way"], [".counts td .way > span", paper], [".wayLine", paper]]));
+    low.push(...await measure([[".goal", paper], [".goal b", paper], [".counts th", paper], [".counts thead th:last-child", paper], [".counts .none", paper], [".tab[aria-pressed=true]"], [".tab[aria-pressed=false]"], [".scores thead th", paper], [".scores .date", paper], [".missedReading .one", paper], [".missedMeaning", paper], [".missedWord", paper], [".missedWord .kana", paper], [".note", paper], ["#bookBody .btn", paper], [".sure p", paper], [".sure .danger", "rgb(125,20,24)"], ["#bookBody textarea"], [".counts th .way"], [".counts td .way > span", paper], [".wayLine", paper]]));
     await p.eval("Shelf.show('n1'); Shelf.tiles[0].click(); ''"); await sleep(300);
     low.push(...await measure([[".tile.of-known span", "rgb(255,250,240)"], [".shelfLine", paper], ["#sheetCount", "rgb(239,228,204)"], ["#sheetReadings .one", "rgb(239,228,204)"], ["#sheetReadings .oku", "rgb(239,228,204)"], ["#sheetWords .kana", "rgb(239,228,204)"], [".sheetName", "rgb(239,228,204)"], [".fact", "rgb(239,228,204)"], ["#sheetPrevBtn", "rgb(247,240,225)"]]));
     await p.eval("Shelf.closeCard(); delete Progress.kanji[Shelf.all[1].k]; Shelf.choose('n1', 'new'); ''"); low.push(...await measure([[".tile.of-new span", paper]])); await p.eval("Shelf.leave()");
@@ -195,5 +196,16 @@ module.exports = ({ open, check, sleep, jobs, sizes }) => {
     check("title, book and end screens: contrast and size of the text", !low.length, JSON.stringify(low));
     const sizes = await p.eval("[parseFloat(getComputedStyle(document.querySelector('.stat b')).fontSize), parseFloat(getComputedStyle(document.querySelector('.missedReading .one')).fontSize)].join()");
     check("labels and readings of the end screen are large enough on an iPad", sizes === "15,16", sizes);
+  });
+  /* the goal of the day: something left, and done */
+  for (const [w, h] of [[1180, 820], [744, 1133], [844, 390], [390, 844], [320, 568]]) jobs.push(async () => {
+    const p = await open(w, h), bad = []; await p.eval(helpers); await p.eval(master); await p.eval("Roads.choose('n1'); ''");
+    for (const [name, done, seal] of [["to-go", 6, "9"], ["done", 15, "済"]]) {
+      await p.eval(`KANJI.slice(0, ${done}).forEach((x) => (Progress.kanji[x.k].day = today())); Title.refresh(); ''`); await sleep(300); await p.shot("day-" + name + "-" + w);
+      const got = await p.eval("document.querySelector('.road .due').textContent"), title = await p.eval("titleProblems()"); if (got !== seal) bad.push("the seal says " + got); if (title) bad.push(name + ": " + title);
+      await p.click("#bookBtn"); await sleep(700); await p.shot("day-" + name + "-book-" + w); const book = await p.eval("pageProblems('#bookScreen', '#bookBody', ['#bookCloseBtn'])"); if (book) bad.push(name + ", book: " + book);
+      if (!(await p.eval("document.querySelector('.goal').textContent")).startsWith(done < 15 ? "Today: 6 of 15 kanji." : "Today's kanji are done.")) bad.push("the book does not say it"); await p.eval("Book.hide(); ''"); await sleep(500);
+    }
+    check(`the goal of the day fits ${w}x${h}`, !bad.length, bad.join("; "));
   });
 };

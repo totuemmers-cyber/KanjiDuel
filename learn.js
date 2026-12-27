@@ -30,6 +30,7 @@ const KNOWN = 2, TOP_LEVEL = 8;
 const REST = [0, 1, 3, 7, 16, 35, 90, 180, 365];                                         // days until it is due again
 const ASKED = ["meaning", "meaning", "reading", "kanji", "reading", "kanji", "meaning", "reading", "kanji"];  // what is asked at each level
 const LONG_BREAK = 90;        // at most so many days of rest for a kanji still known after a break, whatever its level
+const DAILY = 15;             // kanji to get right in a day; a usual run brings about so many
 const RECOVERED = 4;          // from this level on a kanji missed before counts like one never missed
 const LEVEL_IDS = ["n5", "n4", "n3", "n2", "n1"];
 /* Raise it whenever the save gets something new: a tab or a Home Screen app that still runs an older release would
@@ -173,6 +174,17 @@ const Progress = {
     for (const x of this.of(level)) { s.total++; s[this.status(x.k)]++; if (this.isDue(x.k, day)) s.due++; }
     return s;
   },
+  /* What a day asks for: DAILY kanji got right, whichever they are, or fewer when fewer are waiting. A longer queue
+     is never shown as a number: nobody could finish it, and it would only discourage.
+     -> { done: kanji right today, left: still to go today, waiting: all whose day has come } */
+  daily(level) {
+    const day = today(), waiting = this.summary(level).due, done = Object.values(this.kanji).filter((e) => e.day === day && !e.miss).length;
+    return { done, left: Math.min(waiting, Math.max(0, DAILY - done)), waiting };
+  },
+  /* the longest waiting first, with a start for common ones */
+  queue(x) { return this.kanji[x.k].due + 3 * (x.f || 2); },
+  /* the kanji of a level that its next runs ask for first, no more than a day's worth */
+  nextUp(level) { const day = today(); return this.of(level).filter((x) => this.isDue(x.k, day)).sort((a, b) => this.queue(a) - this.queue(b)).slice(0, DAILY); },
   /* the kanji missed last and not yet put right, the latest first */
   missed(level) { return this.of(level).filter((x) => this.status(x.k) === "missed").sort((a, b) => this.kanji[b.k].seen - this.kanji[a.k].seen); },
 };
@@ -198,22 +210,22 @@ function readSave(text) {
 }
 /* A save from before there were days. What was missed last or not seen for longest comes first,
    and only so many a day: nobody shall open the game to hundreds of due kanji. */
-const OLD_PER_DAY = 20;
 function giveDays(entries) {
   const day = today();
   entries.sort((a, b) => Math.min(1, a.level) - Math.min(1, b.level) || a.seen - b.seen).forEach((e, i) => {
     e.miss = e.level ? "" : "meaning";
     e.level = Math.min(KNOWN, e.level);
-    e.day = day;
-    e.due = day + Math.min(REST[TOP_LEVEL], Math.floor(i / OLD_PER_DAY));
+    e.day = day - 1;                    // nothing of it was done today
+    e.due = day + Math.min(REST[TOP_LEVEL], Math.floor(i / DAILY));
   });
 }
 
 /* ---------------- Which question comes next ---------------- */
-/* Tuned with simulated learners: more new kanji than this pile up faster than three runs a day can repeat them. */
+/* Tuned with simulated learners: with one run a day the DAILY kanji are done on nine days of ten, and the queue
+   behind them stays short. More new kanji than this pile up faster than anybody can repeat them. */
 const RUN_LENGTH = 22;        // questions in a usual run: 19 hits and a few misses
-const NEW_PER_RUN = 6;        // while others are due; without them there are as many as fit
-const BACKLOG = 20;           // so many due kanji take the place of one new one
+const NEW_PER_RUN = 5;        // while others are due, fewer the more there are; without them there are as many as fit
+const LEAST_NEW = 1.2;        // one new kanji also fits into a run without a miss
 const FULL = 30;              // with so many due in a level no new ones join them: they would pile up without end;
                               // and with so many below the chosen level every level there keeps its own enemy
 const COMES_BACK_AFTER = 3;   // a kanji missed in this run returns after this many others
@@ -244,7 +256,7 @@ const Picker = {
     this.turn = 0; this.fresh = []; this.asked = new Map();
     Progress.sync();
     const due = [...new Set(levels)].reduce((n, id) => n + Progress.summary(id).due, 0);
-    this.quota = Math.max(1.2, NEW_PER_RUN - due / BACKLOG);     // 1.2: one new kanji also fits into a run without a miss
+    this.quota = Math.max(LEAST_NEW, NEW_PER_RUN * (1 - due / FULL));
   },
   /* levels: whose kanji this enemy may throw, its own level first; place: 0 the first enemy of the run, 4 the last
      -> { x: kanji, kind: "meaning" | "reading" | "kanji", word: [word, reading, meaning] for a reading } */
@@ -261,11 +273,11 @@ const Picker = {
     if (again.length) return first(again, (x) => this.asked.get(x.k));
     const open = shuffle(all.filter((x) => !this.asked.has(x.k)));
     const due = open.filter((x) => Progress.isDue(x.k, day)), fresh = open.filter((x) => !entry(x));
-    const pace = this.quota * (this.turn + 1) / RUN_LENGTH, met = this.newOnes();
-    /* longest waiting first, with a start for common ones. The first enemy warms up with those that sit, the
+    const pace = this.quota * Math.min(1, (this.turn + 1) / RUN_LENGTH), met = this.newOnes();
+    /* in the order of the queue. The first enemy warms up with those that sit, the
        last one asks for those missed last; in between they take turns, so that a run is not all hard ones. */
     const hard = place === 4 || (place > 0 && this.turn % 2 === 0);
-    const wait = (x) => entry(x).due + 3 * (x.f || 2) + (!!entry(x).miss === hard ? 0 : 1e6);
+    const wait = (x) => Progress.queue(x) + (!!entry(x).miss === hard ? 0 : 1e6);
     /* The enemy's own level first, then the next ones, as soon as there is nothing left to do in it: */
     for (const stage of levels) {
       const mine = due.filter((x) => stage.includes(x.lvl)), unmet = fresh.filter((x) => stage.includes(x.lvl));

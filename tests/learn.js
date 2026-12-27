@@ -180,15 +180,32 @@ test("a missed kanji returns after three to five others, also from the next enem
   const missed = run(p, ["n5"], (q, i) => i < 19, 21).filter((q) => !q.ok).map((q) => q.x.k), next = run(p, ["n5"], () => true, 6).map((q) => q.x.k);
   ok(missed.length === 2 && missed.every((k) => next.includes(k)), `missed ${missed}, next run ${next}`);
 });
-test("due kanji first, about six new ones in between, more when little is due", (ok) => {
+test("a day asks for 15 kanji at most, whatever is waiting, and any kanji got right counts", (ok, is) => {
+  const p = page(), P = p.Progress, n5 = p.of("n5"), all = () => { const d = P.daily("n5"); return [d.done, d.left, d.waiting].join(); };
+  is(all(), "0,0,0", "nobody has played yet"); n5.slice(0, 60).forEach((x, i) => { P.kanji[x.k] = entry({ level: 2, day: p.today() - 9, due: p.today() - i % 5 }); }); is(all(), "0,15,60", "60 are waiting");
+  P.record(n5[0].k, true); is(all(), "1,14,59", "one right"); P.record(n5[1].k, false); is(all(), "1,14,59", "a miss does not count"); P.record(n5[1].k, true); is(all(), "2,13,58", "put right it does"); P.record(n5[1].k, true); is(all(), "2,13,58", "but once");
+  P.record(n5[70].k, true); is(all(), "3,12,58", "a new one counts as well"); P.record(p.of("n4")[0].k, true); is(all(), "4,11,58", "and one of another level");
+  n5.slice(2, 13).forEach((x) => P.record(x.k, true)); is(all(), "15,0,47", "done, though more are waiting"); p.day(1); is(P.daily("n5").done, 0, "a new day"); is(P.daily("n5").left, 15, "a new goal");
+  n5.forEach((x) => { P.kanji[x.k] = entry({ level: 2, day: p.today() - 1, due: p.today() + 5 }); }); P.kanji[n5[3].k].due = p.today(); is(P.daily("n5").left, 1, "less is waiting: less to do");
+});
+test("next up: what the coming runs ask for first, a day's worth at most", (ok, is) => {
+  const p = page(), P = p.Progress, n3 = p.of("n3"); n3.slice(0, 50).forEach((x, i) => { P.kanji[x.k] = entry({ level: 2, wrong: 1, day: p.today() - 60, due: p.today() - i }); });
+  const next = P.nextUp("n3"); is(next.length, 15, "of 50"); is(P.nextUp("n4").length, 0, "none"); ok(next.every((x, i) => !i || P.queue(x) >= P.queue(next[i - 1])), "in order");
+  const asked = run(p, ["n3"], () => true, 15).filter((q) => q.due && q.was !== "new").map((q) => q.x); ok(asked.length >= 14 && asked.every((x) => next.includes(x)), `${asked.filter((x) => !next.includes(x)).length} of ${asked.length} asked were not announced`);
+});
+test("one run a day is enough: the goal is reached nearly every day, and the queue stays short", (ok) => {
+  const p = page(); let done = 0, most = 0; for (let day = 0; day < 60; day++) { p.day(day); run(p, ["n5", "n4"], (q, i) => (q.was === "new" ? i % 2 === 0 : i % 5 !== 0)); const d = p.Progress.daily(["n5", "n4"]); done += !d.left; most = Math.max(most, d.waiting); }
+  ok(done >= 54, `done on ${done} of 60 days`); ok(most < 60, `${most} waiting`);
+});
+test("due kanji first, a few new ones in between, fewer the more is due", (ok) => {
   const p = page(), n2 = p.of("n2");
   const fill = (n) => { p.Progress.kanji = {}; n2.slice(0, n).forEach((x) => { p.Progress.kanji[x.k] = entry({ wrong: 1, level: 2, day: p.today() - 3, due: p.today() }); }); };
   const fresh = (n) => { fill(n); return run(p, ["n2"], (q) => q.was !== "new").filter((q) => q.was === "new").length; };
-  const none = fresh(0), some = fresh(22), many = fresh(60), heaps = fresh(300);
-  ok(none >= 10 && some >= 3 && some <= 6 && many === 0 && heaps === 0, `new ones with 0, 22, 60 and 300 due: ${[none, some, many, heaps]}`);
+  const none = fresh(0), some = fresh(12), many = fresh(60), heaps = fresh(300);
+  ok(none >= 10 && some >= 2 && some <= 6 && many === 0 && heaps === 0, `new ones with 0, 12, 60 and 300 due: ${[none, some, many, heaps]}`);
   p.Progress.kanji = {}; for (const l of LEVELS) p.of(l).slice(0, 22).forEach((x) => { p.Progress.kanji[x.k] = entry({ wrong: 1, level: 2, day: p.today() - 3, due: p.today() }); });
   ok(run(p, LEVELS, () => true, 19).filter((q) => q.was === "new").length === 1, "110 due, but few in every level: one new one, even in a run without a miss");
-  fill(22);
+  fill(12);
   const known = run(p, ["n2"], () => true).filter((q) => q.was === "new").length;
   ok(known > some && known <= 14, `${known} new ones when every one is known at first sight`);
   fill(30); ok(run(p, ["n2"], () => true)[0].due, "a run starts with a due one");
@@ -273,7 +290,7 @@ test("who knows a level gets through it quickly", (ok, is) => {
   const p = page(), gap = new Set(p.of("n2").filter((x, i) => i % 10 === 0).map((x) => x.k)); let runs = 0;
   while (p.Progress.met("n2") < 435 && runs < 100) { p.day(Math.floor(runs++ / 3)); run(p, ["n2"], (q) => !gap.has(q.x.k) || q.was !== "new", 20); }
   console.log(`      a player who knows 9 of 10 has met all N2 kanji after ${runs} runs`);
-  ok(runs <= 40, "too slow");
+  ok(runs <= 48, "too slow");
   const b = page(); for (let r = 0; r < 60; r++) { b.day(Math.floor(r / 3)); run(b, ["n2"], (q, i) => q.was !== "new" || i % 2 === 0); }
   ok(b.Progress.met("n2") < 400, "a beginner is flooded"); ok(b.Progress.summary("n2").due < 80, `${b.Progress.summary("n2").due} due for a beginner after 20 days`);
 });
@@ -307,8 +324,8 @@ test("a save from before there were days loses nothing and spreads over the comi
   const p = page({ storage: { [KEY]: JSON.stringify({ count: 900, kanji }) } }), P = p.Progress; p.day(0); P.load();
   is(P.met(), 900, "met"); is(P.count, 900, "answers"); is(P.known(), 600, "known: right twice or more before"); is(P.summary().missed, 150, "missed");
   ok(Object.entries(kanji).every(([k, e]) => P.kanji[k].right === e.right && P.kanji[k].wrong === e.wrong && P.kanji[k].seen === e.seen), "counts changed");
-  is(P.summary().due, 20, "due on the first day");
-  for (let day = 1; day < 45; day++) { const was = P.summary().due; p.day(day); ok(P.summary().due - was <= 20, `${P.summary().due - was} more on day ${day}`); }
+  is(P.summary().due, 15, "due on the first day"); is(P.daily().left, 15, "all of them still to do");
+  for (let day = 1; day < 60; day++) { const was = P.summary().due; p.day(day); ok(P.summary().due - was <= 15, `${P.summary().due - was} more on day ${day}`); }
   is(P.summary().due, 900, "all due in the end"); p.day(0);
   is(p.Picker.next(["n5", "n4", "n3", "n2", "n1"]).x.k !== undefined, true, "a first question");
   P.record("日", true); is(JSON.parse(p.storage[KEY]).v, 3, "version"); is(Object.keys(JSON.parse(p.storage[KEY]).kanji).length, 900, "saved kanji");
@@ -319,7 +336,7 @@ test("saves from before the long rests load as they are, and go on from there", 
   is(JSON.stringify(P.kanji), JSON.stringify(kanji), "every entry"); is(P.summary().due, p.KANJI.filter((x) => kanji[x.k].due <= p.today()).length, "due");
   const top = p.KANJI[6].k; p.day(84); is(p.question(p.KANJI[6]).kind, "meaning", "what it was to be asked"); P.record(top, true); is(P.kanji[top].level + " " + (P.kanji[top].due - p.today()), "7 180", "after 90 days half a year");
   const old = page({ storage: { [KEY]: JSON.stringify({ count: 2813, kanji: Object.fromEntries(p.KANJI.map((x, i) => [x.k, { level: 3, right: 5, wrong: 0, seen: i + 1 }])) }) } }); old.day(0); old.Progress.load();
-  const days = new Map(); Object.values(old.Progress.kanji).forEach((e) => days.set(e.due, (days.get(e.due) || 0) + 1)); is(Math.max(...days.values()), 20, "a save without days: never more than 20 a day, also with all kanji met");
+  const days = new Map(); Object.values(old.Progress.kanji).forEach((e) => days.set(e.due, (days.get(e.due) || 0) + 1)); is(Math.max(...days.values()), 15, "a save without days: never more than 15 a day, also with all kanji met");
 });
 test("two tabs do not erase each other, and a store emptied by hand is filled again", (ok, is) => {
   const storage = {}, a = page({ storage }), b = page({ storage });
