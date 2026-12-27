@@ -22,6 +22,7 @@
    Options of play, hits, note:  vel 0-1    cres: [0.4, 1] loudness from the first to the last note of the phrase
             len: beats each note sounds, instead of its step
    Options of part:  vol    pan -1..1    echo 0..1    tune (semitones)    tone (Hz, cuts the highs)    attack, release (seconds)
+            Surf, wind and wind chimes ("sea", "marktree") distract when they stand out: at least 8 dB below the rest at any moment
             damp: true  plucked notes stop when their time is over, instead of ringing on    swell: true  long notes grow            */
 "use strict";
 const SoundBank = {}, SONGS = {};

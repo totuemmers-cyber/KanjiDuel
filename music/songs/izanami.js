@@ -101,7 +101,7 @@
     S.tempo(84); S.bars(14); S.volume(0.83);
     const { recorder, viola, organ, bow, piano, didge, sea, drops, bell, trumpet, frame, odaiko } = players(S, {
       recorder: ["recorder", 0.85, 0.15, 0.5, { attack: 0.05 }], viola: ["viola", 0.82, -0.2, 0.45, { attack: 0.12, release: 0.6 }], organ: ["organ", 0.26, 0, 0.45, { attack: 0.6, release: 1 }], bow: ["bowvibes", 0.16, 0.4, 0.6, { release: 1.2 }],
-      piano: ["piano", 0.7, -0.25, 0.4], didge: ["didge", 0.45, 0.05, 0.35, EARTH], sea: ["sea", 0.3, 0.3, 0.4], drops: ["handchime", 0.55, 0.45, 0.8], bell: ["tubular", 0.75, -0.4, 0.6], trumpet: ["mutetrumpet", 0.4, -0.55, 0.8, { attack: 0.1 }], frame: ["framedrum", 0.7, -0.1, 0.45], odaiko: ["odaiko", 1.1, 0, 0.5] });
+      piano: ["piano", 0.7, -0.25, 0.4], didge: ["didge", 0.45, 0.05, 0.35, EARTH], sea: ["sea", 0.11, 0.3, 0.4], drops: ["handchime", 0.55, 0.45, 0.8], bell: ["tubular", 0.75, -0.4, 0.6], trumpet: ["mutetrumpet", 0.4, -0.55, 0.8, { attack: 0.1 }], frame: ["framedrum", 0.7, -0.1, 0.45], odaiko: ["odaiko", 1.1, 0, 0.5] });
     // four steps down, three drops from the roof
     slow(piano, 0, "Eb2+Eb3 Db2+Db3 Cb2+Cb3 Bb1+Bb2 .:3 | Eb2+Eb3 Db2+Db3 Cb2+Cb3 Bb1+Bb2 .:3", 0.62); slow(piano, 13, "Eb2+Eb3 Db2+Db3 Cb2+Cb3 Bb1+Bb2 .:3", 0.58);
     drops.play(0, ". . . . . . . . Bb5 . Gb5 . Eb5 . | . . . Eb6 . . . . Gb5, . Ab5, . Bb5 .", { vel: 0.62 }); drops.play(13, ". . . . . . . . Bb5 . Gb5 . Bb4 .", { vel: 0.6 });
@@ -125,7 +125,7 @@
     S.tempo(98); S.bars(16); S.volume(0.75);
     const { recorder, viola, second, organ, bow, piano, didge, sea, drops, bell, trumpet, horn, tuba, frame, odaiko, slit } = players(S, {
       recorder: ["recorder", 0.62, 0.35, 0.45, { attack: 0.04 }], viola: ["viola", 1.05, -0.15, 0.4, { attack: 0.08, release: 0.5 }], second: ["viola", 0.5, 0.25, 0.4, { attack: 0.12, release: 0.5 }], organ: ["organ", 0.3, 0, 0.4, { attack: 0.25, release: 0.7 }], bow: ["bowvibes", 0.17, 0.45, 0.55, { release: 1 }],
-      piano: ["piano", 0.6, -0.3, 0.32], didge: ["didge", 0.45, 0.05, 0.3, EARTH], sea: ["sea", 0.28, 0.35, 0.4], drops: ["handchime", 0.55, 0.5, 0.65], bell: ["tubular", 0.75, -0.45, 0.55], trumpet: ["mutetrumpet", 0.5, -0.5, 0.7, { attack: 0.05 }], horn: ["horn", 1.1, 0.2, 0.45, { attack: 0.05 }], tuba: ["tuba", 0.5, 0, 0.25, { attack: 0.08 }],
+      piano: ["piano", 0.6, -0.3, 0.32], didge: ["didge", 0.45, 0.05, 0.3, EARTH], sea: ["sea", 0.22, 0.35, 0.4], drops: ["handchime", 0.55, 0.5, 0.65], bell: ["tubular", 0.75, -0.45, 0.55], trumpet: ["mutetrumpet", 0.5, -0.5, 0.7, { attack: 0.05 }], horn: ["horn", 1.1, 0.2, 0.45, { attack: 0.05 }], tuba: ["tuba", 0.5, 0, 0.25, { attack: 0.08 }],
       frame: ["framedrum", 0.75, -0.1, 0.35], odaiko: ["odaiko", 1, 0, 0.4], slit: ["logdrum", 0.8, 0.3, 0.4] });
     const ROCK = ["a b c d e d c b a c d e d c", "a b d e f e d b a c e d c b"], WALK = "x... o.o. x... o.o. ", all = `${LIGHT1} | ${LIGHT2} | ${MIRROR} | ${LIGHT2.replace(/Gb Gb$/, "Gb Db")}`;
     frame.hits(span(0, 16, 2), `${WALK} o... o... ..o.`); frame.hits(span(1, 16, 2), `${WALK} o... o... o.oo`); odaiko.hits([0, 4, 8, 12], "x....... o....... o..........."); odaiko.hits([2, 6, 10, 14], "o....... o....... ............");
@@ -149,7 +149,7 @@
     S.tempo(114); S.bars(18); S.volume(0.69);
     const { recorder, viola, second, shimmer, organ, bow, piano, left, didge, sea, drops, bell, trumpet, horn, tuba, frame, odaiko, slit, snare } = players(S, {
       recorder: ["recorder", 0.62, 0.35, 0.4], viola: ["viola", 1.1, -0.12, 0.35, { attack: 0.04 }], second: ["viola", 0.55, 0.28, 0.35, { attack: 0.06 }], shimmer: ["stringtrem", 0.65, 0.35, 0.35, { attack: 0.08 }], organ: ["organ", 0.4, 0, 0.35, { attack: 0.08, release: 0.5 }], bow: ["bowvibes", 0.32, 0.45, 0.55, { release: 1.2 }],
-      piano: ["piano", 0.6, -0.35, 0.28], left: ["piano", 0.52, -0.2, 0.22], didge: ["didge", 0.5, 0.05, 0.3, EARTH], sea: ["sea", 0.35, 0.35, 0.4], drops: ["handchime", 0.34, 0.5, 0.6], bell: ["tubular", 0.8, -0.45, 0.5], trumpet: ["mutetrumpet", 0.62, -0.5, 0.6], horn: ["horn", 0.85, 0.18, 0.38], tuba: ["tuba", 0.75, 0, 0.2],
+      piano: ["piano", 0.6, -0.35, 0.28], left: ["piano", 0.52, -0.2, 0.22], didge: ["didge", 0.5, 0.05, 0.3, EARTH], sea: ["sea", 0.2, 0.35, 0.4], drops: ["handchime", 0.34, 0.5, 0.6], bell: ["tubular", 0.8, -0.45, 0.5], trumpet: ["mutetrumpet", 0.62, -0.5, 0.6], horn: ["horn", 0.85, 0.18, 0.38], tuba: ["tuba", 0.75, 0, 0.2],
       frame: ["framedrum", 0.85, -0.12, 0.3], odaiko: ["odaiko", 0.7, 0, 0.35], slit: ["logdrum", 0.8, 0.32, 0.3], snare: ["snare", 0.7, 0.12, 0.3] });
     const LOOKED = LIGHT2.replace(/Gb Gb$/, "Fb Fb"), light = `${LIGHT1} | ${LOOKED}`;
     // light: everything glitters, she is as she was
@@ -175,7 +175,7 @@
   const uphill = (S, p) => {
     S.tempo(132); S.bars(20); S.volume(0.57);
     const { recorder, viola, second, shimmer, organ, bow, piano, left, didge, bark, sea, bell, trumpet, horn, tuba, frame, odaiko, slit, snare } = players(S, {
-      recorder: ["recorder", 1.25, 0.3, 0.5], viola: ["viola", 1.25, -0.15, 0.3], second: ["viola", 0.6, 0.3, 0.32], shimmer: ["stringtrem", 0.8, 0.38, 0.3], organ: ["organ", 0.45, 0, 0.3, { attack: 0.04 }], bow: ["bowvibes", 0.3, 0.45, 0.5, { release: 1 }], piano: ["piano", 0.5, 0.35, 0.25], left: ["piano", 0.5, -0.25, 0.2], didge: ["didge", 0.6, 0.05, 0.25, EARTH], bark: ["didge", 0.55, -0.3, 0.3, EARTH], sea: ["sea", 0.35, 0.35, 0.35],
+      recorder: ["recorder", 1.25, 0.3, 0.5], viola: ["viola", 1.25, -0.15, 0.3], second: ["viola", 0.6, 0.3, 0.32], shimmer: ["stringtrem", 0.8, 0.38, 0.3], organ: ["organ", 0.45, 0, 0.3, { attack: 0.04 }], bow: ["bowvibes", 0.3, 0.45, 0.5, { release: 1 }], piano: ["piano", 0.5, 0.35, 0.25], left: ["piano", 0.5, -0.25, 0.2], didge: ["didge", 0.6, 0.05, 0.25, EARTH], bark: ["didge", 0.55, -0.3, 0.3, EARTH], sea: ["sea", 0.3, 0.35, 0.35],
       bell: ["tubular", 0.8, -0.45, 0.45], trumpet: ["mutetrumpet", 0.85, -0.5, 0.45], horn: ["horn", 1.1, 0.15, 0.32], tuba: ["tuba", 0.85, 0, 0.18], frame: ["framedrum", 0.85, -0.15, 0.25], odaiko: ["odaiko", 0.68, 0, 0.3], slit: ["logdrum", 1, 0.35, 0.28], snare: ["snare", 1.1, 0.12, 0.25] });
     const RUN = "1 2 3 4 1 2 A 4", CLIMB = "1 G A B D Z", GALLOP = ["a b"];
     // the chase
@@ -197,7 +197,7 @@
   const boulder = (S, p) => {
     S.tempo(150); S.bars(24); S.volume(0.545);
     const { recorder, viola, second, shimmer, organ, organ2, piano, left, didge, sea, drops, bell, trumpet, horn, horn2, tuba, frame, odaiko, slit, snare } = players(S, {
-      recorder: ["recorder", 1.3, 0.35, 0.4], viola: ["viola", 1.55, -0.12, 0.28], second: ["viola", 0.6, 0.3, 0.3], shimmer: ["stringtrem", 1, 0.38, 0.28], organ: ["organ", 0.5, 0, 0.28, { attack: 0.03 }], organ2: ["organ", 0.4, 0.1, 0.4], piano: ["piano", 0.5, 0.3, 0.22], left: ["piano", 0.5, -0.25, 0.18], didge: ["didge", 0.6, 0.05, 0.25, EARTH], sea: ["sea", 0.4, 0.35, 0.35], drops: ["handchime", 0.45, 0.5, 0.4],
+      recorder: ["recorder", 1.3, 0.35, 0.4], viola: ["viola", 1.55, -0.12, 0.28], second: ["viola", 0.6, 0.3, 0.3], shimmer: ["stringtrem", 1, 0.38, 0.28], organ: ["organ", 0.5, 0, 0.28, { attack: 0.03 }], organ2: ["organ", 0.4, 0.1, 0.4], piano: ["piano", 0.5, 0.3, 0.22], left: ["piano", 0.5, -0.25, 0.18], didge: ["didge", 0.6, 0.05, 0.25, EARTH], sea: ["sea", 0.32, 0.35, 0.35], drops: ["handchime", 0.45, 0.5, 0.4],
       bell: ["tubular", 0.8, -0.45, 0.4], trumpet: ["mutetrumpet", 0.8, -0.45, 0.35], horn: ["horn", 1.6, 0.15, 0.3], horn2: ["horn", 0.6, -0.3, 0.32], tuba: ["tuba", 0.95, 0, 0.16], frame: ["framedrum", 0.75, -0.15, 0.22], odaiko: ["odaiko", 0.66, 0, 0.28], slit: ["logdrum", 1.15, 0.35, 0.25], snare: ["snare", 1.3, 0.12, 0.22] });
     const RUN = "1 2 3 4 G A B 4", GALLOP = ["a b"];
     // the last stretch

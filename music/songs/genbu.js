@@ -85,7 +85,7 @@ defineSong("genbu", {
     const sham = make("shamisen", by(0, 0, 0.75, 0.8, 0.82), -0.4, 0.24), kettle = make("timpani", by(0.6, 0.7, 0.75, 0.85, 0.95), 0.05, 0.3);
     const bala = make("balafon", by(0, 0.55, 0.62, 0.7, 0.75), 0.25, 0.22), log = make("logdrum", by(0.55, 0.52, 0.5, 0.52, 0.55), -0.1, by(0.4, 0.28, 0.22, 0.2, 0.18));
     const feet = make("logdrum", by(0.42, 0.55, 0.62, 0.78, 0.92), 0, 0.3, { tune: -12 }), step = (from, count, text) => beat(feet, from, count, text, { vel: 0.95 });      // an octave lower: the tortoise itself
-    const guiro = make("guiro", by(0.3, 0.3, 0.38, 0.42, 0.45), 0.55, 0.25), tri = make("triangle", by(0.3, 0.26, 0.26, 0.26, 0.28), -0.55, 0.45), chime = make("handchime", by(0.7, 0.55, 0.5, 0.55, 0.5), 0.4, 0.5), tree = make("marktree", by(0.35, 0.45, 0.4, 0.5, 0.5), -0.3, 0.5);
+    const guiro = make("guiro", by(0.3, 0.3, 0.38, 0.42, 0.45), 0.55, 0.25), tri = make("triangle", by(0.3, 0.26, 0.26, 0.26, 0.28), -0.55, 0.45), chime = make("handchime", by(0.7, 0.55, 0.5, 0.55, 0.5), 0.4, 0.5), tree = make("marktree", by(0.12, 0.2, 0.28, 0.22, 0.2), -0.3, 0.5);
     const ting = (bars, at, key = "open", vel = 0.5) => tri.note(bars, at, key, 1, { vel }), snow = (bars, at = 0, key = "down", vel = 0.6) => tree.note(bars, at, key, 3, { vel });
     /* Scales on stone: long, short, short. */
     const scales = (from, count, vel = 0.6) => { for (let i = 0; i < count; i++) for (const [at, k, v] of [[1, "long", 0.9], [2, "hit", 0.6], [2.5, "hit2", 0.75], [3, "long", 0.9], [3.75, "hit", 0.6]]) guiro.note(from + i, at, k, 0.5, { vel: vel * v }); };

@@ -78,7 +78,7 @@
     S.tempo(88); S.bars(34); S.volume(0.83);
     const { drop, tune, harp, biwa, recorder, viola, low, triangle, sea, tree } = players(S, {
       drop: ["psaltery", 0.5, 0.35, 0.5], tune: ["psaltery", 0.9, 0.1, 0.42], harp: ["harp", 0.6, -0.25, 0.4], biwa: ["shamisen", 0.6, -0.1, 0.4, { tone: 3000 }], recorder: ["recorder", 0.88, 0.2, 0.45], viola: ["viola", 0.75, -0.1, 0.42, { attack: 0.06 }],
-      low: ["viola", 0.36, -0.2, 0.45, { attack: 0.35, release: 0.9 }], triangle: ["triangle", 0.22, 0.5, 0.5], sea: ["sea", 0.16, 0, 0.3], tree: ["marktree", 0.16, 0.4, 0.5] });
+      low: ["viola", 0.36, -0.2, 0.45, { attack: 0.35, release: 0.9 }], triangle: ["triangle", 0.22, 0.5, 0.5], sea: ["sea", 0.1, 0, 0.3], tree: ["marktree", 0.16, 0.4, 0.5] });
     // the tune is already there, drop by drop
     tune.play(0, "C#6:5 . | . . A#5:3 F#5, | G#5:2 A#5,:2 C#6,:2 | G#5:4 . .", { vel: 0.62 }); drop.play(0, ".:4 C#5, . | . . . . . . | .:5 F#5, | . . D#5, . F5, .", { vel: 0.6 });
     harp.play(0, "F#2+C#3:6 | D#3+A#3:6 | G#2+D#3:6 | C#3+G#3:4 F4,:2", { vel: 0.55 }); sea.note(0, 0, "wave", 9, { vel: 0.6 }); sea.note(p % 2 ? 17 : 25, 0, "wave2", 9, { vel: 0.5 }); triangle.note([0, 18], 0, "open", 3, { vel: 0.5 }); triangle.note([10, 17, 32], 1, "open", 3, { vel: 0.4 });
