@@ -99,15 +99,32 @@ test("a kanji climbs only on days it is due, rests longer each time, and is know
   P.record("日", true); P.record("日", true); P.record("日", true);
   is(P.status("日"), "learning", "right three times on one day"); is(e().level, 1, "level after one day");
   const rests = [], kinds = []; let day = 0;
-  while (rests.length < 7) {
+  while (rests.length < 9) {
     const rest = e().due - p.today(); rests.push(rest);
     p.day(day + rest - 1); ok(!P.isDue("日"), `due a day too early after ${rest}`);
     p.day(day += rest); ok(P.isDue("日"), `not due after ${rest} days`);
     kinds.push(p.question(p.get("日")).kind);
     P.record("日", true); is(P.status("日"), "known", "right on another day");
   }
-  is(rests.join(), "1,3,7,16,35,90,90", "days of rest");
-  is(kinds.join(), "meaning,reading,kanji,reading,kanji,meaning,meaning", "kinds of question");
+  is(rests.join(), "1,3,7,16,35,90,180,365,365", "days of rest");
+  is(kinds.join(), "meaning,reading,kanji,reading,kanji,meaning,reading,kanji,kanji", "kinds of question");
+});
+test("reading questions take turns with the example words, and a missed one is asked until it is right", (ok, is) => {
+  const p = page(), P = p.Progress, record = P.save; P.save = () => {}; let two = 0;       // 2,813 kanji: saving each answer would take minutes
+  for (const x of p.KANJI) {
+    const asked = []; let day = 0; p.day(0);
+    for (let i = 0; i < 9; i++) { const q = p.question(x); if (q.kind === "reading") asked.push(q.word); P.record(x.k, true, q.kind); day += Math.max(0, P.kanji[x.k].due - p.today()); p.day(day); }
+    if (new Set(asked).size === 1 || !asked.length) continue;
+    two++; ok(asked.length === 3 && asked[0] === asked[2] && asked[0] !== asked[1], `${x.k}: ${asked.map((w) => w[0])}`);
+  }
+  P.save = record; ok(two > 1800, `${two} kanji with two words`);
+  const x = p.get("学"); p.day(0);
+  for (const right of [2, 3, 4, 5]) {
+    P.kanji["学"] = entry({ level: 4, right, day: p.today() - 16, due: p.today() }); const word = p.question(x).word;
+    for (let i = 0; i < 3; i++) { P.record("学", false, "reading"); is(p.question(x).word, word, `${right} right, missed ${i + 1} times`); }
+    P.record("学", true, "reading"); p.day(1); const next = p.question(x); is(next.kind, "reading", "again tomorrow"); P.record("学", true, "reading"); p.day(8); P.record("学", true, "kanji");
+    const later = p.question(x); is(later.kind, "reading", "after the kanji"); ok(next.word !== later.word, `${right} right: both words come after it`); p.day(0);
+  }
 });
 test("the day changes at four in the morning", (ok, is) => {
   const p = page(), at = (h) => { p.Clock.now = () => new Date(2027, 0, 5, h).getTime(); return p.today(); };
@@ -125,15 +142,17 @@ test("weaker players: hundreds of due kanji do not pile up below a high ceiling"
   const met = P.met("n1"); for (let r = 0; r < 3; r++) run(p, ["n1"], (q, i) => i % 3 > 0, 26); ok(P.met("n1") === met, "new ones while more than 30 wait");
   for (let r = 0; r < 4; r++) run(p, ["n1"], () => true, 22); ok(P.met("n1") > met, "and again when the pile is small");
 });
-test("still known after a long break: the next rest is longer than the break", (ok) => {
+test("still known after a long break: the next rest is longer than the break", (ok, is) => {
   const p = page(), P = p.Progress;
   P.record("日", true); p.day(20); P.record("日", true);
   ok(P.kanji["日"].due - p.today() >= 20, "rest after a break of 20 days");
+  P.record("月", true); p.day(420); P.record("月", true); is(P.kanji["月"].due - p.today(), 90, "but never longer than 90 days: readings are still to come");
+  P.kanji["火"] = entry({ level: 7, right: 9, day: p.today() - 200, due: p.today() }); P.record("火", true); is(P.kanji["火"].due - p.today(), 365, "a kanji known for long rests as its level says");
 });
 test("a miss is asked again in the same kind, and falls back to where that kind begins", (ok, is) => {
   for (const [kind, back] of [["meaning", 0], ["reading", 2], ["kanji", 3]]) {
     const p = page(), P = p.Progress, x = p.get("学");
-    P.kanji["学"] = entry({ right: 8 }); const other = p.readingWord(x);
+    P.kanji["学"] = entry({ right: 7 }); const other = p.readingWord(x);
     P.kanji["学"] = entry({ level: 5, right: 9, day: p.today() - 40, due: p.today() });
     const word = p.readingWord(x);
     ok(word !== other, "学: always the same word");
@@ -183,6 +202,16 @@ test("the climb: a level more with every enemy up to the chosen one; levels clea
   know("n5"); know("n4", 10); is(plan(p, "n3")[0] + "," + plan(p, "n3")[1], "n5 n4 n3,n4 n3 n5", "N4 with many misses keeps its enemy");
   know("n4"); is(plan(p, "n3").join(), "n5+n4 n3,n3 n5+n4,n3 n5+n4,n3 n5+n4,n3 n5+n4", "N5 and N4 share the first one");
   know("n3"); is(plan(p, "n3")[4], "n3 n5+n4", "the chosen level always has its own"); is(p.Picker.title(p.climb("n2")[0]), "N5–N3", "what stands over the shared one");
+});
+test("a level learned in the game counts as known too, but not while much of it waits", (ok, is) => {
+  const p = page(), P = p.Progress, know = (l, more) => p.of(l).slice(0, 40).forEach((x, i) => { P.kanji[x.k] = entry({ right: 9, wrong: 2, due: p.today() + 5, ...more(i) }); });
+  const shared = "n5+n4 n3", apart = "n5 n4 n3", first = (what, want) => is(plan(p, "n3")[0], want, what);
+  know("n5", () => ({ level: 4 })); know("n4", () => ({ level: 4 })); first("missed long ago, right on several days since", shared);
+  know("n4", (i) => ({ level: i < 8 ? 3 : 4 })); first("eight of forty not that far", apart); know("n4", (i) => ({ level: i < 7 ? 3 : 4 })); first("seven", shared);
+  know("n4", (i) => (i < 8 ? { level: 5, miss: "kanji" } : { level: 5 })); first("eight waiting to be put right", apart);
+  know("n4", (i) => ({ level: 5, due: p.today() + (i < 29 ? 0 : 5) })); first("29 due", shared); know("n5", (i) => ({ level: 5, due: p.today() + (i ? 5 : 0) })); first("one more in the other level", apart);
+  know("n5", () => ({ level: 5 })); know("n3", () => ({ level: 5, due: p.today() })); first("due ones of the chosen level do not matter", shared);
+  const fresh = p.of("n5")[50].k; P.record(fresh, true); is(P.kanji[fresh].due - p.today(), 1, "a new kanji rests for a day: what was learned here says nothing about it");
 });
 test("an enemy turns to the next level when there is nothing to do in its own, and nothing due is forgotten", (ok, is) => {
   const p = page(), P = p.Progress; p.of("n5").forEach((x) => { P.kanji[x.k] = entry({ level: 3, wrong: 1, due: p.today() + 5 }); });
@@ -282,7 +311,15 @@ test("a save from before there were days loses nothing and spreads over the comi
   for (let day = 1; day < 45; day++) { const was = P.summary().due; p.day(day); ok(P.summary().due - was <= 20, `${P.summary().due - was} more on day ${day}`); }
   is(P.summary().due, 900, "all due in the end"); p.day(0);
   is(p.Picker.next(["n5", "n4", "n3", "n2", "n1"]).x.k !== undefined, true, "a first question");
-  P.record("日", true); is(JSON.parse(p.storage[KEY]).v, 2, "version"); is(Object.keys(JSON.parse(p.storage[KEY]).kanji).length, 900, "saved kanji");
+  P.record("日", true); is(JSON.parse(p.storage[KEY]).v, 3, "version"); is(Object.keys(JSON.parse(p.storage[KEY]).kanji).length, 900, "saved kanji");
+});
+test("saves from before the long rests load as they are, and go on from there", (ok, is) => {
+  const p0 = page(), kanji = {}; p0.KANJI.forEach((x, i) => { kanji[x.k] = entry({ level: i % 7, right: i % 7 + 1, wrong: i % 3, seen: i + 1, day: p0.today() - i % 90, due: p0.today() - i % 90 + 90, miss: i % 7 ? "" : "reading" }); });
+  const p = page({ storage: { [KEY]: JSON.stringify({ v: 2, count: 2813, best: 7, kanji }) } }), P = p.Progress; p.day(0); P.load();
+  is(JSON.stringify(P.kanji), JSON.stringify(kanji), "every entry"); is(P.summary().due, p.KANJI.filter((x) => kanji[x.k].due <= p.today()).length, "due");
+  const top = p.KANJI[6].k; p.day(84); is(p.question(p.KANJI[6]).kind, "meaning", "what it was to be asked"); P.record(top, true); is(P.kanji[top].level + " " + (P.kanji[top].due - p.today()), "7 180", "after 90 days half a year");
+  const old = page({ storage: { [KEY]: JSON.stringify({ count: 2813, kanji: Object.fromEntries(p.KANJI.map((x, i) => [x.k, { level: 3, right: 5, wrong: 0, seen: i + 1 }])) }) } }); old.day(0); old.Progress.load();
+  const days = new Map(); Object.values(old.Progress.kanji).forEach((e) => days.set(e.due, (days.get(e.due) || 0) + 1)); is(Math.max(...days.values()), 20, "a save without days: never more than 20 a day, also with all kanji met");
 });
 test("two tabs do not erase each other, and a store emptied by hand is filled again", (ok, is) => {
   const storage = {}, a = page({ storage }), b = page({ storage });
@@ -322,7 +359,7 @@ test("another file with a list of kanji is no save", (ok, is) => {
   p.Progress.restore('{"v":2,"count":2,"kanji":{"月":{"level":1,"right":1,"wrong":0,"seen":1,"day":1,"due":1,"miss":""},"a":{"level":1},"火":{}}}'); is(Object.keys(p.Progress.kanji).join(), "月", "only what is one");
 });
 test("a save of a newer version is refused and never written over", (ok, is) => {
-  for (const newer of ['{"v":3,"kanji":{"日":{"level":4}}}', '{"v":3,"cards":[1,2]}']) {
+  for (const newer of ['{"v":4,"kanji":{"日":{"level":4}}}', '{"v":4,"cards":[1,2]}']) {
     const p = page(); let m = ""; p.Progress.record("月", true);
     try { p.Progress.restore(newer); } catch (e) { m = e.message; } ok(/newer/.test(m), m); is(p.Progress.met(), 1, "after the refusal");
     const q = page({ storage: { [KEY]: newer } }); q.begin(); q.right();
@@ -341,6 +378,7 @@ test("a clock that was wrong does no harm", (ok, is) => {
   p.day(1); ok(P.isDue("月") && P.isDue("日"), "due only in years");
   P.record("月", true); is(P.kanji["月"].due - p.today(), 3, "the usual rest again");
   p.day(30); P.record("火", true); p.day(1); ok(P.isDue("火"), "a month ahead: due only in a month"); P.record("月", true);
+  P.kanji["水"] = entry({ level: 8, day: p.today(), due: p.today() + 365 }); ok(!P.isDue("水"), "a year of rest is no wrong clock"); P.kanji["水"].due += 2; ok(P.isDue("水"), "more than that is");
   const due = P.kanji["月"].due; p.day(-4000);                                   // and now years behind
   ok(!!p.Picker.next(["n5"]).x, "nothing to ask"); P.summary();
   p.day(1); is(P.kanji["月"].due, due, "a day of rest changed by looking");

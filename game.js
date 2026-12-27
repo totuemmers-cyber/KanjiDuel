@@ -185,6 +185,7 @@ function showFlash(text, side, color) {
   D.flash.textContent = text;
   D.flash.style.color = color;
   D.flash.style.left = (side === "L" ? LEFT : RIGHT) * 100 + "%";
+  D.flash.setAttribute("data-side", side);
   D.flash.classList.remove("show");
   void D.flash.offsetWidth;
   D.flash.classList.add("show");
@@ -416,6 +417,7 @@ function beginEnemy(i) {
 function startRound() {
   enter("duel");
   G.answered = false;
+  fingers.forEach((b, id) => fingers.set(id, null));     // a finger still resting on an answer meant the last question
   D.msg.classList.add("hidden");
   const cfg = G.enemy;
   const q = G.question = Picker.next(cfg.levels, G.enemyIndex);
@@ -514,6 +516,7 @@ function resume() {
 /* picked: the option chosen, or null when time ran out */
 function onAnswer(picked) {
   if (G.scene !== "duel" || G.answered || (picked && !ready())) return;
+  if (picked && ![...D.answers.children].some((b) => b.option === picked)) return;      // from an earlier question
   const target = G.current;
   const correct = !!picked && picked.right;
   G.answered = true;
@@ -758,6 +761,7 @@ D.resumeBtn.addEventListener("click", resume);
 D.leaveBtn.addEventListener("click", () => { if (G.scene === "waiting" && ready()) toTitle(); });
 D.answers.addEventListener("pointerdown", () => { G.pressedAt = performance.now(); });
 /* Two hands: a browser sends no click while a second finger is down, so then the lifted finger itself counts.
+   It has to lift from the button it came down on: sliding off takes the choice back, as with one finger.
    A click that comes all the same finds the question answered. An echo counts as soon as it is touched: the
    finger on the answer may lift first, and that ends the question. */
 const fingers = new Map(); let together = false;
@@ -770,7 +774,9 @@ D.app.addEventListener("pointerdown", (e) => {
 });
 D.app.addEventListener("pointerup", (e) => {
   const b = fingers.get(e.pointerId); fingers.delete(e.pointerId);
-  if (b && together) onAnswer(b.option);
+  if (!b || !together) return;
+  const at = document.elementFromPoint(e.clientX, e.clientY);       // e.target stays the button that was pressed
+  if (at && at.closest(".answer") === b) onAnswer(b.option);
 });
 D.app.addEventListener("pointercancel", (e) => { fingers.delete(e.pointerId); });
 /* After a right answer, and in a paused lesson, a tap anywhere goes on; while the fuse of a lesson burns
@@ -827,9 +833,13 @@ document.addEventListener("keydown", (e) => {
 /* Sound and question stop while the page is out of sight (locked, another app); the question then waits
    for Continue. Any tap or key brings the sound back if the system stopped it. */
 ["pointerup", "touchend", "click", "keydown"].forEach((type) =>
-  document.addEventListener(type, () => { if (!document.hidden) Audio0.wake(); }, { capture: true, passive: true }));
+  document.addEventListener(type, () => { away = false; if (!document.hidden) Audio0.wake(); }, { capture: true, passive: true }));
 document.addEventListener("visibilitychange", () => { if (document.hidden) { Audio0.sleep(); hold(); } else Audio0.wake(); });
-window.addEventListener("blur", hold);           // the page can still be seen, but the player works in another window
+/* The page can still be seen, but the player works in another window: a question waits as well, and the fuse of
+   an answer or a lesson stands still, so that no question comes up unseen. */
+let away = false;
+window.addEventListener("blur", () => { away = true; hold(); });
+window.addEventListener("focus", () => { away = false; });
 
 /* ---------------- Main loop ---------------- */
 let last = performance.now();
@@ -858,7 +868,7 @@ function step(dt) {
     if (G.timeLeft <= 0 && performance.now() - G.pressedAt > LATE_TAP) timeout();
   }
 
-  if (G.reviewLeft) {
+  if (G.reviewLeft && !away) {
     G.reviewLeft = Math.max(0, G.reviewLeft - dt);
     (G.scene === "lesson" ? D.holdFuse : D.pauseFuse).style.transform = `scaleX(${G.reviewLeft / G.reviewMax})`;
     if (!G.reviewLeft) goOn();

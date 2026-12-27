@@ -1,13 +1,14 @@
 /* Checks in a real browser what test_harness.js cannot see: layout, contrast, real clicks, keys and
    pixels. Needs Chrome or Edge and Node 20 or newer, nothing to install:
 
-     node tools/browser-check.js [folder for screenshots] [--only=duel]
+     node tools/browser-check.js [folder for screenshots] [--only=duel] [--part=1/2]
 
-   The checks themselves are in tools/checks/: duel, echo, title, sound, offline.
+   The checks themselves are in tools/checks/: duel, echo, title, sound, offline. Each run has a browser of its own, so
+   several can go side by side; --part takes every second (third ...) check, for the long ones.
    Set CHROME to the browser's path if it is not found. */
 "use strict";
 const { spawn, spawnSync } = require("child_process");
-const fs = require("fs"), os = require("os"), path = require("path"), url = require("url");
+const fs = require("fs"), os = require("os"), path = require("path"), url = require("url"), { AsyncLocalStorage } = require("async_hooks");
 if (typeof WebSocket === "undefined") {          // Node 20 has it behind a flag
   const r = spawnSync(process.execPath, ["--experimental-websocket", "--no-warnings", ...process.argv.slice(1)], { stdio: "inherit" });
   process.exit(r.status === null ? 1 : r.status);
@@ -62,6 +63,13 @@ async function main() {
   };
   const send = (method, params = {}, sessionId) => new Promise((a, b) => { waiting.set(++id, [a, b]); socket.send(JSON.stringify({ id, method, params, sessionId })); });
 
+  /* The pages of a job are closed when it ends: each one left open goes on drawing and slows down all that follow. */
+  const opened = new AsyncLocalStorage();
+  const run = (job) => opened.run([], async () => {
+    try { await job(); } catch (e) { check("a check broke off", false, e.message); }
+    for (const p of opened.getStore()) await p.close().catch(() => {});        // the job may have closed it already
+  });
+
   /* address: another one than the file itself; beside: a page whose storage the new one shares, like a second tab */
   async function open(w, h, { calm, before, address = url.pathToFileURL(path.join(__dirname, "..", "index.html")).href, beside } = {}) {
     const browserContextId = beside ? beside.context : (await send("Target.createBrowserContext")).browserContextId;
@@ -87,7 +95,7 @@ async function main() {
         const b = await p.eval(`box(${JSON.stringify(s)})`);
         for (const type of ["mousePressed", "mouseReleased"]) await c("Input.dispatchMouseEvent", { type, x: (b.l + b.r) / 2, y: (b.t + b.b) / 2, button: "left", clickCount: 1 });
       },
-      /* fingers: { number: selector }, all that are down now; [] lifts them */
+      /* fingers: { number: selector }: with touchStart all that are down now, with touchEnd those that lift; {} lifts them all */
       touch: async (type, fingers) => {
         const points = []; for (const [id, s] of Object.entries(fingers)) { const b = await p.eval(`box(${JSON.stringify(s)})`); points.push({ id: Number(id), x: (b.l + b.r) / 2, y: (b.t + b.b) / 2 }); }
         await c("Input.dispatchTouchEvent", { type, touchPoints: points });
@@ -106,6 +114,7 @@ async function main() {
       begin: async () => { await p.click("#startBtn"); await p.until("G.scene==='intro'&&ready()"); await sleep(550); await p.click("#msgBtn"); await p.until("G.scene==='duel'&&ready()"); await sleep(200); },
       answer: async (right) => { await p.until("G.scene==='duel'&&ready()"); const n = await p.eval(`[...D.answers.children].findIndex((b) => b.option.right === ${right}) + 1`); await p.click(`.answer:nth-child(${n})`); },
     };
+    if (!beside && opened.getStore()) opened.getStore().push(p);
     await p.go(address);
     return p;
   }
@@ -117,9 +126,10 @@ async function main() {
   for (const f of fs.readdirSync(path.join(__dirname, "checks"))) if (!only || f === only + ".js") require(path.join(__dirname, "checks", f))({ open, check, sleep, jobs, sizes });
 
   // a few pages at a time: enough to be quick, few enough to keep the clocks honest
-  const queue = jobs.slice();
+  const [part, parts] = (process.argv.find((a) => a.startsWith("--part=")) || "--part=1/1").slice(7).split("/").map(Number);
+  const queue = jobs.filter((_, i) => i % parts === part - 1);
   await Promise.all(Array.from({ length: 6 }, async () => {
-    while (queue.length) { const job = queue.shift(); try { await job(); } catch (e) { check("a check broke off", false, e.message); } }
+    while (queue.length) await run(queue.shift());
   }));
   check("no script errors", !errors.length, errors.slice(0, 3).join(" | "));
 

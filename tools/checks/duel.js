@@ -225,6 +225,23 @@ module.exports = ({ open: openPage, check, sleep, jobs, sizes }) => {
     const y = await p.eval("petals[0].y"); await sleep(200);
     check("reduced motion is respected", await p.eval(`calm() && petals[0].y === ${y} && getComputedStyle(D.quiz).transitionDuration.startsWith('0s')`));
   });
+  for (const [w, h] of [[820, 1180], [744, 1133], [1024, 1366], [694, 820]]) jobs.push(async () => {       // upright, with an answer of two lines
+    const p = await open(w, h), bad = []; await p.begin();
+    for (const [k, kind] of [["六", "meaning"], ["末", "reading"], ["枚", "kanji"]]) {
+      await p.eval(`G.enemyHits = 3; ask("${k}", "${kind}"); D.answers.children[1].querySelector(".meaning").textContent = "elephant / phenomenon"; ''`); await p.answer(true);
+      await p.until("(document.getAnimations().find((a) => a.effect.target === D.flash) || {}).currentTime > 240");      // the word is at its largest
+      const on = await p.eval("[...['#kanjiCard','#muteBtn','#enemyTag .hpbar','#roundBanner'].filter((s) => over(box('#flash'), box(s))), ...(inside('#flash') ? [] : ['the edge'])].join()"); if (on) bad.push(kind + " on " + on); await p.shot(`upright-${w}-${kind}`);
+    }
+    check(`the hit word leaves the slip free ${w}x${h}`, !bad.length, bad.join("; "));
+  });
+  for (const [w, h] of [[1180, 820], [390, 844], [844, 390], [820, 1180]]) jobs.push(async () => {       // the slip jumps out of the way instead of flying
+    const p = await open(w, h, { calm: true }), bad = []; await p.begin();
+    for (const [k, kind] of [["六", "meaning"], ["末", "reading"], ["枚", "kanji"]]) {
+      await p.eval(`G.enemyHits = 3; ask("${k}", "${kind}")`); await p.answer(true); await sleep(400);
+      if (!(await p.eval("inside('#kanjiCard') && hits('#pauseBtn') && !['#kanjiCard','#reading','#answers'].some((s) => over(box('#pauseBtn'), box(s)))"))) bad.push(kind);
+    }
+    check(`reduced motion: Pause leaves the kanji free ${w}x${h}`, !bad.length, bad.join());
+  });
   jobs.push(async () => {
     const p = await open(1180, 820, { before: "Object.defineProperty(window,'localStorage',{get(){throw new DOMException('denied','SecurityError')}});" });
     await p.begin(); check("plays with blocked storage", await p.eval("G.scene==='duel'"));

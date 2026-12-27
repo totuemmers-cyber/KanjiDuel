@@ -40,7 +40,7 @@ function makePage({ storage = {}, blocked = false, seed = 1, record = false, sou
       addEventListener: (type, fn) => (handlers[type] = handlers[type] || []).push(fn),
       appendChild(c) { c.parent = e; e.children.push(c); return c; },
       setAttribute(k, v) { attrs[k] = v; }, focus() { doc.activeElement = e; }, getContext: () => ctx,
-      closest(sel) { for (let x = e; x; x = x.parent) if ("#" + x.id === sel) return x; return null; },
+      closest(sel) { for (let x = e; x; x = x.parent) if ("#" + x.id === sel || (sel[0] === "." && x.classList.contains(sel.slice(1)))) return x; return null; },
       handlers,
     };
     return e;
@@ -48,6 +48,7 @@ function makePage({ storage = {}, blocked = false, seed = 1, record = false, sou
   const ids = {};
   const doc = Object.assign(el("document"), {
     hidden: false, activeElement: null, documentElement: el("html"), createElement: (t) => el(t), createElementNS: (ns, t) => el(t),
+    elementFromPoint: (x) => x,                      // there is no layout: fire() gives the element itself as the place
     getElementById(id) {
       if (!html.includes(`id="${id}"`)) throw new Error(`index.html has no #${id}`);
       if (!ids[id]) { ids[id] = el(/Btn$/.test(id) ? "button" : "div", id); if (id !== "app") ids[id].parent = doc.getElementById("app"); }
@@ -92,7 +93,7 @@ function makePage({ storage = {}, blocked = false, seed = 1, record = false, sou
     },
     fire(target, type, extra = {}) {
       if (/^(click|pointerup|touchend|keydown)$/.test(type)) touched = true;
-      const e = { type, target, preventDefault() {}, ...extra };
+      const e = { type, target, clientX: target, preventDefault() {}, ...extra };
       (doc.handlers[type] || []).forEach((f) => f(e));
       for (let x = target; x && x !== doc; x = x.parent) ((x.handlers || {})[type] || []).forEach((f) => f(e));
     },

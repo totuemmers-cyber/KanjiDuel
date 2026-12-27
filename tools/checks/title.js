@@ -31,7 +31,7 @@ module.exports = ({ open, check, sleep, jobs, sizes }) => {
       if (!seen(document.querySelector(screen + ' h1')) || !seen(body)) bad.push('cut off');
       if (body.clientHeight < 90) bad.push('only ' + body.clientHeight + ' px to read in');
       if (body.scrollWidth > body.clientWidth + 1) bad.push('wider than the page by ' + (body.scrollWidth - body.clientWidth));
-      const edge = rect(body).r; for (const e of body.querySelectorAll('*')) if (words(e).r > edge + 3) { bad.push((e.className || e.tagName) + ' leaves the page'); break; }
+      const edge = rect(body).r; for (const e of body.querySelectorAll('*:not(.srOnly, .tiles, .tiles *)')) if (words(e).r > edge + 3) { bad.push((e.className || e.tagName) + ' leaves the page'); break; }
       buttons.forEach((s) => { if (!seen(document.querySelector(s)) || !hits(s) || over(box(s), rect(body))) bad.push(s + ' cannot be reached'); });
       buttons.forEach((s, i) => buttons.slice(i + 1).forEach((o) => { if (over(box(s), box(o))) bad.push(s + ' on ' + o); }));
       for (const b of body.querySelectorAll('button')) if (b.getClientRects().length && b.offsetHeight < 43) { bad.push(b.textContent + ' is small'); break; }
@@ -39,6 +39,32 @@ module.exports = ({ open, check, sleep, jobs, sizes }) => {
       if (over(box(screen + ' h1'), rect(body))) bad.push('the name runs into the text');
       body.scrollTop = 1e6; if (body.scrollHeight > body.clientHeight + 2 && !body.scrollTop) bad.push('does not scroll'); body.scrollTop = 0;
       return bad.join('; ');
+    };
+    /* the page itself never scrolls, only the text in it */
+    window.shifted = () => ['app', 'bookScreen', 'bookCopy', 'sheet'].filter((id) => byId(id).scrollTop || byId(id).scrollLeft).concat(scrollY ? ['page'] : []).join();
+    window.tileProblems = () => {
+      const bad = shifted() ? ['shifted: ' + shifted()] : [], all = [...document.querySelectorAll('.tile')], page = rect(byId('bookBody'));
+      if (all.some((b) => b.offsetWidth < 44 || Math.abs(b.offsetWidth - b.offsetHeight) > 1.5)) bad.push('a square is small or no square');
+      if (all.some((b) => rect(b).r > page.r - 2 || words(b.firstChild).l < rect(b).l || words(b.firstChild).r > rect(b).r)) bad.push('a square or its kanji is cut off');
+      byId('bookBody').scrollTop = all[0].offsetTop - byId('bookBody').offsetTop - 40; if (!hits('.tile') || new Set(all.slice(0, 40).map((b) => b.offsetLeft)).size < 3) bad.push('the squares do not stand in rows');
+      if ([...document.querySelectorAll('.tab')].some((a, i, t) => t.slice(i + 1).some((b) => over(rect(a), rect(b))))) bad.push('tabs on each other');
+      return bad.join('; ');
+    };
+    /* the cards of the longest kanji in every state */
+    window.cardProblems = (roomy) => {
+      const bad = new Set(), long = (x) => x.m.length * 1.5 + x.w.flat().join('').length + x.kun.join('').length + x.on.join('').length, of = (list) => [...list].sort((a, b) => long(b) - long(a)).slice(0, 25);
+      for (const state of ['', 'missed']) { Shelf.choose('n1', state); for (const x of of(Shelf.all)) { if (!Shelf.card) Shelf.openCard(0); Shelf.fillCard(Shelf.all.indexOf(x));
+        const card = rect(document.querySelector('.sheetCard')), body = byId('sheetBody'), say = (t) => bad.add(t + ' (' + x.k + ')');
+        if (bad.size > 5) break;
+        if (card.l < 0 || card.t < 0 || card.r > innerWidth || card.b > low() + 1) say('the card is cut off');
+        if (over(card, box('#muteBtn')) || !hits('#muteBtn')) say('the card lies under ♪ ' + [card.t, box('#muteBtn').b].map(Math.round));
+        if (body.scrollWidth > body.clientWidth + 1 || [...body.querySelectorAll('*')].some((e) => words(e).r > card.r - 6)) say('text leaves the card');
+        if (body.clientHeight < 90 || (roomy && body.scrollHeight > body.clientHeight + 1)) say('the card has to be scrolled');
+        if ([...body.querySelectorAll('.word,.kana,.one')].some((e) => new Set([...e.getClientRects()].map((r) => Math.round(r.top))).size > 1)) say('a word is torn');
+        const b = ['#sheetPrevBtn', '#sheetCloseBtn', '#sheetNextBtn']; if (b.some((s) => !hits(s) || rect(document.querySelector(s)).b - rect(document.querySelector(s)).t < 43 || rect(document.querySelector(s)).r > card.r - 6) || over(box(b[0]), box(b[1])) || over(box(b[1]), box(b[2])) || over(rect(body), box(b[1]))) say('the buttons'); } }
+      Shelf.closeCard(); Shelf.choose('n1', ''); for (const key of ['ArrowDown', 'ArrowDown', 'End', 'ArrowUp', 'Home']) document.activeElement.classList.contains('tile') ? document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })) : Shelf.stop(0, true);
+      if (shifted()) bad.add('shifted: ' + shifted());
+      Shelf.openCard(1); return [...bad].join('; ');
     };`;
   const more = { ...sizes, "narrowest-split": [320, 744], "ipad-13-upright": [1024, 1366], "phone-short": [375, 667], "split-wide": [694, 820], "ipad-mini-upright": [744, 1133] };
   /* iPhone Safari with its bars: the page is lower than 100vh says; game.js puts the real height into --vh */
@@ -56,6 +82,10 @@ module.exports = ({ open, check, sleep, jobs, sizes }) => {
     await p.click("#bookBtn"); await calm(); await look("empty book", book);
     await p.click("#bookCloseBtn"); await calm(); await p.eval(missSome); await p.click("#bookBtn"); await calm();
     await look("full book", book); await p.shot(name + "-book");
+    // the collection: the numbers lead there, the largest level, the longest cards
+    await p.eval("Book.ways.n1.click(); ''"); await sleep(60); await look("collection", book); await look("collection", "tileProblems()"); await p.shot(name + "-kanji");
+    await p.eval("Shelf.tiles[1].click(); ''"); await calm(); await p.shot(name + "-kanji-card"); await look("card", `cardProblems(${Math.min(w, real || h) >= 580})`);
+    await p.eval("Shelf.closeCard(); Shelf.choose('n5', 'learning'); ''"); await look("a state without kanji", book); await p.eval("Shelf.leave()");
     await p.eval("Book.togglePanel(true); Book.tell('1684 kanji added, 1055 updated.'); document.querySelector('.more').click(); Book.over.querySelector('.btn').click(); byId('bookBody').scrollTop = 1e6; ''"); await sleep(60); await p.shot(name + "-book-end");
     await look("book with everything open", book);
     await p.eval("Book.hide()"); await calm();
@@ -88,7 +118,7 @@ module.exports = ({ open, check, sleep, jobs, sizes }) => {
     await p.key("ArrowLeft", "ArrowLeft", 37); await p.key("ArrowRight", "ArrowRight", 39); await p.key("ArrowRight", "ArrowRight", 39); if ((await at()) !== "n4") bad.push("arrows: " + (await at()));
     await p.key(" ", "Space", 32); await want("Space on the chosen road starts", "G.scene === 'title' && Roads.current === 'n4'");
     await p.key("Tab", "Tab", 9); if ((await at()) !== "startBtn") bad.push("one tab stop for all roads: " + (await at()));
-    await p.key("Tab", "Tab", 9); await p.key("Enter", "Enter", 13); await sleep(700);
+    await p.key("Tab", "Tab", 9); await p.key("Enter", "Enter", 13); await p.until("shown('#bookScreen') && !shown('#titleScreen') && !shown('#startBtn')").catch(() => {});
     await want("the book does not open with Enter", "Book.open && shown('#bookScreen') && !shown('#titleScreen') && !shown('#startBtn') && document.activeElement.id === 'bookBody'");
     await p.click("#bookBody .msgBtns .btn:last-child"); await p.click("#bookBody textarea");
     await p.key("a", "KeyA", 65); await p.key("Enter", "Enter", 13); await p.key(" ", "Space", 32); await p.key("p", "KeyP", 80);
@@ -98,9 +128,40 @@ module.exports = ({ open, check, sleep, jobs, sizes }) => {
     await p.click("#bookBody .restore .btn:last-child"); await want("restore", "Progress.met() === 1 && byId('bookBody').textContent.includes('1 kanji added')");
     await p.eval("byId('bookBody').scrollTop = 1e6; ''"); await sleep(60); await p.click("#bookBody > :last-child .btn"); await sleep(60); await want("the reset asks first", "Progress.met() === 1 && document.activeElement.textContent === 'Keep it' && inside('.sure .danger') && hits('.sure .danger')");
     await p.click(".sure .danger"); await want("the reset", "Progress.met() === 0 && byId('bookBody').textContent.includes('Everything is erased') && Roads.current === 'n5'");
-    await p.key("Escape", "Escape", 27); await sleep(500); await want("Escape", "!Book.open && shown('#titleScreen') && !shown('#bookScreen') && document.activeElement.id === 'bookBtn'");
+    await p.key("Escape", "Escape", 27); await p.until("shown('#titleScreen') && !shown('#bookScreen')").catch(() => {}); await want("Escape", "!Book.open && shown('#titleScreen') && !shown('#bookScreen') && document.activeElement.id === 'bookBtn'");
     await p.click(".road:nth-child(1)"); await sleep(50); await want("a click on the chosen road does not start", "G.scene === 'intro' && G.road === 'n5'");
     check("title and book with keys and clicks", !bad.length, bad.join("; "));
+  });
+  jobs.push(async () => {       // the collection with real keys and a real focus
+    const p = await open(1180, 820, { before: helpers }), bad = [], want = async (what, x) => { if (!(await p.eval(x))) bad.push(what + ": " + (await p.eval("document.activeElement.id + document.activeElement.className + Shelf.at"))); };
+    const press = async (key, n = 1) => { const [code, vk] = { Tab: ["Tab", 9], Enter: ["Enter", 13], Escape: ["Escape", 27], End: ["End", 35], Home: ["Home", 36], ArrowDown: ["ArrowDown", 40], ArrowUp: ["ArrowUp", 38], ArrowRight: ["ArrowRight", 39], ArrowLeft: ["ArrowLeft", 37] }[key]; for (let i = 0; i < n; i++) await p.key(key, code, vk); await sleep(60); };
+    await p.eval(master); await p.eval("byId('bookBtn').focus()"); await press("Enter"); await p.until("shown('#bookScreen') && !shown('#startBtn')"); await press("Tab"); await want("Tab reaches the first level", "document.activeElement === Book.ways.n5"); await press("Tab", 4); await want("and from there the others", "document.activeElement === Book.ways.n1");
+    await press("Enter"); await want("Enter opens the collection", "Shelf.open && Shelf.level === 'n1' && document.activeElement.id === 'bookBody' && Shelf.tiles.length === Shelf.PAGE");
+    await press("Tab", 12); await want("one tab stop after the tabs", "document.activeElement === Shelf.tiles[0]");
+    const wide = await p.eval("Shelf.tiles.findIndex((b) => b.offsetTop > Shelf.tiles[0].offsetTop)");
+    await press("ArrowDown", 2); await press("ArrowRight"); await press("ArrowUp"); await want("the arrow keys go along rows and columns", `document.activeElement === Shelf.tiles[${wide} + 1]`);
+    await press("ArrowDown", 14); await want("the square in focus is seen", `document.activeElement === Shelf.tiles[${wide * 15} + 1] && hits(':focus') && rect(document.activeElement).b < box('#bookBody').b - 20`);
+    await press("End"); await want("End reaches the last of all", "document.activeElement === Shelf.tiles[Shelf.all.length - 1] && Shelf.tiles.length === Shelf.all.length && hits(':focus')");
+    await press("Enter"); await sleep(300); await want("Enter opens the card", "Shelf.card && shown('.sheetCard') && document.activeElement.id === 'sheetCloseBtn'");
+    for (let i = 0; i < 6; i++) { await press("Tab"); await want("Tab stays on the card", "!document.activeElement.closest('#bookCopy, #titleScreen, #quiz')"); }
+    await press("ArrowRight"); await want("after the last comes the first", "byId('sheetCount').textContent.includes(' 1 of ') && byId('sheetKanji').textContent === Shelf.all[0].k");
+    await press("Escape"); await want("Escape closes the card alone", "!shown('.sheetCard') && Shelf.open && document.activeElement === Shelf.tiles[0] && hits(':focus')");
+    await press("Escape"); await want("then the collection", "!Shelf.open && Book.open && document.activeElement === Book.ways.n1"); await press("Escape"); await p.until("shown('#titleScreen') && !shown('#bookScreen')").catch(() => {}); await want("then the book", "!Book.open && document.activeElement.id === 'bookBtn'");
+    await p.click("#bookBtn"); await p.until("shown('#bookScreen')"); await sleep(500); await p.click(".counts tbody:nth-of-type(2) td .way"); await sleep(60); await want("a click on a number", "Shelf.open && Shelf.level === 'n4' && Shelf.state === 'known'");
+    await p.click(".tile:nth-child(3)"); await sleep(300); await p.click("#sheetNextBtn"); await want("a click on Next", "byId('sheetKanji').textContent === Shelf.all[3].k"); await p.click("#bookCloseBtn"); await want("a click beside the card closes it, no more", "!Shelf.card && Shelf.open");
+    await p.eval("byId('bookBody').scrollTop = 1e6; ''"); await p.until("Shelf.tiles.length > Shelf.PAGE", 3000).catch(() => bad.push("scrolling does not bring the next squares"));
+    check("the collection with keys and clicks", !bad.length, bad.join("; "));
+  });
+  jobs.push(async () => {
+    const p = await open(1180, 820, { calm: true }); await p.click("#bookBtn"); await sleep(100); await p.eval("Shelf.show('n5'); Shelf.openCard(3)");
+    check("reduced motion: the card of a kanji is there at once", await p.eval("!document.querySelector('.sheetCard').getAnimations().length && hits('#sheetCloseBtn')"));
+  });
+  jobs.push(async () => {       // 1758 squares must not make anyone wait
+    const p = await open(1180, 820); await p.eval(master); await p.eval(missSome); await p.click("#bookBtn"); await sleep(700);
+    // open, filter, all again, every square at once, back
+    const ms = await p.eval(`(() => { const time = (step) => { const t = performance.now(); step(); byId('bookBody').offsetHeight; return Math.round(performance.now() - t); }, runs = [0, 1, 2].map(() => [time(() => Shelf.show('n1')), time(() => Shelf.choose('n1', 'known')), time(() => Shelf.choose('n1', '')), time(() => Shelf.add(1757)), time(() => Shelf.leave())]);
+      return runs[0].map((_, i) => Math.min(...runs.map((r) => r[i]))); })()`);
+    check("the collection of N1 opens at once", ms.slice(0, 3).every((t) => t < 100) && ms[3] < 500, ms.join());
   });
   jobs.push(async () => {       // saving really writes a file; the clipboard has the text or shows it
     const p = await open(1180, 820); await p.eval(master); await p.eval(missSome); await p.click("#bookBtn"); await sleep(700);
@@ -123,7 +184,10 @@ module.exports = ({ open, check, sleep, jobs, sizes }) => {
     await p.eval(master); await p.eval(missSome); await p.eval("Roads.choose('n3')"); await sleep(400);
     low.push(...await measure([[".below .name"], [".below .count"], ...[".chosen", ".below", ".road:last-of-type"].flatMap((s) => ["met", "known"].flatMap((on) => [[s + " .name", on], [s + " .count", on]])), [".road .due", sun], [".roadLine .one", night], ["#titleStats", night]]));
     await p.click("#bookBtn"); await sleep(700); await p.eval("Book.togglePanel(true); Book.tell('No.', true); Book.over.querySelector('.btn').click(); ''");
-    low.push(...await measure([[".counts th", paper], [".counts thead th:last-child", paper], [".counts .none", paper], [".tab[aria-pressed=true]"], [".tab[aria-pressed=false]"], [".scores thead th", paper], [".scores .date", paper], [".missedReading .one", paper], [".missedMeaning", paper], [".missedWord", paper], [".missedWord .kana", paper], [".note", paper], ["#bookBody .btn", paper], [".sure p", paper], [".sure .danger", "rgb(125,20,24)"], ["#bookBody textarea"]]));
+    low.push(...await measure([[".counts th", paper], [".counts thead th:last-child", paper], [".counts .none", paper], [".tab[aria-pressed=true]"], [".tab[aria-pressed=false]"], [".scores thead th", paper], [".scores .date", paper], [".missedReading .one", paper], [".missedMeaning", paper], [".missedWord", paper], [".missedWord .kana", paper], [".note", paper], ["#bookBody .btn", paper], [".sure p", paper], [".sure .danger", "rgb(125,20,24)"], ["#bookBody textarea"], [".counts th .way"], [".counts td .way > span", paper], [".wayLine", paper]]));
+    await p.eval("Shelf.show('n1'); Shelf.tiles[0].click(); ''"); await sleep(300);
+    low.push(...await measure([[".tile.of-known span", "rgb(255,250,240)"], [".shelfLine", paper], ["#sheetCount", "rgb(239,228,204)"], ["#sheetReadings .one", "rgb(239,228,204)"], ["#sheetReadings .oku", "rgb(239,228,204)"], ["#sheetWords .kana", "rgb(239,228,204)"], [".sheetName", "rgb(239,228,204)"], [".fact", "rgb(239,228,204)"], ["#sheetPrevBtn", "rgb(247,240,225)"]]));
+    await p.eval("Shelf.closeCard(); delete Progress.kanji[Shelf.all[1].k]; Shelf.choose('n1', 'new'); ''"); low.push(...await measure([[".tile.of-new span", paper]])); await p.eval("Shelf.leave()");
     await p.eval("Book.hide(); startGame(); KANJI.slice(120, 128).forEach((x) => G.missed.set(x.k, x)); gameOver(); ''"); await sleep(700);
     low.push(...await measure([[".stat b", "rgb(223,220,211)"], [".stat .of", "rgb(223,220,211)"], [".end .missedReading .one", "rgb(223,220,211)"], [".end .oku", "rgb(223,220,211)"], ["#homeBtn", "rgb(223,220,211)"]]));
     await p.eval("startGame(); G.asked = 20; G.right = 19; G.time = 60; victory(); ''"); await sleep(700);

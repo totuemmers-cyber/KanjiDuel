@@ -1,4 +1,4 @@
-/* The title screen: how high to climb, and the progress book. */
+/* The title screen: how high to climb, the progress book, and in it the collection of all kanji. */
 "use strict";
 
 /* ---------------- Roads ---------------- */
@@ -115,33 +115,44 @@ const Book = {
   FIRST: 12, PAGE: 48, FILE: "kanji-duel-progress.json",
   STATES: [["known", "Known"], ["learning", "Learning"], ["missed", "Missed"], ["new", "New"]],
   show() {
-    this.open = true; this.level = null; Progress.sync();
+    this.open = true; this.level = null; Progress.sync(); Shelf.open = false;
     this.counts = node("div"); this.scores = node("div"); this.list = node("div"); this.safe = node("div"); this.over = node("div");
-    fill(byId("bookBody"), this.counts, this.scores, this.list, this.safe, this.over);
+    fill(byId("bookBody"), ...this.pages());
     this.drawCounts(); this.drawScores(); this.drawList(); this.drawSafe(); this.drawReset();
     byId("titleScreen").classList.add("hidden");          // not to be seen, tapped or reached by Tab meanwhile
     byId("bookScreen").classList.remove("hidden");
     const body = byId("bookBody"); body.tabIndex = 0; body.scrollTop = 0;
     body.focus({ preventScroll: true });                  // arrow keys scroll at once
   },
+  pages() { return [this.counts, this.scores, this.list, this.safe, this.over]; },
   hide() {
     if (!this.open) return;
     this.open = false;
+    Shelf.closeCard(false);
     byId("bookScreen").classList.add("hidden");
     Title.refresh();
     byId("titleScreen").classList.remove("hidden");
     byId("bookBtn").focus({ preventScroll: true });
   },
 
-  /* per level: numbers, and under them the same as a bar */
+  /* per level: numbers, and under them the same as a bar. A level or a number leads to its kanji in the collection;
+     with Tab one goes from level to level, as the collection has the states as well. */
   drawCounts() {
+    this.ways = {};                                       // level -> its button
+    const way = (level, state, text, label) => {
+      const b = node("button", state ? "way" : "tab way", text); b.type = "button"; b.level = level; b.state = state;
+      if (state) b.tabIndex = -1;
+      b.setAttribute("aria-label", label); b.addEventListener("click", () => Shelf.show(level, state));
+      if (!state) this.ways[level] = b;
+      return b;
+    };
     const table = node("table", "counts"), head = node("thead"), top = node("tr"), cell = (tag, scope, ...inside) => { const c = node(tag); if (scope) c.setAttribute("scope", scope); fill(c, ...inside); return c; };
     fill(top, cell("th", "col", en("Level", "srOnly")), ...this.STATES.map(([id, name]) => cell("th", "col", node("i", "chip is-" + id), en(name))), cell("th", "col", en("Due")));
     fill(head, top);
     fill(table, head, ...LEVEL_IDS.map((id) => {
       const s = Progress.summary(id), body = node("tbody"), row = node("tr"), under = node("tr"), wide = node("td"), bar = node("div", "share");
-      fill(row, cell("th", "row", en(id.toUpperCase())), ...this.STATES.map(([state]) => cell("td", "", en(String(s[state]), s[state] ? "" : "none"))),
-        cell("td", "", s.due ? dueSeal(s.due) : en("0", "none")));
+      const name = id.toUpperCase(), number = (state, text) => { const b = way(id, state, "", `${s[state]} ${text}, show them`); fill(b, state === "due" ? dueSeal(s.due) : en(String(s[state]))); return b; };
+      fill(row, cell("th", "row", way(id, "", name, `${name}, show its kanji`)), ...[...this.STATES, ["due", "due"]].map(([state, text]) => cell("td", "", s[state] ? number(state, text.toLowerCase()) : en("0", "none"))));
       fill(bar, ...this.STATES.filter(([state]) => s[state]).map(([state]) => { const part = node("i", "is-" + state); part.style.flexGrow = String(s[state]); return part; }));
       wide.colSpan = 6; under.setAttribute("aria-hidden", "true");
       fill(wide, bar); fill(under, wide); fill(body, row, under);
@@ -149,7 +160,7 @@ const Book = {
     }));
     const warning = Progress.newer ? "Your progress comes from a newer Kanji Duel. Close the game and open it again to update it; until then nothing new is saved."
       : Store.ok ? "" : "This browser is not keeping your progress. Save it to a file (below) before you close the game.";
-    fill(this.counts, ...(warning ? [node("p", "warning", warning)] : []), table);
+    fill(this.counts, ...(warning ? [node("p", "warning", warning)] : []), table, node("p", "wayLine", "Tap a level or a number to see its kanji."));
   },
 
   /* the best runs, one list for each level climbed to; first that of the climb now chosen */
@@ -327,6 +338,153 @@ const Book = {
       line("Instruments: ", link("Versilian Studios", "https://github.com/sgossner/VCSL"), ", CC0.")];
   },
 };
+
+/* ---------------- The collection: every kanji of a level ---------------- */
+/* A view of its own inside the book, a square of practice paper for each kanji; a tap on one opens its card. */
+const Shelf = {
+  open: false, level: "n5", state: "",       // state: "" = all, one of Book.STATES, or "due"
+  PAGE: 140,                                 // squares drawn at a time: N1 has more than a thousand
+  all: [], tiles: [],                        // the selection, and the squares of it that are there already
+  at: 0,                                     // the square with the tab stop, and the kanji on the card
+  card: false, from: 0,                      // the card is open; how far the book was scrolled
+  FILTERS: [["", "All"], ...Book.STATES, ["due", "Due"]],
+  SAYS: {
+    "": "Tap a kanji for its readings and words.", known: "Right on two different days.", learning: "Right once. A second day makes them known.",
+    missed: "Wrong last time. They return until you get them right.", new: "Not met yet. Your runs bring the common ones first.", due: "Their day has come. Your next runs ask for them.",
+  },
+  NONE: { known: "None yet. A kanji is known when you got it right on two different days.", learning: "None. What you get right for the first time is listed here.", missed: "None. Everything you missed is put right.", new: "None. You have met them all!", due: "None today." },
+  status(x, day = today()) { return { state: Progress.status(x.k), due: Progress.isDue(x.k, day) }; },
+
+  show(level, state = "") {
+    const body = byId("bookBody"), tabs = (label, list, step) => {
+      const row = node("div", "tabs"); row.setAttribute("role", "group"); row.setAttribute("aria-label", label);
+      fill(row, ...list.map(([id]) => { const b = node("button", "tab"); b.type = "button"; b.pick = id; b.addEventListener("click", () => step(id)); return b; }));
+      return row;
+    };
+    Progress.sync();
+    this.from = body.scrollTop; this.open = true;
+    this.levels = tabs("Level", LEVEL_IDS.map((id) => [id]), (id) => this.choose(id, this.state));
+    this.states = tabs("Which kanji", this.FILTERS, (id) => this.choose(this.level, id));
+    this.line = node("p", "shelfLine"); this.line.setAttribute("role", "status");
+    this.grid = node("div", "tiles"); this.grid.setAttribute("role", "group");
+    this.more = node("button", "btn quiet more"); this.more.type = "button";
+    this.more.addEventListener("click", () => { const next = this.tiles.length; this.add(); this.stop(next, true); });
+    const head = node("div", "shelfHead"); fill(head, node("h2", "", "The kanji"), this.levels);
+    fill(body, head, this.states, this.line, this.grid, this.more);
+    this.choose(level, state);
+    body.scrollTop = 0; body.focus({ preventScroll: true });
+  },
+  /* back to the pages of the book, where they were left */
+  leave() {
+    const body = byId("bookBody");
+    this.open = false; this.all = []; this.tiles = [];
+    fill(body, ...Book.pages()); Book.drawCounts();
+    body.scrollTop = this.from;
+    Book.ways[this.level].focus({ preventScroll: true });
+  },
+
+  choose(level, state) {
+    const day = today(), of = Progress.of(level), s = Progress.summary(level), name = level.toUpperCase();
+    this.level = level; this.state = state;
+    [...this.levels.children].forEach((b) => { b.textContent = b.pick.toUpperCase(); b.setAttribute("aria-pressed", String(b.pick === level)); });
+    this.FILTERS.forEach(([id, text], i) => {
+      const b = this.states.children[i];
+      fill(b, ...(id ? [node("i", id === "due" ? "chip dueMark" : "chip is-" + id)] : []), en(`${text} ${id ? s[id] : s.total}`));
+      b.setAttribute("aria-pressed", String(id === state));
+    });
+    this.all = of.filter((x) => !state || (state === "due" ? Progress.isDue(x.k, day) : Progress.status(x.k) === state));
+    this.line.textContent = this.all.length ? this.SAYS[state] : this.NONE[state];
+    this.grid.setAttribute("aria-label", `${name} kanji${state ? ", " + this.FILTERS.find(([id]) => id === state)[1].toLowerCase() : ""}`);
+    this.tiles = []; this.at = 0; fill(this.grid); this.add(); this.stop(0);
+  },
+  /* draws the next squares, at least up to number `upTo` */
+  add(upTo = 0) {
+    const day = today(), from = this.tiles.length;
+    for (const x of this.all.slice(from, Math.max(from + this.PAGE, upTo + 1))) { const b = this.tile(x, this.tiles.length, day); this.tiles.push(b); this.grid.appendChild(b); }
+    const rest = this.all.length - this.tiles.length;
+    this.more.classList.toggle("gone", rest <= 0);
+    this.more.textContent = `Show ${Math.min(this.PAGE, rest)} more of ${rest}`;
+  },
+  tile(x, i, day) {
+    const { state, due } = this.status(x, day), b = node("button", "tile of-" + state + (due ? " isDue" : ""));
+    b.type = "button"; b.tabIndex = -1;
+    // the state is a band at the foot: full, half, hatched or none, so it can be told without colour
+    fill(b, ja(x.k), en(`, ${x.m}, ${state}${due ? ", due" : ""}`, "srOnly"), ...(state === "new" ? [] : [node("i", "band is-" + state)]));
+    b.addEventListener("click", () => this.openCard(i));
+    return b;
+  },
+  /* one tab stop for all squares; the arrow keys move it */
+  stop(i, focus) {
+    if (this.tiles[this.at]) this.tiles[this.at].tabIndex = -1;
+    this.at = i; const b = this.tiles[i]; if (!b) return;
+    b.tabIndex = 0;
+    if (!focus) return;
+    b.focus({ preventScroll: true }); if (b.scrollIntoView) b.scrollIntoView({ block: "nearest" });
+  },
+  key(e) {
+    if (e.ctrlKey || e.metaKey || e.altKey || !this.tiles.includes(e.target)) return;
+    const second = this.tiles.findIndex((b) => b.offsetTop !== this.tiles[0].offsetTop), wide = second > 0 ? second : this.tiles.length, last = this.all.length - 1;
+    let to = { ArrowRight: this.at + 1, ArrowLeft: this.at - 1, ArrowDown: this.at + wide, ArrowUp: this.at - wide, Home: 0, End: last }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    if (e.key === "ArrowDown" && to > last && Math.floor(last / wide) > Math.floor(this.at / wide)) to = last;      // the last row may be short
+    if (to < 0 || to > last) return;
+    if (to >= this.tiles.length) this.add(to);
+    this.stop(to, true);
+  },
+
+  /* ---- the card ---- */
+  openCard(i) {
+    this.card = true; this.fillCard(i);
+    byId("sheet").classList.remove("gone");
+    byId("bookCopy").inert = true;                        // Tab stays on the card
+    byId("sheetCloseBtn").focus({ preventScroll: true });
+  },
+  closeCard(back = true) {
+    if (!this.card) return;
+    this.card = false;
+    byId("sheet").classList.add("gone");
+    byId("bookCopy").inert = false;
+    if (back) this.stop(this.at, true);
+  },
+  /* the next or previous one of the selection; after the last comes the first */
+  turn(step) {
+    const i = (this.at + step + this.all.length) % this.all.length;
+    this.fillCard(i);
+  },
+  fillCard(i) {
+    if (i >= this.tiles.length) this.add(i);
+    this.stop(i);
+    const x = this.all[i], day = today(), e = Progress.kanji[x.k], { state, due } = this.status(x, day);
+    byId("sheetKanji").textContent = x.k;
+    byId("sheetCount").textContent = `${this.level.toUpperCase()} · ${i + 1} of ${this.all.length}`;
+    byId("sheetMeaning").textContent = x.m;
+    fill(byId("sheetReadings"), ...readingNodes(x));
+    fill(byId("sheetWords"), ...x.w.map(wordNode));
+    const name = Book.STATES.find(([id]) => id === state)[1], head = node("p", "sheetName"), facts = node("p", "facts"), wait = e ? e.due - day : 0;
+    const what = { meaning: "its meaning", reading: "its reading", kanji: "the kanji for its meaning" }[e && e.miss] || "it";
+    const text = { new: "You have not met it yet.", learning: "Get it right on a second day and it is known.", known: "Right on two different days.", missed: `Last time you missed ${what}. It comes back until you get it right.` }[state];
+    fill(head, node("i", "chip is-" + state), node("b", "", name + ". "), en(text));
+    const fact = (label, value, cls) => { const s = en("", "fact"); fill(s, en(label + " "), node("b", cls, value)); return s; };
+    if (e) fill(facts, fact("Right", String(e.right)), fact("Wrong", String(e.wrong)), fact("Next due", due ? "today" : wait === 1 ? "tomorrow" : `in ${wait} days`, due ? "now" : ""));
+    fill(byId("sheetState"), head, ...(e ? [facts] : []));
+    byId("sheetBody").scrollTop = 0;
+  },
+};
+document.getElementById("bookBody").addEventListener("keydown", (e) => { if (Shelf.open && !Shelf.card) Shelf.key(e); });
+/* the next squares are drawn before the player reaches the end of these */
+document.getElementById("bookBody").addEventListener("scroll", () => { const b = byId("bookBody"); if (Shelf.open && Shelf.tiles.length < Shelf.all.length && b.scrollHeight - b.scrollTop - b.clientHeight < 500) Shelf.add(); });
+document.getElementById("sheetPrevBtn").addEventListener("click", () => Shelf.turn(-1));
+document.getElementById("sheetNextBtn").addEventListener("click", () => Shelf.turn(1));
+document.getElementById("sheetCloseBtn").addEventListener("click", () => Shelf.closeCard());
+document.getElementById("sheet").addEventListener("click", (e) => { if (e.target === byId("sheet")) Shelf.closeCard(); });       // a tap beside the card
+
+/* one step back: from the card to the squares, to the book, to the title */
+Book.back = () => { if (Shelf.card) Shelf.closeCard(); else if (Shelf.open) Shelf.leave(); else Book.hide(); };
 document.getElementById("bookBtn").addEventListener("click", () => { if (G.scene === "title") Book.show(); });
-document.getElementById("bookCloseBtn").addEventListener("click", () => Book.hide());
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && Book.open && !e.isComposing) { e.preventDefault(); Book.hide(); } });
+document.getElementById("bookCloseBtn").addEventListener("click", () => Book.back());
+document.addEventListener("keydown", (e) => {
+  if (!Book.open || e.isComposing) return;
+  if (e.key === "Escape") { e.preventDefault(); Book.back(); }
+  else if (Shelf.card && /^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); Shelf.turn(e.key === "ArrowLeft" ? -1 : 1); }
+});

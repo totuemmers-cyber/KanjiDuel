@@ -26,11 +26,15 @@ const today = () => { const t = Clock.now(); return Math.floor((t - new Date(t).
 /* ---------------- Progress per kanji ---------------- */
 /* Every kanji climbs one level per right answer on the day it is due, and then rests longer.
    0 = its meaning was missed, 1 = right once, 2 and up = known: right on two different days. */
-const KNOWN = 2, TOP_LEVEL = 6;
-const REST = [0, 1, 3, 7, 16, 35, 90];                                                   // days until it is due again
-const ASKED = ["meaning", "meaning", "reading", "kanji", "reading", "kanji", "meaning"];  // what is asked at each level
+const KNOWN = 2, TOP_LEVEL = 8;
+const REST = [0, 1, 3, 7, 16, 35, 90, 180, 365];                                         // days until it is due again
+const ASKED = ["meaning", "meaning", "reading", "kanji", "reading", "kanji", "meaning", "reading", "kanji"];  // what is asked at each level
+const LONG_BREAK = 90;        // at most so many days of rest for a kanji still known after a break, whatever its level
+const RECOVERED = 4;          // from this level on a kanji missed before counts like one never missed
 const LEVEL_IDS = ["n5", "n4", "n3", "n2", "n1"];
-const SAVE_VERSION = 2;
+/* Raise it whenever the save gets something new: a tab or a Home Screen app that still runs an older release would
+   write the save without it. An older release does not touch a newer save. 3: since there are high scores. */
+const SAVE_VERSION = 3;
 /* High scores: the best finished runs up to each level, { miss: mistakes, ms: time with a question open and what
    echoes changed about it, at: when, cut: echoes hit, of: echoes met }; the last two only where there were echoes.
    Fewer mistakes win, then less time, then who was there first. */
@@ -130,8 +134,8 @@ const Progress = {
       if (e.miss) { e.miss = ""; e.level = Math.max(1, e.level); e.due = day + 1; }     // put right: that counts from tomorrow on
       else if (due || (e.level === 1 && day > e.day)) {     // right on a second day is known, also before its day
         e.level = Math.min(TOP_LEVEL, e.level + 1);
-        e.due = Math.max(due ? 0 : e.due, day + Math.max(REST[e.level], Math.min(2 * (day - e.day), REST[TOP_LEVEL])));  // still known after a longer break: rests longer
-        if (e.right === 1 && !e.wrong && this.easy(kanjiOf.get(k).lvl)) e.due = day + 4 + Math.floor(Math.random() * 9);
+        e.due = Math.max(due ? 0 : e.due, day + Math.max(REST[e.level], Math.min(2 * (day - e.day), LONG_BREAK)));  // still known after a longer break: rests longer
+        if (e.right === 1 && !e.wrong && this.knewBefore(kanjiOf.get(k).lvl)) e.due = day + 4 + Math.floor(Math.random() * 9);
       }
     }
     e.day = day;
@@ -143,12 +147,17 @@ const Progress = {
     if (!e) return "new";
     return e.miss ? "missed" : e.level < KNOWN ? "learning" : "known";
   },
-  /* The player knows most of this level already: hardly any of its kanji was ever missed. A kanji right
-     at first sight then rests about a week, not a day, and the gaps are found sooner. */
-  easy(level) {
+  /* More than four in five of the kanji met in this level are fine. */
+  most(level, fine) {
     const met = this.of(level).filter((x) => this.kanji[x.k]);
-    return met.length > 10 && met.filter((x) => !this.kanji[x.k].wrong).length > met.length * 0.8;
+    return met.length > 10 && met.filter((x) => fine(this.kanji[x.k])).length > met.length * 0.8;
   },
+  /* The player knew this level before the game: hardly any of its kanji was ever missed. A kanji right at first
+     sight then rests about a week, not a day, and the gaps are found sooner. What was learned here says nothing
+     about the kanji still to come, so for this a miss counts for good. */
+  knewBefore(level) { return this.most(level, (e) => !e.wrong); },
+  /* The player knows this level by now, learned here or before. */
+  easy(level) { return this.most(level, (e) => !e.wrong || (!e.miss && e.level >= RECOVERED)); },
   /* Its day has come. An answer from the future, or a rest longer than any, means that the clock was wrong. */
   isDue(k, day = today()) {
     const e = this.kanji[k];
@@ -205,19 +214,20 @@ function giveDays(entries) {
 const RUN_LENGTH = 22;        // questions in a usual run: 19 hits and a few misses
 const NEW_PER_RUN = 6;        // while others are due; without them there are as many as fit
 const BACKLOG = 20;           // so many due kanji take the place of one new one
-const FULL = 30;              // with so many due in a level no new ones join them: they would pile up without end
+const FULL = 30;              // with so many due in a level no new ones join them: they would pile up without end;
+                              // and with so many below the chosen level every level there keeps its own enemy
 const COMES_BACK_AFTER = 3;   // a kanji missed in this run returns after this many others
 
 const first = (list, value) => list.reduce((a, b) => (value(b) < value(a) ? b : a));     // the smallest value wins
 
 /* The climb to a level: what each of the five enemies may throw. The first one throws N5, every next one a level
-   more, and from the chosen level on they stay there. Levels the player clearly knows share one enemy, so that
-   more of the run is left for the others.
+   more, and from the chosen level on they stay there. Levels the player clearly knows by now share one enemy, so
+   that more of the run is left for the others, unless too much is waiting in them.
    -> for each enemy the levels in the order in which it turns to them, [["n5", "n4"], ["n3"]] */
 function climb(top) {
-  const stages = [];
-  for (const id of upTo(top)) {
-    const easy = id !== top && Progress.easy(id), before = stages[stages.length - 1];
+  const stages = [], all = upTo(top), share = Progress.summary(all.slice(0, -1)).due < FULL;
+  for (const id of all) {
+    const easy = share && id !== top && Progress.easy(id), before = stages[stages.length - 1];
     if (easy && before && before.easy) before.push(id); else { stages.push([id]); stages[stages.length - 1].easy = easy; }
   }
   return [0, 1, 2, 3, 4].map((place) => { const own = Math.min(place, stages.length - 1); return [...stages.slice(own), ...stages.slice(0, own).reverse()]; });
@@ -289,10 +299,11 @@ function readingWords(x) {
   }
   return fairWords.get(x);
 }
-/* The one to ask now, or null. It changes with every right answer, so a missed word is asked again. */
+/* The one to ask now, or null. From one reading question to the next there are two right answers, so it changes with
+   every second one: both words get their turn, and a missed one is asked until it is right. */
 function readingWord(x) {
   const words = readingWords(x), e = Progress.kanji[x.k];
-  return words.length ? words[(e ? e.right : 0) % words.length] : null;
+  return words.length ? words[((e ? e.right >> 1 : 0) + 1) % words.length] : null;
 }
 /* What to ask about this kanji: what was missed last, else what its level says. */
 function question(x) {

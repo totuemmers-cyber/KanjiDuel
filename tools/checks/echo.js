@@ -51,7 +51,11 @@ module.exports = ({ open: openPage, check, sleep, jobs, sizes }) => {
     let [echo, answer] = await spots(); const asked = await p.eval("G.asked"), cut = await p.eval("Echoes.cut");
     await p.touch("touchStart", { 1: echo }); await p.touch("touchStart", { 1: echo, 2: answer }); await p.touch("touchEnd", { 2: answer }); await p.touch("touchEnd", {}); await sleep(80);
     check("two fingers: echo and answer both count, once", await p.eval(`Echoes.cut === ${cut} + 1 && G.asked === ${asked} + 1 && G.scene === 'resolving' && G.right > 0`), await p.eval("[Echoes.cut, G.asked, G.scene, clicks].join()"));
-    await p.until("G.scene === 'duel' && ready()"); [echo, answer] = await spots();
+    // one thumb rests on an answer while the other one answers; it lifts at the next question
+    await p.until("G.scene === 'duel' && ready()"); [echo, answer] = await spots(); const wrong = await p.eval("`.answer:nth-child(${[...D.answers.children].findIndex((b) => !b.option.right) + 1})`"), before = await p.eval("G.asked");
+    await p.touch("touchStart", { 1: wrong }); await p.touch("touchStart", { 1: wrong, 2: answer }); await p.touch("touchEnd", { 2: answer }); await p.until("G.scene === 'resolving'"); await p.until("G.scene === 'duel' && ready()");
+    await p.touch("touchEnd", {}); await sleep(120); check("a resting finger does not answer the next question", await p.eval(`G.asked === ${before} + 1 && G.scene === 'duel' && G.missed.size === 0`), await p.eval("[G.asked, G.scene, clicks].join()"));
+    await p.eval(`G.asked = ${asked} + 1`); [echo, answer] = await spots();
     await p.touch("touchStart", { 1: answer }); await p.touch("touchEnd", {}); await sleep(120); check("one finger answers as before", await p.eval(`G.asked === ${asked} + 2 && G.scene === 'resolving'`), await p.eval("[G.asked, G.scene, clicks].join()"));
     await p.until("G.scene === 'duel' && ready()"); await spots(); await p.eval("G.timeLeft = G.timeMax; G.timerActive = true"); const n = await p.eval("Echoes.cut + Echoes.wrong"); await p.key("ArrowRight", "ArrowRight", 39); check("an arrow key answers the echo", await p.eval(`Echoes.cut + Echoes.wrong === ${n} + 1 && G.scene === 'duel'`));
   });

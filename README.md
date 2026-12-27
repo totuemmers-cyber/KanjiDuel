@@ -9,23 +9,23 @@ A browser-based 2D turn-based dueling game, inspired by classics like *Internati
 ## Playing
 
 - Made for **Safari on iPad in landscape**; phones, upright screens, iPad Split View and computers work too.
-- **Choose how high to climb** on the title screen: N3 means N5, N4 and N3. The first enemy throws N5 kanji, every next one a level more, and from your level on they stay there; up to N1 that is one level per enemy. Levels you clearly know share the first enemy, so that more of the run is left for the others. Each step fills up twice, pale with the kanji you have met (the percentage) and strong with those you know, and a red seal counts all that is due today.
+- **Choose how high to climb** on the title screen: N3 means N5, N4 and N3. The first enemy throws N5 kanji, every next one a level more, and from your level on they stay there; up to N1 that is one level per enemy. Levels you know by now share the first enemy, so that more of the run is left for the others, unless 30 or more of their kanji are waiting. Each step fills up twice, pale with the kanji you have met (the percentage) and strong with those you know, and a red seal counts all that is due today.
 - Tap an answer to strike, or press **1–3**. **Enter** or **Space** goes on, **P** pauses. A fuse burning around the slip is your timer.
-- **Pause** (the ⏸ diamond, or P) also works in the middle of a question: the kanji is covered and the fuse stands still. From there you can leave for the title screen; what you learned is kept. The game pauses by itself when you switch away.
+- **Pause** (the ⏸ diamond, or P) also works in the middle of a question: the kanji is covered and the fuse stands still. From there you can leave for the title screen; what you learned is kept. The game pauses by itself when you switch away, and the fuse of an answer stands still until you are back.
 - **After every answer** the options and the solution stay for a moment, with a **Pause** button whose fuse burns down. Leave it and the duel goes on by itself, or tap to go on at once; press Pause and everything stays, with readings and example words, until you continue.
 - **After a miss** the game shows the kanji with its readings, two example words and the kanji you mixed it up with. That stays longer, and if your time ran out it waits for you. At the end of a run you get a list of everything you missed.
 - **Title theme:** 門前, *Before the Gate*, a calm piece of three minutes for flute, koto, cello, horn and strings. Browsers allow no sound before the first tap or key press: until then the ♪ button glows, and any tap starts the music from its first note.
 - **Background music:** twenty-four songs, one for each N1 boss. The boss waiting at the end of your run decides which one you hear from the first duel on, and it grows with every level: more notes, a faster tempo, and at first more instruments and drums too. It is played live from recordings of real instruments. The ♪ button below the enemy's bar mutes everything and is remembered.
 - **The bars:** the enemy's has one segment per hit it takes. From two right answers in a row a flame counts your streak; it burns hotter at 5 and 9, and carries on from run to run.
 - **Progress** (帳) opens your practice book: every level, your high scores, every kanji still to put right, saving, **Reset all progress**, which asks once more before it erases every kanji, the streak and the high scores and returns the climb to N5, and at the very end the sources.
-
+- **The collection:** tap a level or a number in the progress book to see its kanji, each on a square of practice paper. A full band at the foot means known, half a band learning, a hatched one missed; pale squares are still to be met, and a red corner means due today. Tap one for its readings, words, next due day and how often you had it right.
 - **Echoes** (残心, *zanshin*, the alertness after the strike): beside some questions a small night-blue slip shows a word and two kanji you got right earlier in this run (beside a question whose answers are kanji, one kanji and two words). Tap the match, or press **←** or **→**, while the question is open: right takes 3 seconds off your time, wrong adds 3, ignoring it costs nothing. There are up to five in a run, from the second enemy on, and never beside a new kanji or one you are putting right. They change nothing but the time, and disappear when the fuse runs short.
 - **High scores:** a run in which all five enemies fall is ranked, on a list of its own for every level you can climb to, ten runs each. Fewest mistakes come first (time running out is one too), then the shortest time. The clock runs only while a question is open, so reading a lesson or pausing costs nothing; echoes take time off or add some. The victory screen shows your place, the progress book the whole lists.
 
 ## How it chooses kanji
 
-- **Three questions.** A kanji first comes as itself: what does it mean? Once you know that, the game asks how one of its words is read (今週 → こんしゅう), and later which kanji belongs to a meaning.
-- **Due days.** After a right answer a kanji rests for a day (in a level you clearly know, four to twelve days at once), then about 3, 7, 16, 35 and 90 days. What is due comes first, then a few new kanji, the common ones before the rare ones. While 30 or more kanji of a level are due, it brings no new ones.
+- **Three questions.** A kanji first comes as itself: what does it mean? Once you know that, the game asks how one of its words is read (今週 → こんしゅう), and later which kanji belongs to a meaning. Where a kanji has two example words, they take turns.
+- **Due days.** After a right answer a kanji rests for a day (in a level you knew before the game, four to twelve days at once), then about 3, 7, 16, 35, 90 and 180 days, and at last a year. What is due comes first, then a few new kanji, the common ones before the rare ones. While 30 or more kanji of a level are due, it brings no new ones.
 - **Missed kanji** return a few questions later, in the same form, and again the next day; one not put right comes back in the next run.
 - **Known** means right on two different days.
 - **Wrong answers:** meanings and kanji come from the same level, readings from words that look alike. None should be right as well (思 and 考 are not offered together). The later the enemy, the more of them look like the right one.
@@ -69,7 +69,7 @@ You start with 100 vigor and recover +25 between victories.
 - `index.html` — the markup. Raise every `?v=` number with every release, all to the same number: the offline copy depends on it.
 - `kanji.js` — the kanji data. Generated, do not edit.
 - `learn.js` — progress, due days, the choice of kanji, question and wrong answers, echoes.
-- `title.js` — the five steps, the high scores and the progress book.
+- `title.js` — the five steps, the high scores, the progress book and the collection.
 - `duel.css` — the bars, the slip, the answers, the lesson.
 - `screens.css`, `ink.js` — the title, book, enemy, victory and defeat screens; `ink.js` draws their brushed edges.
 - `world.js` — the five places behind the duel, and their weather.
@@ -81,7 +81,7 @@ You start with 100 vigor and recover +25 between victories.
 - `offline.js`, `sw.js`, `manifest.webmanifest`, `icons/` — offline play and the Home Screen app. The service worker finds its files in `index.html`. The instruments have a number of their own (`BANK` in `music/engine.js`): raise it only when a recording changes. On localhost the worker runs only with `?offline` in the address.
 - `tools/build-kanji.js` — builds `kanji.js` from [Nihongo Explorer](https://github.com/totuemmers-cyber/Nihongo-Explorer)'s data; the short meanings, the choice of readings and the kanji too close in meaning are kept in `tools/kanji/`. Example words and components chosen by hand are in `words.js` and `parts.js` there; `jmdict.json` is written by the build. Expects that project next to this one: `node tools/build-kanji.js`.
 - `test_harness.js`, `tests/` — tests of the rules, the learning logic and the game flow on a simulated clock: `node test_harness.js`, or one part with `node test_harness.js learn`.
-- `tools/browser-check.js`, `tools/checks/` — checks layout on many screen sizes, contrast, clicks, keys, sound and offline play in Chrome or Edge: `node tools/browser-check.js --only=duel` (also `echo`, `title`, `sound`, `offline`; nothing to install).
+- `tools/browser-check.js`, `tools/checks/` — checks layout on many screen sizes, contrast, clicks, keys, sound and offline play in Chrome or Edge: `node tools/browser-check.js --only=duel` (also `echo`, `title`, `sound`, `offline`; nothing to install). Three or four parts can run side by side, `--part=1/2` splits a long one; more at once slow the clocks and give false alarms.
 - `tools/music-check.js` — reads, measures and draws the songs, or exports them as WAV: `node tools/music-check.js raijin all --out folder --wav`.
 - `tools/listen.html` — open it in a browser to hear every song at every level.
 - `tools/build-samples.js` — builds `music/bank/` from the two sound libraries named under Data. Only needed for new instruments.

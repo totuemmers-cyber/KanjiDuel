@@ -100,13 +100,59 @@ test("the book names its sources, and links open beside the game", (ok, is) => {
   ok(links.length > 4 && links.every((a) => /^https:/.test(a.href) && a.target === "_blank" && a.rel === "noopener"), "links"); ok(p.Book.over.textContent.endsWith("CC0."), "at the end");
   p.G.best = 3; p.click(find(p, "button", "Reset all progress")); for (const t of ["Keep it", "Erase everything"]) is(find(p, "button", t).attrs["aria-describedby"], "sureText", t + " is read with the question");
 });
+/* --- the collection --- */
+/* two of each state in N5, one of them due today, and a few in N1 */
+function shelf() {
+  const p = makePage(), day = p.today(), n5 = p.KANJI.filter((x) => x.lvl === "n5"), put = (x, e) => (p.Progress.kanji[x.k] = { level: 0, right: 0, wrong: 0, seen: 1, day: day - 1, due: day, miss: "", ...e });
+  put(n5[0], { level: 3, right: 4, wrong: 1, due: day + 12 }); put(n5[1], { level: 2, right: 2 }); put(n5[2], { level: 1, right: 1, due: day + 1 }); put(n5[3], { level: 1, right: 1 }); put(n5[4], { right: 1, wrong: 2, miss: "reading" }); put(n5[5], { wrong: 1, miss: "kanji" });
+  const body = openBook(p), id = (name) => p.doc.getElementById(name), way = (level, state) => all(p.Book.counts).find((e) => e.level === level && e.state === state);
+  return { p, n5, put, body, id, way, day, shown: () => p.Book.open && all(body).filter((e) => e.classList.contains("tile")).map((b) => b.children[0].textContent).join(""), line: () => all(body).find((e) => e.classList.contains("shelfLine")).textContent,
+    tab: (text) => p.click(all(body).find((e) => e.classList.contains("tab") && e.textContent.startsWith(text))), tile: (i) => all(body).filter((e) => e.classList.contains("tile"))[i], card: () => (id("bookCopy").inert ? ["Kanji", "Count", "Meaning", "Readings", "Words", "State"].map((x) => id("sheet" + x).textContent).join(" ") : ""), inside: () => p.Book.open && !body.textContent.includes("High scores") };
+}
+test("the numbers of the book lead to their kanji, and Back to where one was", (ok, is) => {
+  const s = shelf(), { p, n5, body, way } = s, ks = (from, to) => n5.slice(from, to).map((x) => x.k).join("");
+  for (const [state, want] of [["known", ks(0, 2)], ["learning", ks(2, 4)], ["missed", ks(4, 6)], ["due", n5[1].k + ks(3, 6)], ["new", ks(6)], ["", ks(0)]]) {
+    body.scrollTop = 77; p.click(way("n5", state)); is(s.shown(), want, state || "all"); is(body.scrollTop, 0, "from the top"); ok(!body.textContent.includes("High scores"), "a view of its own");
+    p.click(p.doc.getElementById("bookCloseBtn")); is(p.Book.open, true, "Back leads to the book"); ok(body.textContent.includes("High scores") && body.textContent.includes("Keep your progress safe"), "all of it"); is(body.scrollTop, 77, "where it was"); ok(p.doc.activeElement === way("n5", ""), "the focus is on the level");
+  }
+  ok(!way("n4", "known") && !way("n4", "due") && way("n4", "new"), "a zero leads nowhere"); is(["", "known", "due"].map((x) => way("n5", x).tabIndex === -1).join(), "false,true,true", "with Tab from level to level");
+  is(way("n5", "missed").attrs["aria-label"], "2 missed, show them", "for a screen reader");
+});
+test("the collection: level and state are chosen above it, and it says what a state means", (ok, is) => {
+  const s = shelf(), { p, n5, body } = s; p.click(s.way("n5", "")); const pressed = () => all(body).filter((e) => e.attrs["aria-pressed"] === "true").map((e) => e.textContent).join();
+  is(pressed(), "N5,All 80", "at first"); s.tab("Known"); is(pressed(), "N5,Known 2", "a state"); ok(s.line().includes("two different days"), s.line()); is(s.shown(), n5[0].k + n5[1].k, "its kanji");
+  s.tab("N4"); is(pressed(), "N4,Known 0", "the state stays"); is(s.shown(), "", "none"); ok(s.line().startsWith("None yet"), s.line()); s.tab("New"); is(s.shown().length, 140, "a first portion"); s.tab("N5"); is(s.shown().length, 74, "N5 again");
+  s.tab("All"); is([0, 2, 4, 6].map((i) => s.tile(i).textContent).join("|"), [[0, "known"], [2, "learning"], [4, "missed, due"], [6, "new"]].map(([i, t]) => `${n5[i].k}, ${n5[i].m}, ${t}`).join("|"), "what a screen reader says");
+  is([0, 2, 4, 6].map((i) => (s.tile(i).children[2] ? s.tile(i).children[2].classList.contains("band") : "no")).join(), "true,true,true,no", "a band for all that were met"); ok(s.tile(1).classList.contains("isDue") && !s.tile(0).classList.contains("isDue"), "the corner of a due one");
+});
+test("the card of a kanji says all about it, and leads through the selection", (ok, is) => {
+  const s = shelf(), { p, n5, id } = s, has = (...texts) => texts.forEach((t) => ok(s.card().includes(t), `"${t}" in "${s.card()}"`)); p.click(s.way("n5", ""));
+  p.click(s.tile(0)); has(n5[0].k, n5[0].m, ...n5[0].w.flat(), ...n5[0].on, "N5 · 1 of 80", "Known. Right on two different days.", "Right 4", "Wrong 1", "Next due in 12 days"); is(id("bookCopy").inert, true, "nothing behind it can be reached"); ok(p.doc.activeElement === id("sheetCloseBtn"), "focus on Close");
+  p.click(id("sheetNextBtn")); has(n5[1].m, "Next due today"); p.key("ArrowRight"); has("Learning. Get it right on a second day and it is known.", "Next due tomorrow"); p.key("ArrowRight"); p.key("ArrowRight"); has("Missed. Last time you missed its reading.", "Wrong 2"); p.key("ArrowRight"); has("you missed the kanji for its meaning"); p.key("ArrowRight"); has("New. You have not met it yet."); ok(!s.card().includes("Right"), "no numbers yet");
+  p.key("Escape"); is(s.card(), "", "Escape closes the card"); ok(s.inside() && id("sheet").classList.contains("gone"), "and nothing else"); ok(p.doc.activeElement === s.tile(6), "the focus is on the kanji shown last"); is(id("bookCopy").inert, false, "the page is back");
+  s.tab("Missed"); p.click(s.tile(1)); has("N5 · 2 of 2"); p.click(id("sheetNextBtn")); has("1 of 2", n5[4].m); p.click(id("sheetPrevBtn")); has("2 of 2"); p.click(id("sheetBody")); ok(s.card(), "a tap on the card keeps it"); p.fire(id("sheet"), "click"); is(s.card(), "", "one beside it closes it");
+  p.key("Enter"); p.key(" "); is(p.G.scene, "title", "no duel starts behind it"); p.key("Escape"); ok(p.Book.open && !s.inside(), "then to the book"); p.key("Escape"); is(p.Book.open, false, "then to the title");
+});
+test("a level of a thousand kanji comes in portions, with one tab stop", (ok, is) => {
+  const s = shelf(), { p, body } = s, n1 = p.KANJI.filter((x) => x.lvl === "n1"), stops = () => all(body).filter((e) => e.classList.contains("tile") && e.tabIndex === 0).map((b) => b.children[0].textContent).join(), more = () => all(body).find((e) => e.classList.contains("more"));
+  p.click(s.way("n1", "")); is(s.shown(), n1.slice(0, 140).map((x) => x.k).join(""), "the first ones"); is(more().textContent, "Show 140 more of " + (n1.length - 140), "the button"); p.click(more()); is(s.shown().length, 280, "the next ones"); is(stops(), n1[140].k, "the focus is on the first of them");
+  p.key("ArrowRight", s.tile(140)); is(stops(), n1[141].k, "an arrow key"); p.key("Home", s.tile(141)); is(stops(), n1[0].k, "Home"); p.key("ArrowLeft", s.tile(0)); is(stops(), n1[0].k, "nothing before the first");
+  p.click(s.tile(0)); p.key("ArrowLeft"); ok(s.card().includes(`${n1.length} of ${n1.length}`), "before the first comes the last"); p.key("Escape"); is(s.shown().length, n1.length, "its square is there"); is(stops(), n1[n1.length - 1].k, "and has the focus"); ok(more().classList.contains("gone"), "no more to show");
+});
+test("the collection follows a restore, a reset and another tab", (ok, is) => {
+  const s = shelf(), { p } = s, far = makePage(), n4 = far.KANJI.filter((x) => x.lvl === "n4"); n4.slice(0, 3).forEach((x) => far.Progress.record(x.k, true));
+  p.Book.restore(far.Progress.text()); p.click(s.way("n4", "learning")); is(s.shown(), n4.slice(0, 3).map((x) => x.k).join(""), "restored"); p.key("Escape");
+  const tab = makePage({ storage: p.storage }); tab.Progress.record(n4[3].k, true); p.click(s.way("n4", "")); s.tab("Learning"); is(s.shown().length, 4, "from another tab"); p.key("Escape");
+  p.click(find(p, "button", "Reset all progress")); p.click(find(p, "button", "Erase everything")); ok(!s.way("n4", "learning"), "the reset"); p.click(s.way("n5", "")); is(s.tile(0).textContent.split(", ").pop(), "new", "nothing is known any more");
+  p.key("Escape"); p.key("Escape"); is(openBook(p).textContent.includes("High scores"), true, "opened again, the book begins with its first page");
+});
 /* --- high scores --- */
 const rows = (p) => find(p, "table", "Mistakes").children[1].children.map((r) => r.children.slice(0, 3).map((c) => c.textContent).join(" "));
 test("high scores: fewest mistakes first, then time, ten per level, kept after a reload", (ok, is) => {
   const p = makePage(); ok(openBook(p).textContent.includes("Defeat all five foes"), "an empty list says how to fill it"); p.key("Escape");
   is(p.Progress.addScore("n5", 2, 50).place, 1, "the first run"); is(p.Progress.addScore("n5", 0, 125.04).place, 1, "fewer mistakes, though slower"); is(p.Progress.addScore("n5", 0, 61.5).place, 1, "as many, but faster"); is(p.Progress.addScore("n5", 2, 70).place, 4, "as many, but slower");
   p.Progress.addScore("n3", 7, 200); const again = makePage({ storage: p.storage }); openBook(again);
-  is(rows(again).join(), "1 0 1:01.5,2 0 2:05.0,3 2 0:50.0,4 2 1:10.0", "the list of the chosen road"); again.click(find(again, "button", "N3")); is(rows(again).join(), "1 7 3:20.0", "the other level");
+  is(rows(again).join(), "1 0 1:01.5,2 0 2:05.0,3 2 0:50.0,4 2 1:10.0", "the list of the chosen road"); again.click(all(again.Book.scores).find((e) => e.tagName === "BUTTON" && e.textContent === "N3")); is(rows(again).join(), "1 7 3:20.0", "the other level");
   for (let i = 0; i < 9; i++) p.Progress.addScore("n5", 1, 80 + i); is(p.Progress.scores.n5.length, 10, "ten are kept"); is(p.Progress.addScore("n5", 9, 10).place, 0, "not among them");
 });
 test("high scores come along in a save, once each, and go with a reset; a damaged list does no harm", (ok, is) => {

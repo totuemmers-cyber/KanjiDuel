@@ -321,4 +321,23 @@ test("another window in front holds the question, and nothing else", (ok, is) =>
   const p = makePage(), blur = () => p.win.handlers.blur.forEach((f) => f()); blur(); is(p.G.scene, "title", "title"); p.begin(); blur(); is(p.G.scene, "waiting", "question");
   p.wait(500); p.click(p.D.resumeBtn); p.wait(500); p.click(p.button(true)); blur(); is(p.G.scene, "resolving", "answered");
 });
+test("no question comes up while another window is in front: the fuse of an answer or a lesson stands still", (ok, is) => {
+  for (const right of [true, false]) {
+    const p = makePage(), send = (type) => p.win.handlers[type].forEach((f) => f()); p.begin(); p.click(p.button(right)); p.wait(500); send("blur");
+    const hp = () => p.G.playerHp, asked = p.G.asked; p.wait(1500); const left = p.G.reviewLeft, vigor = hp(), scene = right ? "resolving" : "lesson"; p.wait(60000);
+    is(p.G.scene, scene, "waits"); is(p.G.reviewLeft, left, "the fuse"); is([p.G.asked, hp(), p.G.streak].join(), [asked, vigor, right ? 1 : 0].join(), "nothing happened");
+    send("focus"); p.wait(left * 1000 + 100); is(p.G.scene, "duel", "back again, it burns on"); is(p.G.asked, asked, "still nothing lost");
+    p.wait(500); p.G.enemyHits = 9; p.click(p.button(true)); p.wait(500); send("blur"); p.wait(5000); p.click(p.D.quiz); is(p.G.scene, "duel", "a tap goes on, even if no focus event came"); p.wait(500); p.click(p.button(true)); p.wait(5000); is(p.G.scene, "duel", "and frees the fuse");
+  }
+});
+test("two fingers: one resting since the last question answers nothing, one that slides off takes its choice back", (ok, is) => {
+  for (const rest of [true, false]) {
+    const p = makePage(), down = (id, b) => p.fire(b, "pointerdown", { pointerId: id, isPrimary: id === 1 }), up = (id, b, at = b) => p.fire(b, "pointerup", { pointerId: id, clientX: at }); p.begin();
+    const old = p.button(rest); down(1, old); down(2, p.button(true)); up(2, p.button(true)); is(p.G.right, 1, "the second finger answers"); p.wait(5000); is(p.G.scene, "duel", "next question");
+    const k = p.G.current.k; up(1, old); is([p.G.asked, p.G.scene, p.Progress.status(k)].join(), "1,duel,new", "the resting one lifts"); p.click(old); is(p.G.asked, 1, "nor does a late click on the old button");
+    const b = p.button(true); down(1, p.D.quiz); down(2, b); up(2, b, p.button(false)); is(p.G.asked, 1, "slid to another answer"); down(2, b); up(2, b, p.D.quiz); is(p.G.asked, 1, "slid off"); down(2, b); up(2, b); is(p.G.right, 2, "lifted on it");
+  }
+  const p = makePage(), down = (id, b) => p.fire(b, "pointerdown", { pointerId: id, isPrimary: id === 1 }); p.begin(); down(1, p.button(true)); down(2, p.button(true)); p.fire(p.button(true), "pointerup", { pointerId: 2 }); p.wait(5000);
+  const b = p.button(true); down(3, b); p.fire(b, "pointerup", { pointerId: 3 }); is(p.G.right, 2, "with the first finger still down, another one answers the next question");
+});
 };
