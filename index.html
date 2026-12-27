@@ -11,8 +11,8 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
 <link rel="apple-touch-icon" href="icons/icon-180.png" />
 <title>漢字決闘 · Kanji Duel</title>
-<link rel="stylesheet" href="duel.css?v=18" />
-<link rel="stylesheet" href="screens.css?v=18" />
+<link rel="stylesheet" href="duel.css?v=19" />
+<link rel="stylesheet" href="screens.css?v=19" />
 </head>
 <body>
 <div id="app">
@@ -74,6 +74,8 @@
         <g id="timerSpark"><path class="halo" pathLength="289.03" d="M50 3.6H88.4L96.4 11.4V106.6L88.4 114.4H11.6L3.6 106.6V11.4L11.6 3.6Z"/><path class="core" pathLength="289.03" d="M50 3.6H88.4L96.4 11.4V106.6L88.4 114.4H11.6L3.6 106.6V11.4L11.6 3.6Z"/></g>
       </svg>
       <div class="cut"></div>
+      <!-- An echo: a kanji from before, beside some questions. It can be ignored, so screen readers pass over it. -->
+      <div id="echo" class="gone" aria-hidden="true"></div>
     </div>
     <div class="strip">
       <button class="pause" id="pauseBtn" type="button" aria-label="Pause"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 1h5v18H3zM12 1h5v18h-5z"/></svg><span lang="ja">待</span><span>PAUSE</span><i class="fuse" id="pauseFuse"></i></button>
@@ -99,12 +101,12 @@
 
   <!-- Holds the duel while a kanji is up: the kanji is covered, the fuse stands still -->
   <button id="waitBtn" type="button" aria-label="Pause the duel"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 1h5v18H3zM12 1h5v18h-5z"/></svg></button>
-  <div id="waitScreen" class="hidden" role="dialog" aria-modal="true" aria-label="Paused">
+  <div id="waitScreen" class="hidden" role="dialog" aria-modal="true" aria-label="Paused" aria-describedby="waitText">
     <svg data-ink="band" class="under"></svg>
     <svg data-ink="band"></svg>
     <div class="waitBox">
-      <div class="waitTitle"><span lang="ja">小休止</span> · PAUSED</div>
-      <p>The kanji is covered and the fuse stands still. If you leave, what you learned is kept.</p>
+      <div class="waitTitle" id="waitTitle"></div>
+      <p id="waitText"></p>
       <button class="btn" id="resumeBtn" type="button"><span lang="ja">続</span> · CONTINUE</button>
       <button class="btn quiet" id="leaveBtn" type="button"><span lang="ja">門</span> · LEAVE</button>
     </div>
@@ -180,91 +182,91 @@ window.addEventListener("load", () => {
 });
 </script>
 <!-- Raise the number with every release, so no browser mixes old and new files. -->
-<script src="kanji.js?v=18"></script>
-<script src="learn.js?v=18"></script>
-<script src="world.js?v=18"></script>
-<script src="ink.js?v=18"></script>
-<script src="fighter.js?v=18"></script>
-<script src="foes/classics.js?v=18"></script>
-<script src="foes/n5.js?v=18"></script>
-<script src="foes/n4.js?v=18"></script>
-<script src="foes/n3.js?v=18"></script>
-<script src="foes/n2.js?v=18"></script>
-<script src="foes/n1.js?v=18"></script>
-<script src="foes/n5b.js?v=18"></script>
-<script src="foes/n4b.js?v=18"></script>
-<script src="foes/n3b.js?v=18"></script>
-<script src="foes/n2b.js?v=18"></script>
-<script src="foes/n1b.js?v=18"></script>
-<script src="foes/n5c.js?v=18"></script>
-<script src="foes/n5d.js?v=18"></script>
-<script src="foes/n5e.js?v=18"></script>
-<script src="foes/n5f.js?v=18"></script>
-<script src="foes/n4c.js?v=18"></script>
-<script src="foes/n4d.js?v=18"></script>
-<script src="foes/n4e.js?v=18"></script>
-<script src="foes/n4f.js?v=18"></script>
-<script src="foes/n3c.js?v=18"></script>
-<script src="foes/n3d.js?v=18"></script>
-<script src="foes/n3e.js?v=18"></script>
-<script src="foes/n3f.js?v=18"></script>
-<script src="foes/n2c.js?v=18"></script>
-<script src="foes/n2d.js?v=18"></script>
-<script src="foes/n2e.js?v=18"></script>
-<script src="foes/n2f.js?v=18"></script>
-<script src="foes/n1c.js?v=18"></script>
-<script src="foes/n1d.js?v=18"></script>
-<script src="foes/n1e.js?v=18"></script>
-<script src="foes/n1f.js?v=18"></script>
-<script src="foes/n5g.js?v=18"></script>
-<script src="foes/n5h.js?v=18"></script>
-<script src="foes/n5i.js?v=18"></script>
-<script src="foes/n5j.js?v=18"></script>
-<script src="foes/n4g.js?v=18"></script>
-<script src="foes/n4h.js?v=18"></script>
-<script src="foes/n4i.js?v=18"></script>
-<script src="foes/n4j.js?v=18"></script>
-<script src="foes/n3g.js?v=18"></script>
-<script src="foes/n3h.js?v=18"></script>
-<script src="foes/n3i.js?v=18"></script>
-<script src="foes/n3j.js?v=18"></script>
-<script src="foes/n2g.js?v=18"></script>
-<script src="foes/n2h.js?v=18"></script>
-<script src="foes/n2i.js?v=18"></script>
-<script src="foes/n2j.js?v=18"></script>
-<script src="foes/n1g.js?v=18"></script>
-<script src="foes/n1h.js?v=18"></script>
-<script src="foes/n1i.js?v=18"></script>
-<script src="foes/n1j.js?v=18"></script>
-<script src="sound.js?v=18"></script>
-<script src="music/engine.js?v=18"></script>
-<script src="music/songs/dragon.js?v=18"></script>
-<script src="music/songs/raijin.js?v=18"></script>
-<script src="music/songs/enma.js?v=18"></script>
-<script src="music/songs/shinigami.js?v=18"></script>
-<script src="music/songs/fujin.js?v=18"></script>
-<script src="music/songs/tamamo.js?v=18"></script>
-<script src="music/songs/shuten.js?v=18"></script>
-<script src="music/songs/hoo.js?v=18"></script>
-<script src="music/songs/susanoo.js?v=18"></script>
-<script src="music/songs/amaterasu.js?v=18"></script>
-<script src="music/songs/orochi.js?v=18"></script>
-<script src="music/songs/nue.js?v=18"></script>
-<script src="music/songs/ashura.js?v=18"></script>
-<script src="music/songs/yatagarasu.js?v=18"></script>
-<script src="music/songs/kirin.js?v=18"></script>
-<script src="music/songs/otohime.js?v=18"></script>
-<script src="music/songs/tenjin.js?v=18"></script>
-<script src="music/songs/tsukuyomi.js?v=18"></script>
-<script src="music/songs/izanami.js?v=18"></script>
-<script src="music/songs/fudo.js?v=18"></script>
-<script src="music/songs/genbu.js?v=18"></script>
-<script src="music/songs/shishi.js?v=18"></script>
-<script src="music/songs/dokuro.js?v=18"></script>
-<script src="music/songs/benten.js?v=18"></script>
-<script src="music/songs/title.js?v=18"></script>
-<script src="title.js?v=18"></script>
-<script src="offline.js?v=18"></script>
-<script src="game.js?v=18"></script>
+<script src="kanji.js?v=19"></script>
+<script src="learn.js?v=19"></script>
+<script src="world.js?v=19"></script>
+<script src="ink.js?v=19"></script>
+<script src="fighter.js?v=19"></script>
+<script src="foes/classics.js?v=19"></script>
+<script src="foes/n5.js?v=19"></script>
+<script src="foes/n4.js?v=19"></script>
+<script src="foes/n3.js?v=19"></script>
+<script src="foes/n2.js?v=19"></script>
+<script src="foes/n1.js?v=19"></script>
+<script src="foes/n5b.js?v=19"></script>
+<script src="foes/n4b.js?v=19"></script>
+<script src="foes/n3b.js?v=19"></script>
+<script src="foes/n2b.js?v=19"></script>
+<script src="foes/n1b.js?v=19"></script>
+<script src="foes/n5c.js?v=19"></script>
+<script src="foes/n5d.js?v=19"></script>
+<script src="foes/n5e.js?v=19"></script>
+<script src="foes/n5f.js?v=19"></script>
+<script src="foes/n4c.js?v=19"></script>
+<script src="foes/n4d.js?v=19"></script>
+<script src="foes/n4e.js?v=19"></script>
+<script src="foes/n4f.js?v=19"></script>
+<script src="foes/n3c.js?v=19"></script>
+<script src="foes/n3d.js?v=19"></script>
+<script src="foes/n3e.js?v=19"></script>
+<script src="foes/n3f.js?v=19"></script>
+<script src="foes/n2c.js?v=19"></script>
+<script src="foes/n2d.js?v=19"></script>
+<script src="foes/n2e.js?v=19"></script>
+<script src="foes/n2f.js?v=19"></script>
+<script src="foes/n1c.js?v=19"></script>
+<script src="foes/n1d.js?v=19"></script>
+<script src="foes/n1e.js?v=19"></script>
+<script src="foes/n1f.js?v=19"></script>
+<script src="foes/n5g.js?v=19"></script>
+<script src="foes/n5h.js?v=19"></script>
+<script src="foes/n5i.js?v=19"></script>
+<script src="foes/n5j.js?v=19"></script>
+<script src="foes/n4g.js?v=19"></script>
+<script src="foes/n4h.js?v=19"></script>
+<script src="foes/n4i.js?v=19"></script>
+<script src="foes/n4j.js?v=19"></script>
+<script src="foes/n3g.js?v=19"></script>
+<script src="foes/n3h.js?v=19"></script>
+<script src="foes/n3i.js?v=19"></script>
+<script src="foes/n3j.js?v=19"></script>
+<script src="foes/n2g.js?v=19"></script>
+<script src="foes/n2h.js?v=19"></script>
+<script src="foes/n2i.js?v=19"></script>
+<script src="foes/n2j.js?v=19"></script>
+<script src="foes/n1g.js?v=19"></script>
+<script src="foes/n1h.js?v=19"></script>
+<script src="foes/n1i.js?v=19"></script>
+<script src="foes/n1j.js?v=19"></script>
+<script src="sound.js?v=19"></script>
+<script src="music/engine.js?v=19"></script>
+<script src="music/songs/dragon.js?v=19"></script>
+<script src="music/songs/raijin.js?v=19"></script>
+<script src="music/songs/enma.js?v=19"></script>
+<script src="music/songs/shinigami.js?v=19"></script>
+<script src="music/songs/fujin.js?v=19"></script>
+<script src="music/songs/tamamo.js?v=19"></script>
+<script src="music/songs/shuten.js?v=19"></script>
+<script src="music/songs/hoo.js?v=19"></script>
+<script src="music/songs/susanoo.js?v=19"></script>
+<script src="music/songs/amaterasu.js?v=19"></script>
+<script src="music/songs/orochi.js?v=19"></script>
+<script src="music/songs/nue.js?v=19"></script>
+<script src="music/songs/ashura.js?v=19"></script>
+<script src="music/songs/yatagarasu.js?v=19"></script>
+<script src="music/songs/kirin.js?v=19"></script>
+<script src="music/songs/otohime.js?v=19"></script>
+<script src="music/songs/tenjin.js?v=19"></script>
+<script src="music/songs/tsukuyomi.js?v=19"></script>
+<script src="music/songs/izanami.js?v=19"></script>
+<script src="music/songs/fudo.js?v=19"></script>
+<script src="music/songs/genbu.js?v=19"></script>
+<script src="music/songs/shishi.js?v=19"></script>
+<script src="music/songs/dokuro.js?v=19"></script>
+<script src="music/songs/benten.js?v=19"></script>
+<script src="music/songs/title.js?v=19"></script>
+<script src="title.js?v=19"></script>
+<script src="offline.js?v=19"></script>
+<script src="game.js?v=19"></script>
 </body>
 </html>

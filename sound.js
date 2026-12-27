@@ -68,6 +68,8 @@ const Audio0 = {
   /* As in a Japanese quiz show: ping-pong, clear and rising, against two dull growls. The music steps back for both. */
   correct() { this.bell(880, 0.3, 0.18); this.bell(1319, 0.5, 0.19, 0.11); Music.duck(0.5); },
   wrong() { this.growl(0.13, 0.3); this.growl(0.34, 0.32, 0.17); Music.duck(0.6); },
+  /* an echo: light, so that it does not cover the question */
+  echo(right) { if (right) { this.bell(1760, 0.22, 0.09); this.bell(2349, 0.3, 0.08, 0.07); } else this.growl(0.16, 0.16); },
   win() { const n = [523, 659, 784, 1046]; n.forEach((f, i) => this.tone(f, 0.4, "triangle", 0.15, null, i * 0.12)); },
   lose() { const n = [392, 330, 262, 196]; n.forEach((f, i) => this.tone(f, 0.45, "sine", 0.16, null, i * 0.16)); },
   gong() { this.tone(98, 1.4, "sine", 0.22, 70); this.tone(196, 1.0, "sine", 0.1); },

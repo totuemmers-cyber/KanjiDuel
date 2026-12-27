@@ -176,13 +176,13 @@
 .stat .of{font-size:15px; font-weight:700; margin-left:.35em;}
 .missedHead{font-weight:700;}
 /* high scores, on the victory screen and in the book */
-.scoreLine{margin-top:.5em; font-weight:700;}
+.scoreLine{margin-top:.5em; font-weight:700;}   .echoLine [lang=ja]{color:var(--crimson-deep); font-weight:700;}
 .scores{width:100%; margin:8px 0 14px; border-collapse:collapse; font:700 16px/1.3 var(--font-display); font-variant-numeric:tabular-nums;}
 .scores th, .scores td{padding:5px 8px; text-align:right; white-space:nowrap;}
 .scores th:first-child{text-align:left;}
 .scores thead th{font-size:15px; border-bottom:1.5px solid currentColor;}
 .scores .date{font-weight:400;}
-@media (max-width:800px), (max-height:500px){ .scores th, .scores td{padding:5px 3px;} .scores thead th, .scores .date{font-size:14px;} }
+@media (max-width:800px), (max-height:500px), (max-width:900px) and (orientation:portrait){ .scores th, .scores td{padding:5px 3px;} .scores thead th, .scores .date{font-size:14px;} .scores .year{display:none;} }
 .scores .mine > *{background:#23304f; color:#fff6e4;}
 .missed{list-style:none; display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:12px 16px; margin-top:10px;}
 .missed li{display:flex; align-items:center; gap:12px; line-height:1.3; font-size:16px;}

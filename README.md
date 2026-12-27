@@ -19,7 +19,8 @@ A browser-based 2D turn-based dueling game, inspired by classics like *Internati
 - **The bars:** the enemy's has one segment per hit it takes. From two right answers in a row a flame counts your streak; it burns hotter at 5 and 9, and carries on from run to run.
 - **Progress** (帳) opens your practice book: every level, your high scores, every kanji still to put right, saving, **Reset all progress**, which asks once more before it erases every kanji, the streak and the high scores and returns the climb to N5, and at the very end the sources.
 
-- **High scores:** a run in which all five enemies fall is ranked, on a list of its own for every level you can climb to, ten runs each. Fewest mistakes come first (time running out is one too), then the shortest time. The clock runs only while a question is open, so reading a lesson or pausing costs nothing. The victory screen shows your place, the progress book the whole lists.
+- **Echoes** (残心, *zanshin*, the alertness after the strike): beside some questions a small night-blue slip shows a word and two kanji you got right earlier in this run (beside a question whose answers are kanji, one kanji and two words). Tap the match, or press **←** or **→**, while the question is open: right takes 3 seconds off your time, wrong adds 3, ignoring it costs nothing. There are up to five in a run, from the second enemy on, and never beside a new kanji or one you are putting right. They change nothing but the time, and disappear when the fuse runs short.
+- **High scores:** a run in which all five enemies fall is ranked, on a list of its own for every level you can climb to, ten runs each. Fewest mistakes come first (time running out is one too), then the shortest time. The clock runs only while a question is open, so reading a lesson or pausing costs nothing; echoes take time off or add some. The victory screen shows your place, the progress book the whole lists.
 
 ## How it chooses kanji
 
@@ -67,7 +68,7 @@ You start with 100 vigor and recover +25 between victories.
 
 - `index.html` — the markup. Raise every `?v=` number with every release, all to the same number: the offline copy depends on it.
 - `kanji.js` — the kanji data. Generated, do not edit.
-- `learn.js` — progress, due days, the choice of kanji, question and wrong answers.
+- `learn.js` — progress, due days, the choice of kanji, question and wrong answers, echoes.
 - `title.js` — the five steps, the high scores and the progress book.
 - `duel.css` — the bars, the slip, the answers, the lesson.
 - `screens.css`, `ink.js` — the title, book, enemy, victory and defeat screens; `ink.js` draws their brushed edges.
@@ -80,7 +81,7 @@ You start with 100 vigor and recover +25 between victories.
 - `offline.js`, `sw.js`, `manifest.webmanifest`, `icons/` — offline play and the Home Screen app. The service worker finds its files in `index.html`. The instruments have a number of their own (`BANK` in `music/engine.js`): raise it only when a recording changes. On localhost the worker runs only with `?offline` in the address.
 - `tools/build-kanji.js` — builds `kanji.js` from [Nihongo Explorer](https://github.com/totuemmers-cyber/Nihongo-Explorer)'s data; the short meanings, the choice of readings and the kanji too close in meaning are kept in `tools/kanji/`. Example words and components chosen by hand are in `words.js` and `parts.js` there; `jmdict.json` is written by the build. Expects that project next to this one: `node tools/build-kanji.js`.
 - `test_harness.js`, `tests/` — tests of the rules, the learning logic and the game flow on a simulated clock: `node test_harness.js`, or one part with `node test_harness.js learn`.
-- `tools/browser-check.js`, `tools/checks/` — checks layout on many screen sizes, contrast, clicks, keys, sound and offline play in Chrome or Edge: `node tools/browser-check.js --only=duel` (also `title`, `sound`, `offline`; nothing to install).
+- `tools/browser-check.js`, `tools/checks/` — checks layout on many screen sizes, contrast, clicks, keys, sound and offline play in Chrome or Edge: `node tools/browser-check.js --only=duel` (also `echo`, `title`, `sound`, `offline`; nothing to install).
 - `tools/music-check.js` — reads, measures and draws the songs, or exports them as WAV: `node tools/music-check.js raijin all --out folder --wav`.
 - `tools/listen.html` — open it in a browser to hear every song at every level.
 - `tools/build-samples.js` — builds `music/bank/` from the two sound libraries named under Data. Only needed for new instruments.

@@ -86,24 +86,27 @@ const roadName = (id) => (id === "n5" ? "" : "up to ") + id.toUpperCase();
 function scoreTable(id, top = SCORES_KEPT, mine = null) {
   const table = node("table", "scores"), head = node("thead"), names = node("tr"), body = node("tbody");
   const cell = (tag, scope, text, cls) => { const c = node(tag, cls, text); if (scope) c.setAttribute("scope", scope); return c; };
-  fill(names, cell("th", "col", "Place"), cell("th", "col", "Mistakes"), cell("th", "col", "Time"), cell("th", "col", "Date"));
+  fill(names, cell("th", "col", "Place"), cell("th", "col", "Mistakes"), cell("th", "col", "Time"), cell("th", "col", "Echoes"), cell("th", "col", "Date"));
   fill(head, names);
   Progress.scores[id].forEach((run, i) => {
     if (i >= top && run !== mine) return;
-    const row = node("tr", run === mine ? "mine" : ""), day = new Date(run.at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+    const row = node("tr", run === mine ? "mine" : ""), at = new Date(run.at), date = cell("td", "", at.toLocaleDateString("en-GB", { day: "numeric", month: "short" }), "date");
+    date.appendChild(node("span", "year", " " + at.getFullYear()));        // narrow screens leave it out
     if (run === mine) row.setAttribute("aria-current", "true");
-    fill(row, cell("th", "row", String(i + 1)), cell("td", "", String(run.miss)), cell("td", "", clockText(run.ms)), cell("td", "", day, "date"));
+    fill(row, cell("th", "row", String(i + 1)), cell("td", "", String(run.miss)), cell("td", "", clockText(run.ms)), cell("td", "", run.of ? `${run.cut}/${run.of}` : "–"), date);
     body.appendChild(row);
   });
   fill(table, head, body);
   return table;
 }
-/* for the victory screen: what a finished run was worth */
-function scoreNodes(id, { run, place }) {
+/* for the victory screen: what a finished run was worth; change: the seconds its echoes took off or added */
+function scoreNodes(id, { run, place }, change = 0) {
   const result = `${mistakes(run.miss)} in ${clockText(run.ms)}`, nth = ["", "", "2nd", "3rd"][place] || place + "th";
   const text = !place ? `${result[0].toUpperCase() + result.slice(1)}: not among your ${SCORES_KEPT} best runs ${roadName(id)}.`
     : place === 1 ? `New high score ${roadName(id)}: ${result}!` : `${nth} place ${roadName(id)}: ${result}.`;
-  return [node("p", "scoreLine", text), scoreTable(id, 3, run)];
+  const echoes = node("p", "echoLine");
+  fill(echoes, ja("残心"), en(` ${run.cut} of ${run.of} echoes${change ? `, ${change < 0 ? "−" : "+"}${Math.abs(change)} s` : ""}`));
+  return [node("p", "scoreLine", text), ...(run.of ? [echoes] : []), scoreTable(id, 3, run)];
 }
 
 /* ---------------- Progress book ---------------- */
@@ -158,7 +161,7 @@ const Book = {
     const draw = (id) => {
       buttons.forEach((b) => b.setAttribute("aria-pressed", String(b.level === id)));
       const name = roadName(id);
-      line.textContent = `Runs ${name}. Fewest mistakes first, then the shortest time; the clock runs only while a question is open.`;
+      line.textContent = `Runs ${name}. Fewest mistakes first, then the shortest time; the clock runs only while a question is open, and echoes change it.`;
       fill(place, scoreTable(id));
     };
     const buttons = levels.map((id) => {

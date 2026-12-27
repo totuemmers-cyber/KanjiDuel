@@ -65,7 +65,7 @@ function updatePetals(dt) {
 let shake = 0;
 
 /* ---------------- Game state ---------------- */
-const BEST_KEY = "kanjiDuelBest", STREAK_KEY = "kanjiDuelStreak", FOES_KEY = "kanjiDuelFoes", MUTE_KEY = "kanjiDuelMuted";
+const BEST_KEY = "kanjiDuelBest", STREAK_KEY = "kanjiDuelStreak", FOES_KEY = "kanjiDuelFoes", MUTE_KEY = "kanjiDuelMuted", ECHO_KEY = "kanjiDuelEcho";
 const stored = (key) => Math.max(0, parseInt(Store.get(key) || "0", 10) || 0);
 const G = {
   scene: "title",        // title | intro | duel | waiting (paused in a question) | resolving | lesson | gameover | victory
@@ -82,6 +82,8 @@ const G = {
   get best() { return Progress.best; }, set best(n) { Progress.best = n; },              // the record
   asked: 0, right: 0,
   time: 0,               // seconds of this run with a question open: breaks and lessons cost nothing
+  echo: null,            // the echo beside this question, see Echoes in learn.js
+  echoTold: false,       // the player has read what an echo is
   longest: 0,            // the longest streak reached in this run
   missed: new Map(),     // kanji missed in this run, in order
   missedWords: new Map(),         // and the word, where its reading was missed
@@ -113,6 +115,7 @@ const ASKS = {
   reading: { seal: "読", label: "READING?", extra: 2 },
   kanji: { seal: "字", label: "KANJI?", extra: 1 },
 };
+const HURRY = 0.25;      // the last share of the fuse: it glows red, and an echo makes room
 const LATE_TAP = 300;    // ms a finger already on an answer may take to lift after time ran out
 
 const player = new Fighter("L");
@@ -126,8 +129,8 @@ const D = {
   app: byId("app"), title: byId("titleScreen"), startBtn: byId("startBtn"),
   msg: byId("msgScreen"), msgStamp: byId("msgStamp"), msgTitle: byId("msgTitle"), msgSub: byId("msgSub"),
   msgBody: byId("msgBody"), msgBtn: byId("msgBtn"), homeBtn: byId("homeBtn"),
-  waitBtn: byId("waitBtn"), waitScreen: byId("waitScreen"), resumeBtn: byId("resumeBtn"), leaveBtn: byId("leaveBtn"),
-  quiz: byId("quiz"), ask: byId("ask"), askCopy: byId("askCopy"), kanjiChar: byId("kanjiChar"), reading: byId("reading"), answers: byId("answers"),
+  waitBtn: byId("waitBtn"), waitScreen: byId("waitScreen"), waitTitle: byId("waitTitle"), waitText: byId("waitText"), resumeBtn: byId("resumeBtn"), leaveBtn: byId("leaveBtn"),
+  quiz: byId("quiz"), echo: byId("echo"), ask: byId("ask"), askCopy: byId("askCopy"), kanjiChar: byId("kanjiChar"), reading: byId("reading"), answers: byId("answers"),
   lessonKanji: byId("lessonKanji"), lessonMeaning: byId("lessonMeaning"), lessonReadings: byId("lessonReadings"),
   lessonWords: byId("lessonWords"), lessonPicked: byId("lessonPicked"), lessonBtn: byId("lessonBtn"),
   pauseBtn: byId("pauseBtn"), pauseFuse: byId("pauseFuse"), holdBtn: byId("holdBtn"), holdFuse: byId("holdFuse"), holdText: byId("holdText"),
@@ -316,6 +319,7 @@ function startGame() {
   G.playerHp = G.playerMaxHp;
   G.asked = 0; G.right = 0; G.time = 0; G.longest = 0;
   G.missed = new Map(); G.missedWords = new Map(); G.mended = new Set();
+  Echoes.startRun();
   G.road = Roads.current;
   G.before = { met: Progress.met(upTo(G.road)), known: Progress.known(upTo(G.road)), best: G.best };
   Picker.startRun(upTo(G.road));
@@ -400,6 +404,7 @@ function beginEnemy(i) {
   G.enemyMaxHits = cfg.hits;
   G.enemyHits = cfg.hits;
   setEnemy(i);
+  Echoes.meet(i);
   Music.level(i);                   // the music escalates with each enemy
   showEnemyHud(i);
   updateHpBars();
@@ -431,6 +436,7 @@ function startRound() {
     b.addEventListener("click", () => onAnswer(option));
     return b;
   }));
+  showEcho(Echoes.next(q, options, G.enemyHits));
   D.quiz.classList.remove("hidden", "teaching", "done", "won", "hurry", "held");
   replay(D.quiz, "thrown");
   sayQuestion();
@@ -441,13 +447,53 @@ function startRound() {
   G.timerActive = true;
   player.trigger("idle");
   enemy.trigger("idle");
+  if (G.echo && !G.echoTold) { G.echoTold = true; Store.set(ECHO_KEY, "1"); hold(); showBreak("echo"); }     // once: what is this?
+}
+
+/* ---- an echo: a small slip beside the question, see Echoes in learn.js ---- */
+function showEcho(echo) {
+  G.echo = echo;
+  D.quiz.classList.toggle("echoing", !!echo);
+  D.echo.className = echo ? "" : "gone";
+  if (!echo) { fill(D.echo); return; }
+  fill(D.echo, node("div", "echoWord", echo.text, echo.lang), ...echo.options.map((option, i) => {
+    const b = node("button", "echoBtn");
+    b.type = "button"; b.tabIndex = -1; b.option = option;
+    fill(b, node("span", "key", "←→"[i]), node("span", "echoText", option.text, option.lang));
+    b.addEventListener("click", () => onEcho(option));
+    return b;
+  }));
+}
+/* It changes the time and nothing else; the question stays open, and its clock runs on. */
+function onEcho(option) {
+  const echo = G.echo;
+  if (G.scene !== "duel" || !echo || echo.done || !ready() || G.timeLeft <= G.timeMax * HURRY) return;
+  echo.done = true;
+  if (option.right) Echoes.cut++; else Echoes.wrong++;
+  Audio0.echo(option.right);
+  const [word, ...buttons] = D.echo.children;
+  buttons.forEach((b) => { b.disabled = true; b.classList.add(b.option.right ? "correct" : b.option === option ? "wrong" : "other"); });
+  word.lang = "en";
+  fill(word, ja("残心 ", "zanshin"), en(`${option.right ? "−" : "+"}${ECHO_SECONDS} s`));
+  D.echo.className = option.right ? "told good" : "told bad";
 }
 
 /* ---- a break in the middle of a question: slip and answers are blank, so it gives no time to think ---- */
+const BREAKS = {
+  pause: ["小休止", "PAUSED", "The kanji is covered and the fuse stands still. If you leave, what you learned is kept."],
+  echo: ["残心", "ECHO", `Kanji you got right in this run come back as echoes. Tap the match while the question is open: right takes ${ECHO_SECONDS} seconds off your time, wrong adds ${ECHO_SECONDS}. Ignoring an echo costs nothing.`],
+};
+function showBreak(kind) {
+  const [jaText, enText, text] = BREAKS[kind];
+  fill(D.waitTitle, ja(jaText), en(" · " + enText));
+  D.waitText.textContent = text;
+  D.waitScreen.setAttribute("aria-label", enText === "ECHO" ? "Echo" : "Paused");
+}
 function hold() {
   if (G.scene !== "duel") return;
   G.timerActive = false;
   enter("waiting");
+  showBreak("pause");
   D.quiz.classList.add("held");
   D.waitScreen.classList.remove("hidden");
   D.resumeBtn.focus({ preventScroll: true });
@@ -485,6 +531,7 @@ function onAnswer(picked) {
   G.asked++;
   const was = Progress.status(target.k);
   Progress.record(target.k, correct, G.question.kind);
+  Echoes.answered(target.k, correct);
   if (correct && was === "missed") G.mended.add(target.k);
   if (correct) resolveCorrect(target, was === "new");
   else resolveWrong(target, picked);
@@ -500,7 +547,7 @@ function setStreak(n) {
 }
 
 /* for the reset in the progress book */
-function forgetStreak() { G.best = G.streak = 0; Store.set(BEST_KEY, "0"); Store.set(STREAK_KEY, "0"); }
+function forgetStreak() { G.best = G.streak = 0; Store.set(BEST_KEY, "0"); Store.set(STREAK_KEY, "0"); G.echoTold = false; Store.set(ECHO_KEY, ""); }
 
 /* The strip after a right answer: first what was asked, then the rest about the kanji. */
 function stripNodes(target) {
@@ -678,11 +725,11 @@ function victory() {
   enter("victory");
   player.trigger("win");
   Audio0.win(); Music.stop(4);
-  const score = Progress.addScore(G.road, G.asked - G.right, G.time);      // only a finished run counts
+  const score = Progress.addScore(G.road, G.asked - G.right, Math.max(0, G.time + Echoes.change), Echoes);      // only a finished run counts
   showMessage({ kind: "victory", stamp: "勝利", title: "天下無双", sub: "VICTORY · UNRIVALLED", button: ["再", "DUEL AGAIN"],
     body: runSummary(node("p", "", G.road === "n5"
       ? `All five have fallen. The first step is yours, samurai — with ${G.playerHp} vigor left.`
-      : `From N5 to ${G.road.toUpperCase()}, all five have fallen. The ascent is yours, samurai — with ${G.playerHp} vigor left.`), ...scoreNodes(G.road, score)) });
+      : `From N5 to ${G.road.toUpperCase()}, all five have fallen. The ascent is yours, samurai — with ${G.playerHp} vigor left.`), ...scoreNodes(G.road, score, Echoes.change)) });
 }
 
 function gameOver() {
@@ -710,6 +757,22 @@ D.waitBtn.addEventListener("click", () => { if (ready()) hold(); });
 D.resumeBtn.addEventListener("click", resume);
 D.leaveBtn.addEventListener("click", () => { if (G.scene === "waiting" && ready()) toTitle(); });
 D.answers.addEventListener("pointerdown", () => { G.pressedAt = performance.now(); });
+/* Two hands: a browser sends no click while a second finger is down, so then the lifted finger itself counts.
+   A click that comes all the same finds the question answered. An echo counts as soon as it is touched: the
+   finger on the answer may lift first, and that ends the question. */
+const fingers = new Map(); let together = false;
+D.app.addEventListener("pointerdown", (e) => {
+  if (e.isPrimary) { fingers.clear(); together = false; }        // the first finger: nothing older can still be down
+  const on = (what) => (e.target && e.target.closest ? e.target.closest(what) : null), echo = on(".echoBtn");
+  fingers.set(e.pointerId, on(".answer"));
+  if (fingers.size > 1) together = true;
+  if (echo) onEcho(echo.option);
+});
+D.app.addEventListener("pointerup", (e) => {
+  const b = fingers.get(e.pointerId); fingers.delete(e.pointerId);
+  if (b && together) onAnswer(b.option);
+});
+D.app.addEventListener("pointercancel", (e) => { fingers.delete(e.pointerId); });
 /* After a right answer, and in a paused lesson, a tap anywhere goes on; while the fuse of a lesson burns
    only Continue does, as a tap may have meant Pause. */
 D.app.addEventListener("click", (e) => {
@@ -734,7 +797,7 @@ D.muteBtn.addEventListener("click", (e) => {
   showMuted();
 });
 
-/* 1–3 answer; P pauses, also in a question; Enter or Space goes on */
+/* 1–3 answer; ← and → answer an echo; P pauses, also in a question; Enter or Space goes on */
 document.addEventListener("keydown", (e) => {
   const go = e.key === "Enter" || e.key === " ", onButton = !!e.target && e.target.tagName === "BUTTON";
   if (e.repeat && go && onButton) e.preventDefault();       // a held key would press every button that comes up
@@ -742,6 +805,8 @@ document.addEventListener("keydown", (e) => {
   if (G.scene === "duel" && /^[1-3]$/.test(e.key)) {
     const b = D.answers.children[Number(e.key) - 1];
     if (b) onAnswer(b.option);
+  } else if (G.scene === "duel" && G.echo && /^Arrow(Left|Right)$/.test(e.key)) {
+    onEcho(G.echo.options[e.key === "ArrowLeft" ? 0 : 1]);
   } else if (G.scene === "waiting" && /^(p|Escape)$/i.test(e.key)) {
     resume();
   } else if (/^p$/i.test(e.key)) {
@@ -787,8 +852,8 @@ function step(dt) {
     const frac = clamp(G.timeLeft / G.timeMax, 0, 1);
     D.timerArc.style.strokeDashoffset = RING_C * (1 - frac);
     D.timerSpark.style.strokeDashoffset = -RING_C * frac;
-    D.timerArc.style.stroke = frac > 0.5 ? "#ffd27a" : frac > 0.25 ? "#ff9a3d" : "#ff4a2e";
-    D.quiz.classList.toggle("hurry", frac <= 0.25);
+    D.timerArc.style.stroke = frac > 0.5 ? "#ffd27a" : frac > HURRY ? "#ff9a3d" : "#ff4a2e";
+    D.quiz.classList.toggle("hurry", frac <= HURRY);
     // a finger that came down in time still counts when it lifts
     if (G.timeLeft <= 0 && performance.now() - G.pressedAt > LATE_TAP) timeout();
   }
@@ -827,7 +892,7 @@ function draw(t) {
 
 /* ---------------- Boot ---------------- */
 Progress.load();
-G.best = Math.max(G.best, stored(BEST_KEY)); G.streak = stored(STREAK_KEY);
+G.best = Math.max(G.best, stored(BEST_KEY)); G.streak = stored(STREAK_KEY); G.echoTold = Store.get(ECHO_KEY) === "1";
 Store.set(FOES_KEY, Store.get(FOES_KEY) || "");     // changes nothing, but shows at once whether this browser keeps anything
 Audio0.muted = Store.get(MUTE_KEY) === "1";
 Music.mute(Audio0.muted);

@@ -60,7 +60,7 @@ module.exports = ({ open, check, sleep, jobs, sizes }) => {
     await look("book with everything open", book);
     await p.eval("Book.hide()"); await calm();
     for (const n of [0, 8, 20]) for (const end of ["gameOver", "victory"]) {
-      await p.eval(`startGame(); KANJI.slice(700, ${700 + n}).forEach((x) => G.missed.set(x.k, x)); G.asked = 38; G.right = 19; G.time = 754.36; G.before = { met: 2700, known: 2700 }; ${end}(); ''`); await calm();
+      await p.eval(`startGame(); KANJI.slice(700, ${700 + n}).forEach((x) => G.missed.set(x.k, x)); G.asked = 38; G.right = 19; G.time = 754.36; Echoes.of = 5; Echoes.cut = 4; G.before = { met: 2700, known: 2700 }; ${end}(); ''`); await calm();
       await look(`${end} with ${n}`, "pageProblems('#msgScreen', '#msgBody', ['#msgBtn', '#homeBtn'])");
       if (n) await p.shot(`${name}-${end === "victory" ? "victory" : "defeat"}-${n}`);
     }

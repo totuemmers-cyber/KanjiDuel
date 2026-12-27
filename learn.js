@@ -31,7 +31,8 @@ const REST = [0, 1, 3, 7, 16, 35, 90];                                          
 const ASKED = ["meaning", "meaning", "reading", "kanji", "reading", "kanji", "meaning"];  // what is asked at each level
 const LEVEL_IDS = ["n5", "n4", "n3", "n2", "n1"];
 const SAVE_VERSION = 2;
-/* High scores: the best finished runs up to each level, { miss: mistakes, ms: time with a question open, at: when }.
+/* High scores: the best finished runs up to each level, { miss: mistakes, ms: time with a question open and what
+   echoes changed about it, at: when, cut: echoes hit, of: echoes met }; the last two only where there were echoes.
    Fewer mistakes win, then less time, then who was there first. */
 const SCORES_KEPT = 10;
 const noScores = () => Object.fromEntries(LEVEL_IDS.map((id) => [id, []]));
@@ -86,10 +87,10 @@ const Progress = {
     list.push(run); list.sort(betterRun); list.splice(SCORES_KEPT);
     return list.indexOf(run) + 1;
   },
-  /* a finished run -> { run, place } */
-  addScore(id, miss, seconds) {
+  /* a finished run -> { run, place }; echoes: { cut, of } */
+  addScore(id, miss, seconds, echoes) {
     this.sync();
-    const run = { miss, ms: Math.round(seconds * 1000), at: Clock.now() }, place = this.rank(id, run);
+    const run = { miss, ms: Math.round(seconds * 1000), at: Clock.now(), ...(echoes && echoes.of ? { cut: echoes.cut, of: echoes.of } : {}) }, place = this.rank(id, run);
     this.save();
     return { run, place };
   },
@@ -182,8 +183,8 @@ function readSave(text) {
   }
   if (entries.length && !Object.keys(kanji).length) return null;      // something else with a list of kanji
   if (!(saved.v >= 2)) giveDays(Object.values(kanji));
-  const scores = noScores(), fine = (r) => !!r && [r.miss, r.ms, r.at].every((n) => Number.isInteger(n) && n >= 0);
-  for (const id of LEVEL_IDS) { const list = saved.scores && saved.scores[id]; if (Array.isArray(list)) scores[id] = list.filter(fine).map(({ miss, ms, at }) => ({ miss, ms, at })); }
+  const scores = noScores(), count = (n) => Number.isInteger(n) && n >= 0, fine = (r) => !!r && [r.miss, r.ms, r.at].every(count);
+  for (const id of LEVEL_IDS) { const list = saved.scores && saved.scores[id]; if (Array.isArray(list)) scores[id] = list.filter(fine).map(({ miss, ms, at, cut, of }) => ({ miss, ms, at, ...(of && [cut, of].every(count) ? { cut, of } : {}) })); }
   return { count: whole(saved.count), best: whole(saved.best), reset: whole(saved.reset), scores, kanji };
 }
 /* A save from before there were days. What was missed last or not seen for longest comes first,
@@ -374,4 +375,51 @@ function wrongReadings(x, [word, reading]) {
     .map((c) => [points(c), c]).sort((a, b) => b[0] - a[0]).map(([, c]) => c), also = mayBeRead(word);
   const one = best.find(([, w]) => !also.test(plain(w[1])));
   return [one, best.find(([, w]) => w[1] !== one[1][1] && !also.test(plain(w[1])))];
+}
+
+/* ---------------- Echoes ---------------- */
+/* Zanshin, the alertness after the strike: kanji answered right earlier in this run come back beside a question.
+   They only change the time of the run: nothing here touches what the player is known to know. */
+const ECHO_SECONDS = 3;              // off the time for a right one, on top of it for a wrong one: blind tapping gains nothing
+const ECHOES_OF = [0, 1, 1, 1, 2];   // how many each of the five enemies brings: the same in every run, as runs are compared
+const ECHO_AFTER = 3;                // a kanji comes back after so many questions at the earliest
+const ECHO_LETTERS = 12;             // longer meanings do not fit on the small slip
+const echoWord = (x) => glosses.get(x)[0];
+
+const Echoes = {
+  owed: 0, of: 0, cut: 0, wrong: 0,  // still to come, met, hit, answered wrong
+  struck: new Set(),                 // kanji answered right in this run
+  used: new Set(),                   // those that have come back already
+  startRun() { this.owed = this.of = this.cut = this.wrong = 0; this.struck = new Set(); this.used = new Set(); },
+  meet(place) { this.owed += ECHOES_OF[place]; },
+  answered(k, right) { if (right) this.struck.add(k); else this.struck.delete(k); },
+  /* what the echoes did to the time of the run, in seconds */
+  get change() { return ECHO_SECONDS * (this.wrong - this.cut); },
+  /* The echo beside this question, or null. New kanji and those to be put right have the player's whole attention;
+     an echo that finds no question waits for a later one. hitsLeft: how many the enemy still takes, so that echoes
+     do not always come with its first question, but early enough to find one: simulated learners meet all five in
+     about nine of ten runs. */
+  next(q, options, hitsLeft) {
+    if (!this.owed || !["learning", "known"].includes(Progress.status(q.x.k)) || Math.random() * (hitsLeft - 2) >= this.owed) return null;
+    const pair = this.pair(q, options); if (!pair) return null;
+    this.owed--; this.of++; this.used.add(pair[0].k);
+    return makeEcho(q.kind, ...pair);
+  },
+  /* the kanji that comes back and the one beside it: nothing that stands in the question or could help with it */
+  pair(q, options) {
+    const now = Picker.turn - 1, there = new Set(options.flatMap((o) => [o.x.k, ...(o.word ? inWord(o.word[0]) : [])]));
+    const free = shuffle([...this.struck].filter((k) => now - Picker.asked.get(k) >= ECHO_AFTER && !there.has(k)).map((k) => kanjiOf.get(k))
+      .filter((x) => echoWord(x).length <= ECHO_LETTERS && !options.some((o) => sameMeaning(o.x, x))));
+    for (const x of [...free.filter((x) => !this.used.has(x.k)), ...free.filter((x) => this.used.has(x.k))]) {
+      const other = free.find((y) => y !== x && !sameMeaning(x, y));
+      if (other) return [x, other];
+    }
+    return null;
+  },
+};
+/* -> { x, text, lang, options: two of { x, text, lang, right } }. A word and two kanji; beside a question whose answers
+   are kanji a kanji and two words, so that the two never look alike. */
+function makeEcho(kind, x, other) {
+  const word = (y) => ({ text: echoWord(y), lang: "en" }), sign = (y) => ({ text: y.k, lang: "ja" }), [ask, answer] = kind === "kanji" ? [sign, word] : [word, sign];
+  return { x, ...ask(x), options: shuffle([x, other].map((y) => ({ x: y, ...answer(y), right: y === x }))), done: false };
 }

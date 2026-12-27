@@ -3,7 +3,7 @@
 
      node tools/browser-check.js [folder for screenshots] [--only=duel]
 
-   The checks themselves are in tools/checks/: duel, title, sound, offline.
+   The checks themselves are in tools/checks/: duel, echo, title, sound, offline.
    Set CHROME to the browser's path if it is not found. */
 "use strict";
 const { spawn, spawnSync } = require("child_process");
@@ -86,6 +86,11 @@ async function main() {
       click: async (s) => {
         const b = await p.eval(`box(${JSON.stringify(s)})`);
         for (const type of ["mousePressed", "mouseReleased"]) await c("Input.dispatchMouseEvent", { type, x: (b.l + b.r) / 2, y: (b.t + b.b) / 2, button: "left", clickCount: 1 });
+      },
+      /* fingers: { number: selector }, all that are down now; [] lifts them */
+      touch: async (type, fingers) => {
+        const points = []; for (const [id, s] of Object.entries(fingers)) { const b = await p.eval(`box(${JSON.stringify(s)})`); points.push({ id: Number(id), x: (b.l + b.r) / 2, y: (b.t + b.b) / 2 }); }
+        await c("Input.dispatchTouchEvent", { type, touchPoints: points });
       },
       key: async (key, code, vk) => {
         await c("Input.dispatchKeyEvent", { type: "keyDown", key, code, windowsVirtualKeyCode: vk, text: key === "Enter" ? "\r" : key.length > 1 ? undefined : key });

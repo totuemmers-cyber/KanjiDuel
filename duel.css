@@ -259,6 +259,37 @@ button:focus-visible{outline:4px solid #fff; outline-offset:3px;}
 /* a break in the middle of a question: nothing left to read */
 #quiz.held .ask, #quiz.held .slipChar, #quiz.held .answer{visibility:hidden;}
 
+/* An echo: a pale shade above the slip, night blue so that it is never taken for the question. A word and two kanji,
+   or a kanji and two words. In narrow windows it lies between the slip and the answers, see below. */
+#echo{
+  --shade:#dfe9f5; --echo-gap:clamp(6px,calc(var(--vh,1vh)*2),20px);
+  position:absolute; left:50%; bottom:calc(100% + var(--echo-gap)); translate:-50% 0; z-index:3; width:max-content; display:grid; grid-template-columns:1fr 1fr; gap:6px 14px;
+  padding:7px 16px 9px; background:rgba(22,28,52,.94); box-shadow:0 0 0 1.5px #8fb4dc, 0 0 22px 2px rgba(143,180,220,.5); border-radius:3px; white-space:nowrap;
+}
+#echo.gone{display:none;}
+.echoWord{
+  grid-column:1 / -1; display:flex; align-items:center; justify-content:center; min-height:1.3em; color:var(--shade);
+  font:700 clamp(18px,calc(var(--vh,1vh)*2.9),26px)/1.2 var(--font-display); letter-spacing:.03em;
+}
+.echoWord[lang=ja]{font:700 clamp(25px,calc(var(--vh,1vh)*4.4),40px)/1.1 var(--font-ja);}
+.echoWord [lang=ja]{font-family:var(--font-ja); margin-right:.3em;}
+.echoBtn{
+  position:relative; min-width:clamp(62px,calc(var(--vh,1vh)*9),84px); min-height:clamp(46px,calc(var(--vh,1vh)*6.6),60px); padding:2px 12px; border:0; border-radius:3px; cursor:pointer; pointer-events:auto;
+  transform:skewX(-9deg); background:linear-gradient(180deg,#eef4fb,#c5d5e8); color:#141a33; font-family:inherit; font-weight:700; line-height:1; letter-spacing:.01em;
+}
+.echoBtn > span{display:inline-block; transform:skewX(9deg);}
+.echoText[lang=ja]{font-size:clamp(28px,calc(var(--vh,1vh)*4.6),42px);}
+.echoText[lang=en]{font:700 clamp(17px,calc(var(--vh,1vh)*2.5),22px)/1.1 var(--font-display);}
+.echoBtn .key{display:none;}
+.echoBtn:active{translate:0 3px;}
+.echoBtn.correct{background:#14694a; color:#fffaf0;}   .echoBtn.wrong{background:#a02a1d; color:#fffaf0;}   .echoBtn.other{background:#8d9bb0;}
+#echo.good .echoWord{color:#8ff0b4;}   #echo.bad .echoWord{color:#ffb0a5;}
+#echo.told{pointer-events:none; animation:echoOut 1.5s ease-in forwards;}
+@keyframes echoOut{0%,70%{opacity:1;}100%{opacity:0;}}
+/* answered, covered, or little time left: the question alone matters */
+#quiz.done #echo, #quiz.held #echo, #quiz.hurry #echo:not(.told){visibility:hidden; opacity:0; pointer-events:none;}
+#quiz:not(.done) .strip{pointer-events:none;}      /* still empty; an echo may lie under it */
+
 /* answers: lacquer slabs, cut on the slant; a press pushes them into the floor */
 .answers{display:flex; gap:2.2vw; flex-wrap:wrap; justify-content:center; width:100%; padding:0 8px;}
 .answer{
@@ -306,6 +337,8 @@ button:focus-visible{outline:4px solid #fff; outline-offset:3px;}
 @media (hover:hover) and (pointer:fine){
   .answer .key{display:block; position:absolute; left:10px; top:5px; font-size:13px; line-height:1; color:#e0b35c;}
   .answer.correct .key{color:var(--q-jade);}
+  .echoBtn .key{display:block; position:absolute; left:5px; top:4px; font:700 13px/1 var(--font-display); color:#3d5a86;}
+  .echoBtn:disabled .key{visibility:hidden;}
 }
 
 /* after a right answer: readings, meaning, a word, on a strip of the same paper */
@@ -476,6 +509,8 @@ button:focus-visible{outline:4px solid #fff; outline-offset:3px;}
   #quiz{--up:calc(-1*max(var(--cw)*1.16,min(var(--cw)*2,var(--vh,1vh)*100 - 560px)));}
   #quiz.done #kanjiCard{translate:0 var(--up);}
 }
+/* and where it hangs just below the bars, an echo hangs from it */
+@media (min-width:680px) and (max-height:1000px) and (orientation:portrait){ #echo{bottom:auto; top:calc(100% + var(--echo-gap));} }
 /* The lesson in two columns: words, choice and buttons below the kanji. Phones follow below with smaller type. */
 @media (max-width:900px) and (orientation:portrait){
   #quiz.teaching #lesson{grid-template-columns:auto 1fr;}
@@ -500,6 +535,9 @@ button:focus-visible{outline:4px solid #fff; outline-offset:3px;}
   .answer{min-height:46px; padding:calc(var(--vh,1vh)*1.2) 10px; font-size:19px;}
   .answer.long{font-size:16px;}
   .mark{width:34px; height:34px; top:-14px;}
+  #echo{--echo-gap:5px; gap:2px 12px; padding:3px 13px 6px;}
+  .echoWord{font-size:16px; min-height:21px;}   .echoWord[lang=ja]{font-size:21px;}
+  .echoBtn{min-height:44px;}   .echoText[lang=ja]{font-size:27px;}   .echoText[lang=en]{font-size:16px;}
 }
 
 @media (max-height:500px) and (orientation:landscape){
@@ -536,6 +574,12 @@ button:focus-visible{outline:4px solid #fff; outline-offset:3px;}
   #quiz.won:not([data-kind=meaning]) #kanjiCard{translate:calc(var(--cw)*-.5) 0; scale:.7;}
   #kanjiCard{transition:scale .15s ease-out, translate .15s ease-out;}
   #pauseBtn{left:calc(50% + var(--cw)*.54); bottom:calc(100% + calc(var(--vh,1vh)*1.5) + var(--cw)*.46); font-size:17px; padding-left:14px; padding-right:14px;}
+  /* the fighters stand above the slip here: an echo lies below it, in one line, clear of the first answer */
+  #quiz.echoing:not(.done){--cw:min(calc(var(--vh,1vh)*18.6),156px);}      /* the room comes from the slip, not from the fighters */
+  #quiz.echoing:not(.done) .strip{min-height:58px;}
+  #echo{bottom:auto; top:calc(100% + calc(var(--vh,1vh)*1.5) + 6px); display:flex; align-items:center; gap:12px; padding:1px 12px;}
+  .echoWord{font-size:18px; min-width:2.2em;}   .echoWord[lang=ja]{font-size:28px; min-width:1.4em;}   .echoWord .zanshin{display:none;}
+  .echoBtn{min-width:58px; min-height:44px; padding:2px 10px;}   .echoText[lang=ja]{font-size:28px;}   .echoText[lang=en]{font-size:16px;}
   .btn{letter-spacing:.16em;}
   #lessonMeaning{font-size:24px;} #lessonReadings{font-size:19px;} #lessonWords, #lessonPicked{font-size:16px;}
 }
@@ -551,6 +595,7 @@ button:focus-visible{outline:4px solid #fff; outline-offset:3px;}
   #lessonMeaning{font-size:18px;} #lessonReadings{font-size:15px;} #lessonWords, #lessonPicked{font-size:14px;} .lessonBtns .btn, .lessonBtns .pause{min-height:44px; padding-top:4px; padding-bottom:6px;}
 }
 @media (max-width:359px) and (orientation:portrait){
+  #echo{gap:8px; padding:1px 7px;}   .echoBtn{padding:2px 6px;}   .echoText[lang=en]{font-size:14px;}
   .lessonBtns{gap:12px;} #lessonBtn, .lessonBtns .pause{padding-left:9px; padding-right:9px; letter-spacing:.04em;}
 }
 
@@ -559,6 +604,7 @@ button:focus-visible{outline:4px solid #fff; outline-offset:3px;}
   #quiz *, #quiz *::before, #quiz *::after{animation-duration:.01s!important; animation-delay:0s!important;}
   #quiz.done #kanjiCard{translate:0 var(--up); transition:none;}
   #quiz.thrown #kanjiCard, #quiz.thrown .wake, #quiz.thrown .answer, #quiz.won .cut, #waitScreen > svg, .waitBox{animation:none;}
+  #quiz #echo.told{animation:none;}
   #flash.show{animation:popCalm 1s linear forwards;}
   @keyframes popCalm{0%,80%{opacity:1; transform:translate(-50%,-50%);}100%{opacity:0; transform:translate(-50%,-50%);}}
 }
