@@ -124,25 +124,44 @@ const Music = (() => {
     while (i < n && Math.abs(x[i]) < peak * 0.03) i++;
     return Math.max(0, i / buffer.sampleRate - 0.002);
   }
+  const coming = {};                                            // name -> promise of its file: a song and an effect may want the same one
   function script(name) {
     if (SoundBank[name]) return Promise.resolve();
-    return new Promise((res, rej) => {
+    if (coming[name]) return coming[name];
+    const over = () => { delete coming[name]; }, mine = coming[name] = new Promise((res, rej) => {
       const s = document.createElement("script");
       s.src = fileOf(name); s.onload = () => { s.remove(); res(); }; s.onerror = () => { s.remove(); rej(new Error("no " + name)); };
       document.head.appendChild(s);
     });
+    mine.then(over, over);
+    return mine;
   }
+  const opened = ({ m, v, k }, buffer) => ({ m, v, k, buffer, from: attack(buffer) });
   function load(name) {
     if (loading[name]) return loading[name];
     const mine = loading[name] = script(name)
       .then(() => Promise.all(SoundBank[name].notes.map((n) => decode(n.d))))
       .then((buffers) => {
         if (loading[name] !== mine) return;                     // let go in the meantime
-        sounds[name] = buffers.map((buffer, i) => { const n = SoundBank[name].notes[i]; return { m: n.m, v: n.v, k: n.k, buffer, from: attack(buffer) }; });
+        sounds[name] = buffers.map((buffer, i) => opened(SoundBank[name].notes[i], buffer));
         SoundBank[name].notes.forEach((n) => { delete n.d; });  // the packed recording is no longer needed
       })
       .catch(() => { if (loading[name] === mine) delete loading[name]; });      // the song plays without it; prepare() tries again
     return mine;
+  }
+  /* The recordings the sound effects are made of (EFFECTS in sound.js): only the notes they use, kept from song to song. */
+  const effects = {}, clips = {}, cutting = {};                 // name -> numbers of its notes; name -> number -> decoded note; name -> promise
+  function clip(name) {
+    const missing = () => effects[name].filter((i) => !clips[name][i]);
+    if (!missing().length) return null;
+    const cut = async () => {
+      await (loading[name] || script(name));                    // a song may be loading all of it
+      if (!sounds[name]) await script(name);                    // and may have let go of it again
+      const mine = missing(), from = sounds[name], packed = !from && SoundBank[name].notes;
+      const notes = await Promise.all(mine.map(async (i) => (from ? from[i] || from[0] : opened(packed[i] || packed[0], await decode((packed[i] || packed[0]).d)))));
+      mine.forEach((i, k) => { clips[name][i] = notes[k]; });
+    }, over = () => { delete cutting[name]; };                  // without it the effect is made another way; prepare() tries again
+    return cutting[name] || (cutting[name] = cut().then(over, over));
   }
   /* Everything a song needs, the first levels first; what failed before is tried again. Sounds of the song before are let go.
      next: the song that will follow; of that one only the first level is loaded, after everything else. */
@@ -152,8 +171,12 @@ const Music = (() => {
     id = SONGS[id] ? id : Object.keys(SONGS)[0];
     if (!id) return id;
     wanted = id; after = SONGS[next] ? next : null;
+    Object.keys(effects).forEach(clip);
     const soon = after ? instruments(after, 0) : [], all = [...ofSong(id), ...soon];
-    for (const name of Object.keys({ ...loading, ...SoundBank })) if (!all.includes(name)) { delete loading[name]; delete sounds[name]; delete SoundBank[name]; }
+    for (const name of Object.keys({ ...loading, ...SoundBank })) if (!all.includes(name)) {
+      if (loading[name] || !effects[name]) delete SoundBank[name];      // what only an effect has asked for is still packed: a later song needs no second download
+      delete loading[name]; delete sounds[name];
+    }
     let before = Promise.resolve();
     for (let l = 0; l < 5; l++) before = ready[l] = before.then(() => (wanted === id ? Promise.all(instruments(id, l).map(load)) : null));
     ready.next = before.then(() => (wanted === id && after === (next || null) ? Promise.all(soon.map(load)) : null));
@@ -251,6 +274,9 @@ const Music = (() => {
   /* ---------------- The running song ---------------- */
   const LOUD = 0.8, AHEAD = 0.35;
   let ac = null, now = null, muted = false, timer = null, level = 0;      // now: { id, desk, run }
+  let volume = 1;                                               // what the player has set, see settings.js
+  const silent = () => muted || !volume;
+  const loudness = () => (silent() ? 0 : LOUD * volume * volume);      // squared: half of the way sounds about half as loud
   let dying = null;                                             // the desk of a song that fades out
   const loop = (run, pass, at) => Object.assign(run, { pass, at, i: 0, bar: -1, score: compose(now.id, run.level, pass), until: Infinity });
   function begin(l, at) { const run = { level: l }; loop(run, 0, at); run.group = group(now.desk, run.score.volume); return run; }
@@ -267,7 +293,7 @@ const Music = (() => {
         // an instrument that arrives late joins in at the next bar line, not in the middle of its phrase
         const bar = Math.floor(ev.beat / s.meter + 1e-6);
         if (bar !== run.bar) { run.bar = bar; run.band = new Set(Object.keys(sounds)); }
-        if (!muted && run.band.has(ev.part.inst)) voice(now.desk, run.group, ev, at, beat());
+        if (!silent() && run.band.has(ev.part.inst)) voice(now.desk, run.group, ev, at, beat());
         run.i++; continue;
       }
       if (end !== run.until) {
@@ -289,7 +315,14 @@ const Music = (() => {
   const hush = (time) => { if (dying) dying.out.gain.setTargetAtTime(0, dying.ac.currentTime, time); };
   return {
     tick, compose, instruments, prepare, load, sounds,
-    files: (id) => ofSong(id).map(fileOf),                      // for offline.js
+    files: (id) => (id ? ofSong(id) : Object.keys(effects)).map(fileOf),      // for offline.js; without a song those of the effects
+    /* Loads what these effects are made of and holds on to it */
+    keep(lists) {
+      for (const [name, { notes = [0] }] of lists.flat()) { effects[name] = [...new Set([...(effects[name] || []), ...notes])]; clips[name] = clips[name] || {}; }
+      return Promise.all(Object.keys(effects).map(clip));
+    },
+    clips,
+    audible: () => !silent(),
     loaded: () => ready.next || Promise.resolve(),              // the wanted song is there, or as much of it as can be had
     /* Starts the song of this boss with its first level, as soon as its sounds are there; on a slow connection with half of them.
        While the browser still holds the sound back, its clock stands still: the song then waits at its first note. */
@@ -297,7 +330,7 @@ const Music = (() => {
       if (!context) return;
       hush(0.08); this.stop(now && now.id === "title" ? 1 : 0.3); ac = context; level = 0; id = prepare(id, next); if (!id) return;
       const mine = now = { id, desk: desk(ac, SONGS[id]), run: null };
-      mine.desk.out.gain.value = muted ? 0 : LOUD; mine.desk.dip.connect((typeof Audio0 === "object" && Audio0.ctx === ac && Audio0.out) || ac.destination);
+      mine.desk.out.gain.value = loudness(); mine.desk.dip.connect((typeof Audio0 === "object" && Audio0.ctx === ac && Audio0.out) || ac.destination);
       const go = () => { if (now !== mine || mine.run) return; mine.run = begin(level, ac.currentTime + 0.15); if (!timer) timer = setInterval(tick, 40); };
       const early = () => { if (now !== mine || mine.run) return; if (enough(id, level)) go(); else setTimeout(early, 1000); };
       ready[0].then(go, go); setTimeout(early, 4000);
@@ -309,7 +342,13 @@ const Music = (() => {
       const run = now.run, bar = 60 / run.score.bpm * run.score.meter, from = ac.currentTime + AHEAD + 0.05;
       run.until = run.at + Math.max(1, Math.ceil((from - run.at) / bar)) * bar;
     },
-    mute(m) { muted = m; if (m) hush(0.05); if (now) now.desk.out.gain.setTargetAtTime(m ? 0 : LOUD, ac.currentTime, 0.05); },
+    mute(m) { muted = m; if (m) hush(0.05); if (now) now.desk.out.gain.setTargetAtTime(loudness(), ac.currentTime, 0.05); },
+    /* 0 to 1; a song that dies away goes on to do so, but at 0 it ends at once */
+    setVolume(v) {
+      if (v === volume) return;
+      volume = v; if (!v) hush(0.05);
+      if (now) now.desk.out.gain.setTargetAtTime(loudness(), ac.currentTime, 0.05);
+    },
     /* Steps back quickly for a sound effect and comes back softly; mute, stop and level work on other knobs. */
     duck(seconds = 0.5) {
       if (!now) return;

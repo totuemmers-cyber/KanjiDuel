@@ -84,6 +84,7 @@ const G = {
   time: 0,               // seconds of this run with a question open: breaks and lessons cost nothing
   echo: null,            // the echo beside this question, see Echoes in learn.js
   echoTold: false,       // the player has read what an echo is
+  ranked: true,          // every question of this run had the usual fuse: only then it counts for the high scores
   longest: 0,            // the longest streak reached in this run
   missed: new Map(),     // kanji missed in this run, in order
   missedWords: new Map(),         // and the word, where its reading was missed
@@ -97,6 +98,7 @@ const G = {
   readyAt: 0,            // taps before this moment belong to the previous screen
   timeLeft: 0,
   timeMax: 0,
+  fuse: "usual",         // the fuse of this question, see settings.js
   timerActive: false,
   eased: false,          // this question was given a last second after a break
   pressedAt: -1e4,       // when a finger last came down on an answer
@@ -115,6 +117,7 @@ const ASKS = {
   reading: { seal: "読", label: "READING?", extra: 2 },
   kanji: { seal: "字", label: "KANJI?", extra: 1 },
 };
+const LONGER = 2;        // how many times the usual time the long fuse burns
 const HURRY = 0.25;      // the last share of the fuse: it glows red, and an echo makes room
 const LATE_TAP = 300;    // ms a finger already on an answer may take to lift after time ran out
 
@@ -318,7 +321,7 @@ function startGame() {
   G.timerActive = false;
   G.reviewLeft = 0;
   G.playerHp = G.playerMaxHp;
-  G.asked = 0; G.right = 0; G.time = 0; G.longest = 0;
+  G.asked = 0; G.right = 0; G.time = 0; G.longest = 0; G.ranked = true;
   G.missed = new Map(); G.missedWords = new Map(); G.mended = new Set();
   Echoes.startRun();
   G.road = Roads.current;
@@ -438,18 +441,27 @@ function startRound() {
     b.addEventListener("click", () => onAnswer(option));
     return b;
   }));
-  showEcho(Echoes.next(q, options, G.enemyHits));
+  lightFuse();
+  showEcho(G.ranked ? Echoes.next(q, options, G.enemyHits) : null);      // echoes change the time, and that counts for nothing then
   D.quiz.classList.remove("hidden", "teaching", "done", "won", "hurry", "held");
   replay(D.quiz, "thrown");
   sayQuestion();
   // timer
-  G.timeMax = G.timeLeft = cfg.timer + ASKS[q.kind].extra;
   G.eased = false;
   G.pressedAt = -1e4;
   G.timerActive = true;
   player.trigger("idle");
   enemy.trigger("idle");
   if (G.echo && !G.echoTold) { G.echoTold = true; Store.set(ECHO_KEY, "1"); hold(); showBreak("echo"); }     // once: what is this?
+}
+
+/* The fuse of this question, as the player has set it; share: how much of it is left. */
+function lightFuse(share = 1) {
+  G.fuse = Settings.fuse;
+  if (G.fuse !== "usual") G.ranked = false;
+  G.timeMax = (G.enemy.timer + ASKS[G.question.kind].extra) * (G.fuse === "long" ? LONGER : 1);
+  G.timeLeft = G.timeMax * share;
+  D.quiz.classList.toggle("nofuse", G.fuse === "none");
 }
 
 /* ---- an echo: a small slip beside the question, see Echoes in learn.js ---- */
@@ -505,6 +517,7 @@ function hold() {
 function resume() {
   if (G.scene !== "waiting" || !ready()) return;
   enter("duel");
+  if (G.fuse !== Settings.fuse) { lightFuse(G.timeLeft / G.timeMax); if (!G.ranked) showEcho(null); }      // changed during the break
   if (G.timeLeft < 1 && !G.eased) { G.timeLeft = 1; G.eased = true; }
   D.waitScreen.classList.add("hidden");
   D.quiz.classList.remove("held");
@@ -578,7 +591,7 @@ function resolveCorrect(target, first) {
   // impact mid-swing
   later(PACE.impact, () => {
     enemy.trigger("hit");
-    Audio0.slash(); Audio0.hit();
+    Audio0.blow();
     shake = 10;
     G.enemyHits = Math.max(0, G.enemyHits - 1);
     updateHpBars();
@@ -595,7 +608,7 @@ function resolveWrong(target, picked) {
   enemy.trigger("attack");
   later(PACE.impact, () => {
     player.trigger("hit");
-    Audio0.slash(); Audio0.hit();
+    Audio0.blow(true);
     shake = 12;
     G.playerHp = Math.max(0, G.playerHp - G.enemy.dmg);
     updateHpBars();
@@ -706,7 +719,7 @@ function runSummary(ending, ...score) {
     stat("Kanji met:", met, ` of ${total}${change(met - G.before.met)}`),
     stat("Known:", known, change(known - G.before.known)));
   const gains = [G.mended.size && `${G.mended.size} put right`, ...dueText(), G.streak > 1 && `your streak of ${G.streak} goes on`].filter(Boolean).join(" · ");
-  const body = [ending, stats, ...score];
+  const lost = notKept("in the progress book"), body = [ending, ...(lost ? [node("p", "warning", lost)] : []), stats, ...score];
   if (gains) body.push(node("p", "gains", gains[0].toUpperCase() + gains.slice(1)));
   if (G.missed.size) {
     body.push(node("p", "missedHead", "To study — these will come back:"));
@@ -728,11 +741,13 @@ function victory() {
   enter("victory");
   player.trigger("win");
   Audio0.win(); Music.stop(4);
-  const score = Progress.addScore(G.road, G.asked - G.right, Math.max(0, G.time + Echoes.change), Echoes);      // only a finished run counts
+  // only a finished run counts, and only with the usual fuse
+  const score = G.ranked ? scoreNodes(G.road, Progress.addScore(G.road, G.asked - G.right, Math.max(0, G.time + Echoes.change), Echoes), Echoes.change)
+    : [node("p", "scoreLine", "Not ranked: only runs with the usual fuse count for the high scores.")];
   showMessage({ kind: "victory", stamp: "勝利", title: "天下無双", sub: "VICTORY · UNRIVALLED", button: ["再", "DUEL AGAIN"],
     body: runSummary(node("p", "", G.road === "n5"
       ? `All five have fallen. The first step is yours, samurai — with ${G.playerHp} vigor left.`
-      : `From N5 to ${G.road.toUpperCase()}, all five have fallen. The ascent is yours, samurai — with ${G.playerHp} vigor left.`), ...scoreNodes(G.road, score, Echoes.change)) });
+      : `From N5 to ${G.road.toUpperCase()}, all five have fallen. The ascent is yours, samurai — with ${G.playerHp} vigor left.`), ...score) });
 }
 
 function gameOver() {
@@ -807,7 +822,7 @@ D.muteBtn.addEventListener("click", (e) => {
 document.addEventListener("keydown", (e) => {
   const go = e.key === "Enter" || e.key === " ", onButton = !!e.target && e.target.tagName === "BUTTON";
   if (e.repeat && go && onButton) e.preventDefault();       // a held key would press every button that comes up
-  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || Help.open) return;      // the help page has its own keys, also in a break
   if (G.scene === "duel" && /^[1-3]$/.test(e.key)) {
     const b = D.answers.children[Number(e.key) - 1];
     if (b) onAnswer(b.option);
@@ -844,8 +859,13 @@ window.addEventListener("focus", () => { away = false; });
 /* ---------------- Main loop ---------------- */
 let last = performance.now();
 const reported = new Set();
+/* Where nothing moves but breath and leaves, 30 pictures a second are enough, and the battery lasts longer: the title,
+   a break, a lesson that waits, the screens between the fights. Each gets its first second in full. */
+const STILL = ["title", "intro", "waiting", "lesson", "gameover", "victory"], STILL_MS = 1000 / 30 - 4;       // 4: frames come a little early or late
+const calmNow = (now) => STILL.includes(G.scene) && !G.reviewLeft && now - G.readyAt > 1000;
 function loop(now) {
   requestAnimationFrame(loop);           // first: an error below costs one frame, not the game
+  if (calmNow(now) && now - last < STILL_MS) return;
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   try { step(dt); draw(now / 1000); } catch (e) {
@@ -858,7 +878,7 @@ function loop(now) {
 
 function step(dt) {
   if (G.timerActive) {
-    G.timeLeft -= dt; G.time += dt;
+    G.time += dt; if (G.fuse !== "none") G.timeLeft -= dt;
     const frac = clamp(G.timeLeft / G.timeMax, 0, 1);
     D.timerArc.style.strokeDashoffset = RING_C * (1 - frac);
     D.timerSpark.style.strokeDashoffset = -RING_C * frac;
@@ -906,6 +926,7 @@ G.best = Math.max(G.best, stored(BEST_KEY)); G.streak = stored(STREAK_KEY); G.ec
 Store.set(FOES_KEY, Store.get(FOES_KEY) || "");     // changes nothing, but shows at once whether this browser keeps anything
 Audio0.muted = Store.get(MUTE_KEY) === "1";
 Music.mute(Audio0.muted);
+Settings.load();
 showMuted();
 Roads.load();
 Title.refresh();

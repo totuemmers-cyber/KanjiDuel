@@ -212,6 +212,7 @@ button:focus-visible{outline:4px solid #fff; outline-offset:3px;}
 #timerSpark{stroke-dasharray:.01 289.03;}
 #timerSpark .halo{stroke:#ff7a1f; stroke-opacity:.45; stroke-width:13;}
 #timerSpark .core{stroke:#fff6dc; stroke-width:5.5;}
+#quiz.nofuse :is(#timerArc,#timerSpark){display:none;}      /* switched off in the settings */
 #quiz.hurry #timerArc{stroke-width:4.6;}
 #quiz.hurry #timerSpark .halo{stroke-width:19;}
 #quiz.hurry .paper{box-shadow:inset 0 0 calc(var(--cw)*.13) rgba(194,45,27,.75);}
@@ -463,7 +464,7 @@ button:focus-visible{outline:4px solid #fff; outline-offset:3px;}
 #muteBtn svg{position:absolute; inset:13px; width:20px; height:20px;}
 #waitBtn svg{position:absolute; inset:15px; width:16px; height:16px; fill:currentColor;}
 #muteBtn.off svg{opacity:.55;}
-#muteBtn.calls::before{animation:calls 1.6s ease-in-out infinite alternate;}      /* the title music waits for a tap */
+#muteBtn.calls::before{animation:calls 1.6s ease-in-out 7 alternate forwards;}      /* the title music waits for a tap; it stays lit, but does not keep the screen busy for ever */
 @keyframes calls{to{box-shadow:0 0 0 2px var(--gold), 0 0 16px 5px rgba(255,210,122,.75);}}
 #muteBtn.off::after{
   content:""; position:absolute; left:50%; top:18%; width:3px; height:64%;

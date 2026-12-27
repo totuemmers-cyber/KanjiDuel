@@ -6,23 +6,59 @@
   h1 { font-size: 26px; margin: 0 0 4px; } p { margin: 0 0 24px; color: #b9ab95; }
   .song { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; } .song b { width: 270px; font-weight: normal; font-size: 20px; }
   button { font: inherit; min-width: 58px; min-height: 44px; color: inherit; background: #2a211c; border: 1px solid #5a4839; border-radius: 4px; cursor: pointer; }
+  h2 { font-size: 21px; margin: 32px 0 4px; } code { font-size: 14px; overflow-wrap: anywhere; } label { display: inline-block; min-height: 44px; margin-right: 24px; }
   button.on { background: #b3352a; border-color: #b3352a; }
 </style>
-<h1>Listening room</h1><p>Within a song the level changes at the next bar line, as in the game. The first tap on a song loads its instruments.</p>
+<h1>Listening room</h1>
+<h2>Effects</h2><p>To hear them as in the game, switch on the music and the right answer. “Without recordings” is what the game plays until they are loaded.</p>
+<label><input type="checkbox" id="over"> over the loudest N1 music</label><label><input type="checkbox" id="after"> each blow on the enemy after a right answer, as in the game</label>
+<div id="effects"></div><p>To make a candidate the blow of the game, put its line in place of the one in <code>EFFECTS</code> in <code>sound.js</code>:<br><code id="line"></code></p>
+<h2>Songs</h2><p>Within a song the level changes at the next bar line, as in the game. The first tap on a song loads its instruments.</p>
 <div id="songs"></div><button id="stop">Stop</button> <span id="now"></span>
-<script src="music/engine.js"></script><script src="music/songs/dragon.js"></script><script src="music/songs/raijin.js"></script><script src="music/songs/enma.js"></script><script src="music/songs/shinigami.js"></script><script src="music/songs/fujin.js"></script><script src="music/songs/tamamo.js"></script><script src="music/songs/shuten.js"></script><script src="music/songs/hoo.js"></script><script src="music/songs/susanoo.js"></script><script src="music/songs/amaterasu.js"></script><script src="music/songs/orochi.js"></script><script src="music/songs/nue.js"></script><script src="music/songs/ashura.js"></script><script src="music/songs/yatagarasu.js"></script><script src="music/songs/kirin.js"></script><script src="music/songs/otohime.js"></script><script src="music/songs/tenjin.js"></script><script src="music/songs/tsukuyomi.js"></script><script src="music/songs/izanami.js"></script><script src="music/songs/fudo.js"></script><script src="music/songs/genbu.js"></script><script src="music/songs/shishi.js"></script><script src="music/songs/dokuro.js"></script><script src="music/songs/benten.js"></script><script src="music/songs/title.js"></script>
+<script src="sound.js"></script><script src="music/engine.js"></script><script src="music/songs/dragon.js"></script><script src="music/songs/raijin.js"></script><script src="music/songs/enma.js"></script><script src="music/songs/shinigami.js"></script><script src="music/songs/fujin.js"></script><script src="music/songs/tamamo.js"></script><script src="music/songs/shuten.js"></script><script src="music/songs/hoo.js"></script><script src="music/songs/susanoo.js"></script><script src="music/songs/amaterasu.js"></script><script src="music/songs/orochi.js"></script><script src="music/songs/nue.js"></script><script src="music/songs/ashura.js"></script><script src="music/songs/yatagarasu.js"></script><script src="music/songs/kirin.js"></script><script src="music/songs/otohime.js"></script><script src="music/songs/tenjin.js"></script><script src="music/songs/tsukuyomi.js"></script><script src="music/songs/izanami.js"></script><script src="music/songs/fudo.js"></script><script src="music/songs/genbu.js"></script><script src="music/songs/shishi.js"></script><script src="music/songs/dokuro.js"></script><script src="music/songs/benten.js"></script><script src="music/songs/title.js"></script>
 <script>
-  let ac = null, song = null, level = 0;
+  let song = null, level = 0;
+  const show = (id) => document.getElementById(id);
+  function play(id, l) { Audio0.init(); if (song !== id) Music.start(Audio0.ctx, id); song = id; Music.level(level = l); }
+
+  /* Candidates for the blow; the game does not know them */
+  const BLOWS = {
+    "Wooden sword": [["hyoshigi", { notes: [0, 1], gain: 0.9, rate: 0.8, high: 2000 }], ["rim", { notes: [0, 1, 2], gain: 0.6, rate: 0.8, high: 2000 }], ["taiko", { notes: [0, 1], gain: 1.6, rate: 1.2, low: 700 }]],
+    "Steel that rings on": [["anvil", { notes: [0], gain: 0.3, rate: 0.8, high: 3500, len: 0.8 }], ["nagado", { notes: [0, 1], gain: 1.1, low: 700 }]],
+    "Swish and drum": [["cymbal", { gain: 0.6, rate: 1.4, high: 2500, len: 0.08 }], ["snare", { notes: [0, 1], gain: 0.8, low: 700 }], ["nagado", { notes: [0, 1], gain: 1.1, rate: 1.2, low: 700 }]],
+  };
+  const LOUDEST = "amaterasu";                // -17.4 LUFS at N1, says tools/music-check.js; the others are at most 0.7 dB softer
+  const old = (f) => () => { const usual = Audio0.recorded; Audio0.recorded = () => false; f(); Audio0.recorded = usual; };
+  const strike = (list) => () => { const usual = EFFECTS.blow; EFFECTS.blow = list; Audio0.blow(); EFFECTS.blow = usual; };
+  const onEnemy = (f) => () => { if (!show("after").checked) return f(); Audio0.correct(); setTimeout(f, 230); };
+  const line = (list) => "blow: " + JSON.stringify(list).replace(/"(\w+)":/g, "$1: ").replace(/,/g, ", ") + ",";
+  const ROWS = {
+    "Blow on the enemy": { "In the game": onEnemy(strike(EFFECTS.blow)), ...Object.fromEntries(Object.entries(BLOWS).map(([name, list]) => [name, onEnemy(strike(list))])), "Without recordings": onEnemy(old(() => Audio0.blow())) },
+    "Blow on the player": { "In the game": () => Audio0.blow(true), "After a wrong answer": () => { Audio0.wrong(); setTimeout(() => Audio0.blow(true), 230); }, "Without recordings": old(() => Audio0.blow(true)) },
+    "Tap on an answer": { "In the game": () => Audio0.select(), "Without recordings": old(() => Audio0.select()) },
+    "An enemy enters": { "In the game": () => Audio0.gong(), "Without recordings": old(() => Audio0.gong()) },
+    "Answers": { "Right": () => Audio0.correct(), "Wrong": () => Audio0.wrong(), "Echo right": () => Audio0.echo(true), "Echo wrong": () => Audio0.echo(false) },
+    "The end": { "An enemy falls": () => Audio0.win(), "Defeat": () => Audio0.lose() },
+  };
+  for (const [title, sounds] of Object.entries(ROWS)) {
+    const row = document.createElement("div"), name = document.createElement("b"); row.className = "song"; name.textContent = title; row.append(name); show("effects").append(row);
+    for (const [label, f] of Object.entries(sounds)) {
+      const b = document.createElement("button"); b.textContent = label; row.append(b);
+      b.onclick = async () => { Audio0.init(); show("line").textContent = BLOWS[label] ? line(BLOWS[label]) : ""; await Music.keep([...Object.values(EFFECTS), ...Object.values(BLOWS)]); f(); };
+    }
+  }
+  show("over").onchange = (e) => { if (e.target.checked) play(LOUDEST, 4); else { Music.stop(1); song = null; } };
+
   const box = document.getElementById("songs"), buttons = [];
   for (const id of Object.keys(SONGS).sort((a, b) => (b === "title") - (a === "title"))) {
     const row = document.createElement("div"), name = document.createElement("b"); row.className = "song"; name.textContent = SONGS[id].title; row.append(name);
     for (let l = 0; l < (SONGS[id].levels || 5); l++) {
       const b = document.createElement("button"); b.textContent = SONGS[id].levels ? "Title" : "N" + (5 - l); buttons.push([b, id, l]); row.append(b);
-      b.onclick = () => { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); if (song !== id) Music.start(ac, id); song = id; Music.level(level = l); };
+      b.onclick = () => { play(id, l); show("over").checked = id === LOUDEST && l === 4; };
     }
     box.append(row);
   }
-  document.getElementById("stop").onclick = () => { Music.stop(1); song = null; };
+  show("stop").onclick = () => { Music.stop(1); song = null; show("over").checked = false; };
   setInterval(() => {
     const p = Music.playing(); for (const [b, id, l] of buttons) b.classList.toggle("on", !!p && p.id === id && p.level === l);
     document.getElementById("now").textContent = !song ? "" : !p ? "loading …" : p.level !== level ? "changes at the bar line …" : "round " + (p.pass + 1);

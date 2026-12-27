@@ -35,9 +35,9 @@ const Offline = {
       const songs = sparing ? ["title", G.lineup[4].id] : Object.keys(SONGS);        // the songs of this visit cost little more
       const cache = await window.caches.open(this.MUSIC), keep = new Set(), list = new URL(this.LIST, document.baseURI).href;
       if (await this.complete(cache, list)) { this.ready = true; this.busy = false; return; }
-      for (const id of songs) {
+      for (const id of ["", ...songs]) {              // "": the recordings of the sound effects
         // reading a song takes a slow device a moment: level by level, so that no tap has to wait
-        for (let l = 0; l < 5; l++) { Music.instruments(id, l); await rest(50); }
+        if (id) for (let l = 0; l < 5; l++) { Music.instruments(id, l); await rest(50); }
         for (const file of Music.files(id)) {
           const url = new URL(file, document.baseURI).href;
           if (keep.has(url)) continue;

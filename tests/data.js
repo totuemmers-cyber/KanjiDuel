@@ -40,7 +40,7 @@ test("f says how common a kanji is within its level", (ok) => {
   const share = (l, f) => at(l).filter((x) => x.f === f).length / at(l).length;
   ok([1, 2, 3].every((f, i) => Math.abs(share("n1", f) - [0.3, 0.5, 0.2][i]) < 0.06), "N1 is not about 30 / 50 / 20 %: " + [1, 2, 3].map((f) => share("n1", f).toFixed(2)));
   ok(LEVELS.every((l, i) => !i || share(l, 3) >= share(LEVELS[i - 1], 3)), "an easier level has more rare kanji");
-  for (const [f, list] of [[1, "日人大学影響"], [2, "嘘噂嬉揃叩騙貰掴"], [3, "璽朕贖蜻蛤戮"]]) for (const k of list) {
+  for (const [f, list] of [[1, "日人大学影響"], [2, "嘘噂嬉揃叩騙貰掴研秋犬耳妻"], [3, "璽朕贖蜻蛤戮"]]) for (const k of list) {
     const got = byKanji.get(k).f; ok(f === 2 ? got <= 2 : got === f || k === "蜻", `${k}: f is ${got}`);
   }
 });

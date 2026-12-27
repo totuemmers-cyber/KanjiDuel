@@ -12,6 +12,7 @@ A browser-based 2D turn-based dueling game, inspired by classics like *Internati
 - **Choose how high to climb** on the title screen: N3 means N5, N4 and N3. The first enemy throws N5 kanji, every next one a level more, and from your level on they stay there; up to N1 that is one level per enemy. Levels you know by now share the first enemy, so that more of the run is left for the others, unless 30 or more of their kanji are waiting. Each step fills up twice, pale with the kanji you have met (the percentage) and strong with those you know, and a red seal counts all that is due today.
 - Tap an answer to strike, or press **1–3**. **Enter** or **Space** goes on, **P** pauses. A fuse burning around the slip is your timer.
 - **Pause** (the ⏸ diamond, or P) also works in the middle of a question: the kanji is covered and the fuse stands still. From there you can leave for the title screen; what you learned is kept. The game pauses by itself when you switch away, and the fuse of an answer stands still until you are back.
+- **Settings and help:** the **?** diamond, on the title and in a break, opens the volumes of music and effects, the fuse (usual, twice as long or none), and a short guide to everything below. Only runs with the usual fuse from start to end count for the high scores; the others have no echoes, which change nothing but the time.
 - **After every answer** the options and the solution stay for a moment, with a **Pause** button whose fuse burns down. Leave it and the duel goes on by itself, or tap to go on at once; press Pause and everything stays, with readings and example words, until you continue.
 - **After a miss** the game shows the kanji with its readings, two example words and the kanji you mixed it up with. That stays longer, and if your time ran out it waits for you. At the end of a run you get a list of everything you missed.
 - **Title theme:** 門前, *Before the Gate*, a calm piece of three minutes for flute, koto, cello, horn and strings. Browsers allow no sound before the first tap or key press: until then the ♪ button glows, and any tap starts the music from its first note.
@@ -33,6 +34,8 @@ A browser-based 2D turn-based dueling game, inspired by classics like *Internati
 ## Keeping your progress
 
 Progress lives in your browser only. **Safari deletes the data of a site after seven days of use without a visit**, unless the game is on the Home Screen (Share → Add to Home Screen). The Home Screen app starts with its own empty progress: save yours in the progress book first, then restore it there. Restoring merges, it never deletes. The best streak and the high scores are part of the save.
+
+Where the browser keeps nothing, the progress book and the end of every run say so.
 
 After the first visit the game also starts and plays without a connection, music included.
 
@@ -69,21 +72,23 @@ You start with 100 vigor and recover +25 between victories.
 - `index.html` — the markup. Raise every `?v=` number with every release, all to the same number: the offline copy depends on it.
 - `kanji.js` — the kanji data. Generated, do not edit.
 - `learn.js` — progress, due days, the choice of kanji, question and wrong answers, echoes.
+- `settings.js` — the volumes and the fuse, kept in the browser, apart from the progress.
+- `help.js` — the ? page: the settings and how it works.
 - `title.js` — the five steps, the high scores, the progress book and the collection.
 - `duel.css` — the bars, the slip, the answers, the lesson.
-- `screens.css`, `ink.js` — the title, book, enemy, victory and defeat screens; `ink.js` draws their brushed edges.
+- `screens.css`, `ink.js` — the title, book, help, enemy, victory and defeat screens; `ink.js` draws their brushed edges.
 - `world.js` — the five places behind the duel, and their weather.
 - `fighter.js` — how fighters move and are drawn, the samurai, and the numbers of the five levels.
 - `foes/` — the 120 enemies: the first three in `classics.js`, the others in ten files per level (`n5.js`, `n5b.js` … `n5j.js`).
-- `music/` — `engine.js` plays the songs and explains how they are written; `songs/` holds one song per N1 boss and the title theme (`title.js`); `bank/` the recorded instruments, packed as scripts so that they also load when the game is opened from a folder. Only the instruments of the current song are loaded, on the title screen also those the coming song begins with.
-- `sound.js` — the sound effects.
+- `music/` — `engine.js` plays the songs and explains how they are written; `songs/` holds one song per N1 boss and the title theme (`title.js`); `bank/` the recorded instruments, packed as scripts so that they also load when the game is opened from a folder. Only the instruments of the current song are loaded, on the title screen also those the coming song begins with. The few recordings the effects use are loaded as well and kept.
+- `sound.js` — the sound effects: blow, answer click and gong from recordings (`EFFECTS`), the others synthetic.
 - `game.js` — controls and game flow.
 - `offline.js`, `sw.js`, `manifest.webmanifest`, `icons/` — offline play and the Home Screen app. The service worker finds its files in `index.html`. The instruments have a number of their own (`BANK` in `music/engine.js`): raise it only when a recording changes. On localhost the worker runs only with `?offline` in the address.
 - `tools/build-kanji.js` — builds `kanji.js` from [Nihongo Explorer](https://github.com/totuemmers-cyber/Nihongo-Explorer)'s data; the short meanings, the choice of readings and the kanji too close in meaning are kept in `tools/kanji/`. Example words and components chosen by hand are in `words.js` and `parts.js` there; `jmdict.json` is written by the build. Expects that project next to this one: `node tools/build-kanji.js`.
 - `test_harness.js`, `tests/` — tests of the rules, the learning logic and the game flow on a simulated clock: `node test_harness.js`, or one part with `node test_harness.js learn`.
-- `tools/browser-check.js`, `tools/checks/` — checks layout on many screen sizes, contrast, clicks, keys, sound and offline play in Chrome or Edge: `node tools/browser-check.js --only=duel` (also `echo`, `title`, `sound`, `offline`; nothing to install). Three or four parts can run side by side, `--part=1/2` splits a long one; more at once slow the clocks and give false alarms.
+- `tools/browser-check.js`, `tools/checks/` — checks layout on many screen sizes, contrast, clicks, keys, sound and offline play in Chrome or Edge: `node tools/browser-check.js --only=duel` (also `echo`, `help`, `title`, `sound`, `offline`; nothing to install). Three or four parts can run side by side, `--part=1/2` splits a long one; more at once slow the clocks and give false alarms.
 - `tools/music-check.js` — reads, measures and draws the songs, or exports them as WAV: `node tools/music-check.js raijin all --out folder --wav`.
-- `tools/listen.html` — open it in a browser to hear every song at every level.
+- `tools/listen.html` — open it in a browser to hear every effect, candidates for the sword blow, and every song at every level.
 - `tools/build-samples.js` — builds `music/bank/` from the two sound libraries named under Data. Only needed for new instruments.
 - `tools/build-icons.js` — draws the app icons.
 - `tools/foe-sheet.js` — pictures of enemies in every pose, for drawing new ones: `node tools/foe-sheet.js sheet.png --level n3`.

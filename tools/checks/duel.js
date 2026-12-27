@@ -31,7 +31,7 @@ module.exports = ({ open: openPage, check, sleep, jobs, sizes }) => {
     await want("mute not reachable on the title", "hits('#muteBtn')");
     await p.shot(name + "-1-title");
     await p.click("#startBtn"); await sleep(600);
-    await p.until("document.getAnimations().every((a) => a.playState !== 'running' || a.effect.getTiming().iterations === Infinity)");
+    await p.until("document.getAnimations().every((a) => a.playState !== 'running' || a.effect.getTiming().iterations === Infinity || a.animationName === 'calls')");
     await want("intro cut off", "inside('#msgTitle') && inside('#msgBtn')");
     await want("mute not reachable on the intro", "hits('#muteBtn')");
     await p.shot(name + "-2-intro");
@@ -133,14 +133,15 @@ module.exports = ({ open: openPage, check, sleep, jobs, sizes }) => {
       return out.length ? out.length + ": " + out.slice(0, 8).join(", ") : ""; })()`);
     check(`the lesson is easy to read ${w}x${h}`, !bad, bad);
   });
-  /* how much of each enemy the slip covers; upright the slip hangs above the heads */
+  /* how much of each enemy the slip covers, on average over a breath, which starts anywhere; upright the slip hangs above the heads */
   for (const [w, h, most] of [[694, 768, 5], [744, 1133, 2], [820, 1180, 2], [1024, 768, 15]]) jobs.push(async () => {
     const p = await open(w, h); await p.begin();
     const bad = await p.eval(`(() => { still(); step = () => {}; const cv = document.createElement("canvas"), slips = {}, out = []; cv.width = W; cv.height = H; const c = cv.getContext("2d", { willReadFrequently: true });
       for (const [kind, k] of [["meaning", "枚"], ["reading", "末"], ["kanji", "枚"]]) { ask(k, kind); slips[kind] = box("#kanjiCard"); if (over(slips[kind], box("#roundBanner")) || over(slips[kind], box("#answers"))) out.push(kind + " slip on bars or answers"); }
-      for (const f of FOES) { const e = new Fighter("R"); e.foe = f; e.palette = f.palette; e.scale = FIGHTER_SCALE * (f.size || 1); e.trigger("idle"); c.clearRect(0, 0, W, H); e.draw(c, W * RIGHT, GROUND);
-        const d = c.getImageData(0, 0, W, H).data; let all = 0; const under = {};
-        for (let y = 0; y < H; y += 3) for (let x = 0; x < W; x += 3) if (d[(y * W + x) * 4 + 3] > 200) { all++; for (const kind in slips) { const s = slips[kind]; if (x > s.l && x < s.r && y > s.t && y < s.b) under[kind] = (under[kind] || 0) + 1; } }
+      for (const f of FOES) { let all = 0; const under = {};
+        for (const clock of [1, 4]) { const e = new Fighter("R"); e.foe = f; e.palette = f.palette; e.scale = FIGHTER_SCALE * (f.size || 1); e.clock = clock; e.trigger("idle"); c.clearRect(0, 0, W, H); e.draw(c, W * RIGHT, GROUND);
+          const d = c.getImageData(0, 0, W, H).data;
+          for (let y = 0; y < H; y += 3) for (let x = 0; x < W; x += 3) if (d[(y * W + x) * 4 + 3] > 200) { all++; for (const kind in slips) { const s = slips[kind]; if (x > s.l && x < s.r && y > s.t && y < s.b) under[kind] = (under[kind] || 0) + 1; } } }
         for (const kind in under) if (under[kind] / all * 100 > ${most}) out.push(f.id + " " + kind + " " + Math.round(under[kind] / all * 100) + "%"); }
       return out.slice(0, 10).join(", "); })()`);
     check(`the slip leaves the enemies free ${w}x${h}`, !bad, bad);
@@ -241,6 +242,14 @@ module.exports = ({ open: openPage, check, sleep, jobs, sizes }) => {
       if (!(await p.eval("inside('#kanjiCard') && hits('#pauseBtn') && !['#kanjiCard','#reading','#answers'].some((s) => over(box('#pauseBtn'), box(s)))"))) bad.push(kind);
     }
     check(`reduced motion: Pause leaves the kanji free ${w}x${h}`, !bad.length, bad.join());
+  });
+  jobs.push(async () => {       // without a fuse the slip keeps its rim; still screens are drawn more seldom
+    const p = await open(1180, 820); await p.eval("window.drawn = 0; { const back = World.back; World.back = (...a) => { drawn++; return back(...a); }; } window.rate = async () => { drawn = 0; await new Promise((r) => setTimeout(r, 1000)); return drawn; }");
+    await sleep(1200); const title = await p.eval("rate()"); await p.eval("Settings.set('fuse', 'none')"); await p.begin(); const duel = await p.eval("rate()");
+    check("still screens are drawn about 30 times a second at most", title >= 15 && title <= 34 && duel >= title, title + " on the title, " + duel + " in a duel");
+    check("without a fuse only the rim is left", await p.eval("G.timeLeft === G.timeMax && !shown('#timerArc') && !shown('#timerSpark') && shown('#timerTrack')")); await p.shot("no-fuse");
+    for (const [w, h] of [[390, 844], [320, 568], [844, 390]]) { const q = await open(w, h); await q.eval("Store.failed.add('x'); startGame(); KANJI.slice(700, 708).forEach((x) => G.missed.set(x.k, x)); G.ranked = false; G.asked = 38; G.right = 19; victory(); ''"); await sleep(700);
+      check(`the warning at the end of a run fits ${w}x${h}`, await q.eval("(() => { const b = document.querySelector('#msgBody'), w = b.querySelector('.warning'); return w.scrollWidth <= w.clientWidth + 1 && b.scrollWidth <= b.clientWidth + 1 && inside('#msgBody .warning') && contrast('#msgBody .warning') >= 0 && inside('#msgBtn') && hits('#msgBtn'); })()")); await q.shot("warning-" + w); }
   });
   jobs.push(async () => {
     const p = await open(1180, 820, { before: "Object.defineProperty(window,'localStorage',{get(){throw new DOMException('denied','SecurityError')}});" });

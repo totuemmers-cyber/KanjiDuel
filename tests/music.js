@@ -94,6 +94,71 @@ test("a song that dies away gives way to the mute button and to the next song", 
   Music.mute(true); ok(moves.length === 1 && moves[0][0] === 0 && moves[0][1] < 0.1, "muted at once: " + JSON.stringify(moves)); moves.length = 0; Music.mute(false); is(moves.length, 0, "and it stays silent");
   Music.start(ac, "enma"); await settle(); ok(moves.length === 1 && moves[0][0] === 0 && moves[0][1] < 0.1, "the next song ends it: " + JSON.stringify(moves));
 });
+/* a page with its sound on; made: what is played without a recording, played: the recordings */
+async function withEffects(o) {
+  const all = withLine(o), { p, settle } = all; p.Audio0.init(); await settle(); for (const n of Object.keys(p.Music.clips)) p.Music.clips[n] = {};      // as before anything has come
+  const ac = p.Audio0.ctx, made = [], played = [], tone = ac.createOscillator, source = ac.createBufferSource;
+  ac.createOscillator = () => { made.push(1); return tone.call(ac); };
+  ac.createBufferSource = () => { const n = source.call(ac); n.start = (t) => { played.push([n.buffer, n.playbackRate.value, t]); }; return n; };
+  const during = (f) => { made.length = played.length = 0; f(); return { made: made.length, played: played.map(([b, rate]) => [b, rate]) }; };
+  return { ...all, ac, during, load: async () => { p.Music.prepare("raijin"); await settle(); } };
+}
+const EFFECTS = new Function(read("sound.js") + "; return EFFECTS;")();
+test("the effects are made of recordings that exist", (ok) => {
+  const used = new Set();
+  for (const [effect, list] of Object.entries(EFFECTS)) for (const [name, { notes = [0], gain }] of list) {
+    const bank = {}; new Function("SoundBank", read(`music/bank/${name}.js`))(bank); used.add(name);
+    ok(notes.length && notes.every((i) => bank[name].notes[i]), `${effect}: ${name} has no recording ${notes}`); ok(gain > 0 && gain <= 2, `${effect}: gain ${gain}`);
+  }
+  const size = [...used].reduce((t, n) => t + fs.statSync(path.join(root, `music/bank/${n}.js`)).size, 0); ok(size < 700000, `${size} bytes to load for a few effects`);
+});
+test("until their recordings are there, and where they fail, the effects are made without", async (ok, is) => {
+  const { p, line, during, load, settle } = await withEffects(), { Audio0, Music } = p, effects = { blow: () => Audio0.blow(), hurt: () => Audio0.blow(true), click: () => Audio0.select(), gong: () => Audio0.gong() };
+  const lost = EFFECTS.blow.map(([n]) => n).find((n) => !Music.sounds[n]); line.lost = (n) => n === lost; await load();
+  for (const [name, f] of Object.entries(effects)) { const { made, played } = during(f), lacks = EFFECTS[name].some(([n]) => n === lost); ok(lacks ? made > 0 : made === 0 && played.length > 0, `${name} without ${lost}: ${made} made, ${played.length} recordings`); }
+  line.lost = null; await load();
+  for (const [name, f] of Object.entries(effects)) { const { made, played } = during(f); ok(!made && played.length > 0, `${name}: ${made} made, ${played.length} recordings`); }
+  const blow = during(effects.blow).played, hurt = during(effects.hurt).played, first = (x) => JSON.stringify(x.map(([b, rate]) => [Object.keys(Music.clips).find((n) => Object.values(Music.clips[n]).some((c) => c.buffer === b)), Math.round(rate * 10)]));
+  ok(first(blow) !== first(hurt), "a blow on the player sounds like one on the enemy");
+  Audio0.muted = true; for (const [name, f] of Object.entries(effects)) { const { made, played } = during(f); is(made + played.length, 0, name + " although muted"); }
+  // three songs later nothing is lost, and nothing was fetched again
+  Audio0.muted = false; line.asked.length = 0; const others = Object.keys(p.SONGS).filter((id) => ![0, 1, 2, 3, 4].some((l) => Music.instruments(id, l).includes("gong"))).slice(0, 3); for (const id of others) { Music.prepare(id); await settle(); }
+  is(during(effects.blow).made, 0, "after other songs"); ok(!line.asked.includes("gong"), "the gong was asked for again");
+  ok(!Music.sounds.gong && p.SoundBank.gong && !during(effects.gong).made, "the songs do not hold the gong, the effect does");
+});
+test("a song and an effect that want the same instrument load it once", async (ok, is) => {
+  const { p, line, during, settle } = await withEffects(), { Music, Audio0, SONGS } = p, has = (id) => [0, 1, 2, 3, 4].some((l) => Music.instruments(id, l).includes("nagado")), asked = () => line.asked.filter((n) => n === "nagado").length;
+  const songs = Object.keys(SONGS), id = songs.find(has), other = songs.find((s) => !has(s)); ok(id && other, "the test needs a song with a nagado and one without");
+  Music.prepare(other); await settle(); is(asked(), 1, "for the effects"); ok(!Music.sounds.nagado && !during(() => Audio0.blow(true)).made, "only the effect has it");
+  Music.prepare(id); await settle(); is(asked(), 1, "it is not asked for again by the song"); ok(Music.sounds.nagado, "the song has it, too");
+  // unpacked by the song and gone with it: the next song with a nagado must not find an empty shell
+  Music.prepare(other); await settle(); ok(!Music.sounds.nagado && !during(() => Audio0.blow(true)).made, "the effect keeps its own"); Music.prepare(id); await settle(); ok(Music.sounds.nagado, "the song is whole the second time");
+  const both = await withEffects(); both.line.asked.length = 0; both.p.Music.prepare(id); await both.settle(); is(both.line.asked.filter((n) => n === "nagado").length, 1, "times asked when both want it at once"); ok(both.p.Music.sounds.nagado && !both.during(() => both.p.Audio0.blow()).made, "both have it");
+});
+test("the volumes: music and effects apart, silent at 0, whatever else happens", async (ok, is) => {
+  const { p, ac, during, load, settle } = await withEffects(), { Music, Audio0 } = p, close = (a, b) => Math.abs(a - b) < 1e-6; await load();
+  const trim = () => Audio0.trim.gain.value; ok(close(trim(), 0.75), "full volume: " + trim());
+  Audio0.setVolume(0.5); ok(close(trim(), 0.75 / 4), "half: " + trim()); Audio0.muted = true; is(trim(), 0, "muted"); Audio0.setVolume(0.8); is(trim(), 0, "a slider does not undo the mute button"); Audio0.muted = false; ok(close(trim(), 0.75 * 0.64), "back: " + trim());
+  Audio0.setVolume(0); is(trim(), 0, "at 0"); Audio0.setVolume(1); Audio0.connect(); ok(close(trim(), 0.75), "a new context: " + trim());
+  // the music
+  const outs = [], gain = ac.createGain; ac.createGain = () => { const g = gain.call(ac); g.gain.setTargetAtTime = (v, t, soft) => { outs.push([g, v, soft]); g.gain.value = v; }; return g; };
+  const run = (sec) => during(() => { for (let t = 0; t < sec; t += 0.05) { ac.currentTime += 0.05; Music.tick(); } }).played.length;
+  Music.setVolume(0.5); Music.start(ac, "raijin"); await settle(); is(outs.length, 0, "it starts with the volume that was set"); ok(run(12) > 5, "notes at half volume");
+  Music.setVolume(1); const out = outs[0][0]; ok(close(out.gain.value, 0.8), "full: " + out.gain.value); outs.length = 0; Music.setVolume(1); is(outs.length, 0, "the same volume again");
+  Music.setVolume(0.5); ok(close(out.gain.value, 0.2), "half: " + out.gain.value); Music.duck(0.5); ok(close(out.gain.value, 0.2), "stepping back works on another knob");
+  Music.level(2); run(12); is(Music.playing().level, 2, "level"); ok(close(out.gain.value, 0.2), "the next level keeps it: " + out.gain.value);
+  Music.mute(true); Music.setVolume(0.9); is(out.gain.value, 0, "a slider does not undo the mute button"); Music.mute(false); ok(close(out.gain.value, 0.8 * 0.81), "back: " + out.gain.value);
+  Music.setVolume(0); is(out.gain.value, 0, "at 0"); is(run(12), 0, "notes at volume 0"); ac.state = "suspended"; is(Audio0.waiting(), false, "nothing to wait for"); ac.state = "running"; Music.setVolume(1); ok(run(12) > 5, "and back");
+  outs.length = 0; Music.stop(4); Music.setVolume(0.5); ok(outs.length === 1 && outs[0][1] === 0, "a dying song is not brought back"); Music.setVolume(0); ok(outs.length === 2 && outs[1][1] === 0 && outs[1][2] < 0.1, "at 0 it ends at once");
+});
+test("the settings can play a sample of the effects", async (ok, is) => {
+  const { p, during, load } = await withEffects(), { Audio0 } = p; await load(); p.wait(1000);
+  is(during(() => Audio0.sample()).played.length > 0, true, "a sample"); is(during(() => { for (let i = 0; i < 9; i++) Audio0.sample(); }).played.length, 0, "a slider on the move"); p.wait(400); ok(during(() => Audio0.sample()).played.length > 0, "a moment later");
+  const silent = makePage({ sound: "none" }); silent.Audio0.sample(); silent.Audio0.blow(); silent.Audio0.gong(); silent.Audio0.setVolume(0.5); silent.Audio0.muted = true;
+});
+test("the sword sounds on both sides", (ok, is) => {
+  const p = makePage(), blows = []; p.Audio0.blow = (onPlayer) => blows.push(!!onPlayer); p.begin(); p.right(); p.wrong(); is(blows.join(), "false,true", "blows on the player");
+});
 test("the title theme is long, calm and has all its recordings", (ok) => {
   const { Music } = makePage(), bad = Music.instruments("title", 0).filter((i) => !fs.existsSync(path.join(root, `music/bank/${i}.js`))); ok(!bad.length, "no recording of " + bad);
   for (const p of [0, 1, 2, 3]) { const s = Music.compose("title", 0, p), sec = s.beats * 60 / s.bpm; ok(sec > 150 && sec < 200, `${sec} seconds`); ok(s.bpm <= 80 && s.events.length / sec < 12, "too busy for a menu"); }
@@ -115,7 +180,7 @@ test("instruments lost with the connection are loaded later", async (ok, is) => 
   line.up = true; Music.prepare("raijin"); await settle(); ok(all("raijin"), "preparing it again completes it");
   const once = line.asked.length; Music.prepare("raijin"); await settle(); is(line.asked.length, once, "scripts asked for once everything is there");
   const keep = new Set([0, 1, 2, 3, 4].flatMap((l) => Music.instruments("raijin", l)));
-  ok([...Object.keys(Music.sounds), ...Object.keys(p.SoundBank)].every((n) => keep.has(n)), "sounds of the old song are let go");
+  ok(Object.keys(Music.sounds).every((n) => keep.has(n)) && Object.keys(p.SoundBank).every((n) => keep.has(n) || Music.clips[n]), "sounds of the old song are let go");
 });
 test("the connection coming back is enough to load what is missing", async (ok) => {
   const on = {}, asked = [];

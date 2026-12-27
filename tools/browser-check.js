@@ -3,7 +3,7 @@
 
      node tools/browser-check.js [folder for screenshots] [--only=duel] [--part=1/2]
 
-   The checks themselves are in tools/checks/: duel, echo, title, sound, offline. Each run has a browser of its own, so
+   The checks themselves are in tools/checks/: duel, echo, help, title, sound, offline. Each run has a browser of its own, so
    several can go side by side; --part takes every second (third ...) check, for the long ones.
    Set CHROME to the browser's path if it is not found. */
 "use strict";

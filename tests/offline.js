@@ -72,13 +72,13 @@ test("a file of the release before is not taken for a new one, and nothing block
   let n = 23; for (const times of [() => ({}), () => ({ Date: date(T) }), (f) => (f ? {} : { Date: date(T), "Last-Modified": date(T) }), (f) => ({ "Last-Modified": date(f ? T - 1440 * MIN : T) }), () => ({ Date: "?", "Last-Modified": "?" })]) { w.site.times = times; w.site.html = release(n); is(await text(w), release(n), `times left out, ${n}`); n++; }
 });
 /* offline.js alone, with a cache, a server and songs that note who reads them */
-function makeCopy({ store = new Map(), v = 9, songs = { title: ["koto"], raijin: ["koto", "taiko"] }, register = async () => {} } = {}) {
+function makeCopy({ store = new Map(), v = 9, effects = ["koto"], line = {}, songs = { title: ["koto"], raijin: ["koto", "taiko"] }, register = async () => {} } = {}) {
   const on = {}, read_ = [], asked = [], base = "https://example.org/KanjiDuel/", url = (r) => (typeof r === "string" ? r : r.url);
   const cache = { match: async (r) => store.get(url(r))?.clone(), put: async (r, a) => void store.set(url(r), a), delete: async (r) => store.delete(url(r)), keys: async () => [...store.keys()].map((u) => ({ url: u })) };
-  const win = { location: { protocol: "https:", hostname: "example.org" }, caches: { open: async () => cache }, addEventListener: (type, f) => (on[type] = f), navigator: { serviceWorker: { register, ready: new Promise(() => {}) } } };
-  const Music = { loaded: async () => {}, instruments: (id) => { read_.push(id); return songs[id]; }, files: (id) => read_.push(id) && songs[id].map((n) => `music/bank/${n}.js?b=1`) };
+  const win = { location: { protocol: "https:", hostname: "example.org" }, caches: { open: async () => cache }, addEventListener: (type, f) => (on[type] = f), navigator: { connection: line, serviceWorker: { register, ready: new Promise(() => {}) } } };
+  const Music = { loaded: async () => {}, instruments: (id) => { read_.push(id); return songs[id]; }, files: (id) => (id ? read_.push(id) && songs[id] : effects).map((n) => `music/bank/${n}.js?b=1`) };
   const fetch = async (u) => { asked.push(/(\w+)\.js/.exec(u)[1]); return Object.defineProperty(new Response("x"), "type", { value: "basic" }); };
-  const Offline = new Function("window", "document", "Music", "SONGS", "fetch", "setTimeout", read("offline.js") + "; return Offline;")(win, { readyState: "complete", baseURI: base, currentScript: { src: base + "offline.js?v=" + v } }, Music, songs, fetch, (f) => setImmediate(f));
+  const Offline = new Function("window", "document", "Music", "SONGS", "fetch", "setTimeout", "G", read("offline.js") + "; return Offline;")(win, { readyState: "complete", baseURI: base, currentScript: { src: base + "offline.js?v=" + v } }, Music, songs, fetch, (f) => setImmediate(f), { lineup: [0, 1, 2, 3, { id: "raijin" }] });
   return { Offline, on, asked, read: read_, store };
 }
 test("the instruments are looked through once per release, not at every visit", async (ok, is) => {
@@ -87,6 +87,12 @@ test("the instruments are looked through once per release, not at every visit", 
   await again({}, "the next visit", "", false);
   await again({ v: 10, songs: { title: ["koto"], raijin: ["koto", "taiko"], enma: ["harp"] } }, "a new song", "harp", true);
   a.store.delete(AT + "music/bank/taiko.js?b=1"); await again({ v: 10, songs: { title: ["koto"], raijin: ["koto", "taiko"], enma: ["harp"] } }, "a lost instrument", "taiko", true);
+});
+test("the recordings of the effects are part of the copy, also on a sparing line", async (ok, is) => {
+  const full = makeCopy({ effects: ["gong"] }); await full.Offline.fetchMusic(); is(full.asked.join(), "gong,koto,taiko", "loaded"); ok(full.Offline.ready, "ready");
+  const songs = { title: ["koto"], raijin: ["taiko"], enma: ["harp"] }, less = makeCopy({ effects: ["gong"], songs, line: { saveData: true } }); await less.Offline.fetchMusic(); is(less.asked.join(), "gong,koto,taiko", "loaded with little data"); ok(!less.Offline.ready, "that is not all");
+  const { Music, Audio0 } = makePage(); Audio0.init(); const files = Music.files("").map((f) => f.split("?")[0]);
+  ok(files.length > 3 && files.every((f) => fs.existsSync(path.join(root, f))), "files of the effects: " + files);
 });
 test("the connection coming back also installs the worker", async (ok, is) => {
   let tries = 0; const { Offline, on } = makeCopy({ register: async () => { if (++tries === 1) throw new Error("offline"); } });

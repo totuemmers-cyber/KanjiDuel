@@ -148,9 +148,9 @@
 [data-kind="defeat"] .veil{background:linear-gradient(180deg,rgba(9,11,24,.86),rgba(9,11,24,.55) 70%,rgba(9,11,24,.3));}
 [data-kind="victory"] .veil{background:none;}
 #msgScreen.end .veil, #msgScreen.end svg.page, #msgScreen[data-kind="victory"] svg.stroke{display:block;}
-:is(#msgScreen,#bookScreen) svg.page{left:auto; right:calc(var(--v)*-12); top:-2%; height:104%; width:calc(calc(var(--v)*12) + 64vw); transform:skewX(-11deg);}
-:is(#msgScreen,#bookScreen) svg.page.under{transform:translateX(-1.8vw) skewX(-11deg);}
-#app :is(#msgScreen,#bookScreen).hidden svg.page{transform:translateX(115%) skewX(-11deg);}
+:is(#msgScreen,#bookScreen,#helpScreen) svg.page{left:auto; right:calc(var(--v)*-12); top:-2%; height:104%; width:calc(calc(var(--v)*12) + 64vw); transform:skewX(-11deg);}
+:is(#msgScreen,#bookScreen,#helpScreen) svg.page.under{transform:translateX(-1.8vw) skewX(-11deg);}
+#app :is(#msgScreen,#bookScreen,#helpScreen).hidden svg.page{transform:translateX(115%) skewX(-11deg);}
 #msgScreen.end h1{left:max(3.6vw,env(safe-area-inset-left)); top:calc(var(--v)*5); font-size:min(calc(var(--v)*29),17vw); color:#fff6e4;}
 #msgScreen.end h1[data-len="4"]{font-size:min(calc(var(--v)*19.5),11vw);}
 #msgScreen svg.stroke{left:calc(max(3.6vw,env(safe-area-inset-left)) - 2.4vw); width:calc(min(calc(var(--v)*19.5),11vw) + 4.8vw); height:120%; top:-2%; fill:var(--crimson);}
@@ -198,21 +198,21 @@
 .oku{opacity:.75;}
 
 /* ----- progress book: the same page, filled by title.js ----- */
-#bookScreen{--text:#1a1410; --slab:#f1e6cd; --under:#23304f; --quiet:#7a5a24;}
-#bookScreen .veil{background:linear-gradient(90deg,rgba(9,11,24,.82) 20%,rgba(9,11,24,.3) 60%);}
-#bookBody > :first-child{padding-top:2px;}
-#bookScreen h1{left:max(3.6vw,env(safe-area-inset-left)); top:calc(var(--v)*5); font-size:min(calc(var(--v)*26),15vw); color:#fff6e4;}
-#bookScreen .copy{left:49%; right:calc(max(3vw,env(safe-area-inset-right)) + 58px); top:calc(var(--v)*3.5); bottom:calc(var(--v)*4); gap:calc(var(--v)*1.4); font-size:clamp(15px,calc(var(--v)*2.1),18px); line-height:1.45;}
-#bookScreen.hidden .copy{transform:translateX(6vw);}
-#bookBody{
+:is(#bookScreen,#helpScreen){--text:#1a1410; --slab:#f1e6cd; --under:#23304f; --quiet:#7a5a24;}
+:is(#bookScreen,#helpScreen) .veil{background:linear-gradient(90deg,rgba(9,11,24,.82) 20%,rgba(9,11,24,.3) 60%);}
+:is(#bookBody,#helpBody) > :first-child{padding-top:2px;}
+:is(#bookScreen,#helpScreen) h1{left:max(3.6vw,env(safe-area-inset-left)); top:calc(var(--v)*5); font-size:min(calc(var(--v)*26),15vw); color:#fff6e4;}
+:is(#bookScreen,#helpScreen) .copy{left:49%; right:calc(max(3vw,env(safe-area-inset-right)) + 58px); top:calc(var(--v)*3.5); bottom:calc(var(--v)*4); gap:calc(var(--v)*1.4); font-size:clamp(15px,calc(var(--v)*2.1),18px); line-height:1.45;}
+:is(#bookScreen,#helpScreen).hidden .copy{transform:translateX(6vw);}
+:is(#bookBody,#helpBody){
   scroll-padding-bottom:36px;      /* what comes into view stops above the fade */
   flex:1; min-height:0; width:100%; overflow-y:auto; touch-action:pan-y; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#a58a55 transparent; padding:4px 6px 30px 14px; outline:0;
   -webkit-user-select:text; user-select:text;
   -webkit-mask-image:linear-gradient(transparent,#000 8px calc(100% - 30px),transparent); mask-image:linear-gradient(transparent,#000 8px calc(100% - 30px),transparent);
 }
-#bookBody:focus-visible{box-shadow:inset 3px 0 0 #7a5a24;}
-#bookBody h2{margin:calc(var(--v)*2.6) 0 8px; padding-top:calc(var(--v)*1.6); border-top:3px solid currentColor; font-size:clamp(18px,calc(var(--v)*2.7),24px); line-height:1.2;}
-#bookBody button{-webkit-user-select:none; user-select:none;}
+:is(#bookBody,#helpBody):focus-visible{box-shadow:inset 3px 0 0 #7a5a24;}
+:is(#bookBody,#helpBody) h2{margin:calc(var(--v)*2.6) 0 8px; padding-top:calc(var(--v)*1.6); border-top:3px solid currentColor; font-size:clamp(18px,calc(var(--v)*2.7),24px); line-height:1.2;}
+:is(#bookBody,#helpBody) button{-webkit-user-select:none; user-select:none;}
 .counts{width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums;}
 .counts th, .counts td{padding:0 0 2px 7px; text-align:right; font-weight:700;}
 .counts thead th{font:700 15px/1.3 var(--font-display); white-space:nowrap;}
@@ -227,7 +227,7 @@
 .counts td .way{width:100%; padding:5px 0 13px; border:0; background:none; cursor:pointer; color:inherit; text-align:right; font:700 19px/1.3 var(--font-display); font-variant-numeric:tabular-nums;}
 .counts td .way > span:not(.due){text-decoration:underline 1.5px #a37b35; text-underline-offset:4px;}   .counts td .due{font-size:16px; line-height:1.1; min-width:2em;}
 .wayLine{font-size:.94em;}
-#bookScreen button:focus-visible, .sheetBtns button:focus-visible{outline-color:#23304f;}
+:is(#bookScreen,#helpScreen) button:focus-visible, .sheetBtns button:focus-visible{outline-color:#23304f;}
 .counts tr:nth-child(2) td{padding-bottom:9px;}
 /* known solid, learning ochre, missed hatched, new empty: they differ without colour as well */
 .is-known{background:#1c6a4a;} .is-learning{background:#c98a1e;} .is-new{background:#fffaf0;}
@@ -239,7 +239,7 @@
 .tabs{display:flex; flex-wrap:wrap; gap:8px 10px; margin:10px 0 4px;}
 .tab{position:relative; z-index:0; min-height:44px; padding:0 14px; border:0; background:none; cursor:pointer; font:700 16px/1 var(--font-display); color:var(--ink);}
 .tab::before{content:""; position:absolute; inset:3px 0; z-index:-1; transform:skewX(-11deg); background-color:#e2d3b0; box-shadow:inset 0 0 0 1.5px #7a5a24;}
-.tab[aria-pressed="true"]{color:#fff6e4;} .tab[aria-pressed="true"]::before{background-color:#23304f; box-shadow:0 4px 0 var(--gold);}
+.tab:is([aria-pressed="true"],[aria-checked="true"]){color:#fff6e4;} .tab:is([aria-pressed="true"],[aria-checked="true"])::before{background-color:#23304f; box-shadow:0 4px 0 var(--gold);}
 #bookBody .missed{grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:14px 16px;}
 .missedWord{font-size:15px;}
 .missedText > .missedWord{font-weight:400;}
@@ -306,6 +306,48 @@
 .restore textarea::placeholder{color:#6b5a40; opacity:1;}
 .restore textarea:focus{outline:3px solid #23304f;}
 
+/* ----- the ? beside ♪, and its page: settings and how it works, filled by help.js; the page itself looks like the book ----- */
+#helpBtn{
+  --crest:clamp(46px,min(calc(var(--vh,1vh)*9.8),8vw),86px); --hud-side:max(2.4vw,12px,env(safe-area-inset-left),env(safe-area-inset-right));      /* where the pause diamond stands in a duel, see duel.css */
+  display:none; position:absolute; top:calc(max(calc(var(--vh,1vh)*2.4),12px,env(safe-area-inset-top)) + var(--crest) + 12px); right:calc(var(--hud-side) + 56px); z-index:19;
+  width:46px; height:46px; border:0; background:none; color:var(--paper); cursor:pointer;
+}
+#helpBtn::before{content:""; position:absolute; inset:7px; transform:rotate(45deg); background:var(--night); box-shadow:0 0 0 2px var(--gold);}
+#helpBtn:active{translate:0 2px;}
+#helpBtn svg{position:absolute; inset:13px; width:20px; height:20px;}
+#app:is(:not([data-scene]),[data-scene=title],[data-scene=waiting]) #helpBtn{display:block;}
+#app:has(:is(#bookScreen,#helpScreen):not(.hidden), #startBtn:disabled) #helpBtn{display:none;}
+#helpScreen{z-index:16;}      /* above the break, whose words make room */
+#app:has(#helpScreen:not(.hidden)) #waitScreen > *{visibility:hidden;}
+#helpScreen h1{font-size:min(calc(var(--v)*32),17vw);}
+#helpBody > h2:first-child{margin-top:0; padding-top:0; border:0;}
+.setting{display:flex; flex-wrap:wrap; align-items:center; gap:0 12px; margin-top:8px;}
+.settingName{flex:none; width:3.6em; font-weight:700;}
+.setting .tabs{margin:0;}
+/* a volume: five bars that rise like the steps of the title, lit up to the chosen one */
+.volume{display:flex; flex:1 1 264px; max-width:304px; align-items:flex-end;}
+.volume .tab{flex:0 1 48px; min-width:44px; min-height:48px; padding:0;}   .volume .tab:first-child{flex-basis:54px;}
+.volume .tab:not(:first-child)::before{display:none;}
+.volume i{position:absolute; left:3px; right:3px; bottom:4px; height:14px; transform:skewX(-11deg); background:#fffaf0; box-shadow:inset 0 0 0 1.5px #7a5a24;}
+.volume .tab:nth-child(3) i{height:20px;} .volume .tab:nth-child(4) i{height:26px;} .volume .tab:nth-child(5) i{height:33px;} .volume .tab:nth-child(6) i{height:40px;}
+.volume .lit i{background:#23304f; box-shadow:none;}   .volume .tab[aria-checked="true"] i{box-shadow:0 4px 0 var(--gold);}
+.mutedLine:not(:empty){margin-top:10px; padding-left:.7em; border-left:5px solid var(--crimson); font-weight:700;}
+.fuseLine{margin-top:10px;}
+@media (max-width:900px) and (orientation:portrait), (max-height:500px) and (max-width:759px){ .settingName{width:100%;} }      /* the names above their rows */
+/* a topic: its sign in a square of practice paper, the words beside it */
+.topic{display:grid; grid-template-columns:auto minmax(0,1fr); gap:0 16px; margin-top:18px;}   h2 + .topic{margin-top:4px;}
+.topicSign{
+  width:52px; height:52px; margin-top:3px; display:grid; place-items:center; font-size:36px; line-height:1; font-weight:700; border:2px solid #23304f;
+  background:linear-gradient(rgba(35,48,79,.25),rgba(35,48,79,.25)) center/1px 100% no-repeat, linear-gradient(rgba(35,48,79,.25),rgba(35,48,79,.25)) center/100% 1px no-repeat, rgba(255,255,255,.5);
+}
+.topic h3{font-size:1.15em; line-height:1.3;}
+.topic p + p, .topic ul + p{margin-top:.5em;}
+.topic ul{list-style:none; margin-top:.2em;}   .topic li{padding:.12em 0;}
+#helpScreen .topic b{margin-right:.5em; color:inherit;}   .topic .chip{margin-right:8px;}
+.topic .seal{display:inline-block; width:1.5em; margin-right:.5em; border-radius:4px; text-align:center; font-weight:700; line-height:1.5; background:var(--crimson); color:#fff6e4;}
+.topic kbd{display:inline-block; min-width:1.9em; margin-right:.4em; padding:.1em .5em; border:1.5px solid #7a5a24; border-bottom-width:3px; border-radius:4px; background:#fffaf0; text-align:center; font:700 .9em/1.3 var(--font-display);}
+@media (max-width:479px) and (orientation:portrait){ .topicSign{width:42px; height:42px; font-size:29px;} .topic{gap:0 12px;} }
+
 /* the collection where the page is narrow or low: the tabs say enough, and the card stays clear of the mute button */
 @media (max-width:1000px){ .shelfHead h2{position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);} .counts th .way{min-width:44px; padding:0 5px 9px;} }
 @media (min-width:680px) and (orientation:portrait){ .counts th, .counts td{padding-left:3px;}   .counts td .due{padding-left:.15em; padding-right:.15em;} }
@@ -327,8 +369,8 @@
   .overlay svg.side{width:calc(var(--v)*12 + 64vw);}
   #titleScreen .copy{gap:9px; bottom:calc(var(--v)*4.5); width:39vw; font-size:14px; line-height:1.36;}
   #titleScreen .subtitle{font-size:min(7vw,calc(var(--v)*10.5));}
-  #titleStats, #bookBtn [lang=ja]{display:none;}   #bookScreen .copy{left:47%; right:calc(max(2vw,env(safe-area-inset-right)) + 50px);}
-  #bookBody{padding-left:8px;}   .counts thead th{font-size:13px;} .counts th, .counts td{padding-left:4px;}
+  #titleStats, #bookBtn [lang=ja]{display:none;}   :is(#bookScreen,#helpScreen) .copy{left:47%; right:calc(max(2vw,env(safe-area-inset-right)) + 50px);}
+  :is(#bookBody,#helpBody){padding-left:8px;}   .counts thead th{font-size:13px;} .counts th, .counts td{padding-left:4px;}
   #roads{--low:54px; --rise:9px; gap:7px 6px;}   .titleBtns{gap:14px; flex-wrap:nowrap;}
   .overlay .btn.quiet{font-size:15px; letter-spacing:.08em; padding:.6em 1.1em;}
   [data-kind="intro"] #msgBody{font-size:14px; line-height:1.32;}
@@ -356,8 +398,8 @@
   .overlay .btn{font-size:20px; padding:.7em 1.3em;}
   #msgScreen svg.band{width:36vw; transform:translateX(-50%) skewX(-6deg);} #msgScreen svg.band.under{transform:translateX(-46%) skewX(-6deg);}
   [data-kind="intro"] #msgBody{font-size:16px;} [data-kind="intro"] .subtitle{font-size:22px; letter-spacing:.08em; margin-bottom:6px;}
-  :is(#msgScreen,#bookScreen) svg.page{width:calc(var(--v)*14 + 67vw); right:calc(var(--v)*-14); transform:skewX(-5deg);} :is(#msgScreen,#bookScreen) svg.page.under{transform:translateX(-1.8vw) skewX(-5deg);}
-  #bookScreen .copy{left:45.5%;}   .counts thead th{font-size:14px;} .chip{width:9px; height:9px; margin-right:4px;}
+  :is(#msgScreen,#bookScreen,#helpScreen) svg.page{width:calc(var(--v)*14 + 67vw); right:calc(var(--v)*-14); transform:skewX(-5deg);} :is(#msgScreen,#bookScreen,#helpScreen) svg.page.under{transform:translateX(-1.8vw) skewX(-5deg);}
+  #bookScreen .copy{left:45.5%;}   #helpScreen .copy{left:47%;}   .counts thead th{font-size:14px;} .chip{width:9px; height:9px; margin-right:4px;}
   .end .copy{left:47%; right:3vw;}
   .end .subtitle, .end #msgBody > p:first-child{padding-right:62px;} .end .subtitle{font-size:28px;}
   .stats{gap:6px 10px;} .stat .n{font-size:32px;} .stat .of{font-size:15px;}
@@ -367,7 +409,7 @@
 }
 /* ---------- Tall, narrow windows (the "narrow" of game.js): scene above, slab below ---------- */
 @media (max-width:679px) and (orientation:portrait){
-  .overlay svg.side, #msgScreen[data-kind="victory"] svg.stroke, #msgScreen[data-kind="intro"] svg.band, #msgScreen[data-kind="intro"] svg.strip, #msgScreen.end svg.page, #bookScreen svg.page{display:none;}
+  .overlay svg.side, #msgScreen[data-kind="victory"] svg.stroke, #msgScreen[data-kind="intro"] svg.band, #msgScreen[data-kind="intro"] svg.strip, #msgScreen.end svg.page, :is(#bookScreen,#helpScreen) svg.page{display:none;}
   .overlay svg.up, #msgScreen svg.up{display:block; height:calc(var(--v)*64);}
   .disc{left:auto; right:6vw; top:calc(var(--v)*7); width:min(calc(var(--v)*24),46vw); display:none;}
   #titleScreen:not(.played) .copy{gap:calc(var(--v)*1.35);}   #roads{--rise:max(8px,calc(var(--v)*1.3)); margin-top:9px;}
@@ -387,10 +429,10 @@
   #msgScreen.end svg.stroke{display:none;}
   #msgScreen.end svg.up{height:calc(var(--v)*78);}      /* the study list needs the room more than the fighters */
   .end .copy{left:6vw; right:6vw; top:calc(var(--v)*35); bottom:calc(var(--v)*3); gap:calc(var(--v)*.8) 14px;}
-  #bookScreen h1{writing-mode:horizontal-tb; left:6vw; top:max(calc(var(--v)*3.5),calc(env(safe-area-inset-top) + 6px)); font-size:min(calc(var(--v)*8.5),15vw);}
-  #bookScreen svg.up{height:calc(var(--v)*93); transform:skewY(-2deg);} #bookScreen svg.up.under{transform:translateY(calc(var(--v)*-1.2)) skewY(-2deg);}
-  #bookScreen .copy{left:5vw; right:4vw; top:max(calc(var(--v)*20.5),132px); bottom:calc(var(--v)*3);}
-  #bookBody{padding-left:8px; padding-right:4px;}   .counts thead th{font-size:14px;} .chip{width:9px; height:9px; margin-right:4px;}
+  :is(#bookScreen,#helpScreen) h1{writing-mode:horizontal-tb; left:6vw; top:max(calc(var(--v)*3.5),calc(env(safe-area-inset-top) + 6px)); font-size:min(calc(var(--v)*8.5),15vw);}
+  :is(#bookScreen,#helpScreen) svg.up{height:calc(var(--v)*93); transform:skewY(-2deg);} :is(#bookScreen,#helpScreen) svg.up.under{transform:translateY(calc(var(--v)*-1.2)) skewY(-2deg);}
+  :is(#bookScreen,#helpScreen) .copy{left:5vw; right:4vw; top:max(calc(var(--v)*20.5),132px); bottom:calc(var(--v)*3);}
+  :is(#bookBody,#helpBody){padding-left:8px; padding-right:4px;}   .counts thead th{font-size:14px;} .chip{width:9px; height:9px; margin-right:4px;}
   .end .btn{padding:.7em 1em; letter-spacing:.04em;} .end .btn.quiet{padding:.62em .9em; letter-spacing:.06em;} .msgBtns{gap:12px 16px;}
   .stats{gap:6px 10px; margin:calc(var(--v)*1.2) 0; padding:calc(var(--v)*1) 0;}
   .stat .of{font-size:12px;} .stat .n{font-size:26px;}

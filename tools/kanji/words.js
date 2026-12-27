@@ -308,4 +308,11 @@ module.exports = { words: {
   慧: ["慧眼|けいがん|keen insight, sharp eye"],
   錨: ["錨|いかり|anchor", "錨泊|びょうはく|lying at anchor"],
   粟: ["粟|あわ|millet", "粟粒|あわつぶ|grain of millet"],
+
+  /* ---- all levels: words that fit the readings shown, no phrase, not the same word twice ---- */
+  起: ["起きる|おきる|to get up", "起こす|おこす|to wake someone; to raise"],
+  欲: ["欲しい|ほしい|wanting to have", "欲望|よくぼう|desire"],
+  輿: ["神輿|みこし|portable shrine", "輿入れ|こしいれ|marriage into a family"],
+  智: ["智恵|ちえ|wisdom; cleverness", "叡智|えいち|wisdom; intelligence"],
+  矜: ["矜持|きょうじ|pride; self-respect"],
 } };

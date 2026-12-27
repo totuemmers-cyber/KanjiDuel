@@ -330,6 +330,38 @@ test("no question comes up while another window is in front: the fuse of an answ
     p.wait(500); p.G.enemyHits = 9; p.click(p.button(true)); p.wait(500); send("blur"); p.wait(5000); p.click(p.D.quiz); is(p.G.scene, "duel", "a tap goes on, even if no focus event came"); p.wait(500); p.click(p.button(true)); p.wait(5000); is(p.G.scene, "duel", "and frees the fuse");
   }
 });
+test("a longer fuse burns twice as long, without one time never runs out, and neither run is ranked or has echoes", (ok, is) => {
+  const learned = () => { const p = makePage(), kanji = {}, day = p.today(); p.KANJI.filter((x) => x.lvl === "n5").forEach((x, i) => { kanji[x.k] = { level: 2, right: 2, wrong: 1, seen: i + 1, day: day - 3, due: day, miss: "" }; }); return { kanjiDuelProgress: JSON.stringify({ v: 3, count: 99, kanji }), kanjiDuelRoad: "n5", kanjiDuelEcho: "1" }; };
+  const play = (p) => { let echoes = 0; for (let i = 0; i < 90 && p.G.scene !== "victory"; i++) { if (p.G.scene === "intro") p.face(); else if (p.G.scene === "duel") { if (p.G.echo) echoes++; p.right(); } else p.wait(500); } return echoes; };
+  for (const fuse of ["usual", "long", "none"]) {
+    const p = makePage({ storage: { ...learned(), kanjiDuelSettings: JSON.stringify({ fuse }) } }); p.begin(); const usual = p.G.enemy.timer + { meaning: 0, reading: 2, kanji: 1 }[p.G.question.kind];
+    is(p.G.timeMax, usual * (fuse === "long" ? 2 : 1), fuse); is(p.D.quiz.classList.contains("nofuse"), fuse === "none", fuse + ": hidden"); p.wait(usual * 1500); is(p.G.scene, fuse === "usual" ? "lesson" : "duel", fuse + " after one and a half times the time"); if (fuse === "long") { p.wait(usual * 700); is(p.G.scene, "lesson", "then it has burned down"); }
+    if (fuse === "none") { p.wait(6e5); is(p.G.scene + p.G.playerHp, "duel100", "ten minutes later"); is(p.G.timeLeft, p.G.timeMax, "nothing burns"); } else p.goOn();
+    const echoes = play(p), t = p.D.msgBody.textContent; is(p.G.scene, "victory", "the end"); is(echoes > 0, fuse === "usual", fuse + ": echoes"); is(p.Progress.scores.n5.length, fuse === "usual" ? 1 : 0, fuse + ": high scores"); is(t.includes("Not ranked"), fuse !== "usual", t);
+  }
+});
+test("the fuse can be changed in a break: the same share of it is left, and the run no longer counts", (ok, is) => {
+  const p = makePage(); p.begin(); p.wait(2000); const max = p.G.timeMax;
+  /* a break, another fuse, and on -> how far the share that was left is from the one that is left now */
+  const change = (fuse) => { p.wait(420); p.click(p.D.waitBtn); const share = p.G.timeLeft / p.G.timeMax; p.wait(500); p.Settings.set("fuse", fuse); is(p.G.scene, "waiting", "still a break"); p.click(p.D.resumeBtn); return Math.abs(p.G.timeLeft / p.G.timeMax - share); };
+  ok(change("long") < 1e-9, "the same share"); is(p.G.timeMax, 2 * max, "twice the time"); is(p.G.ranked, false, "not ranked");
+  ok(change("none") < 1e-9, "the same share"); const left = p.G.timeLeft; p.wait(60000); is(p.G.timeLeft, left, "nothing burns");
+  ok(change("usual") < 1e-9, "the same share"); is(p.G.timeMax, max, "the usual one"); p.wait(420); ok(p.G.timeLeft < left, "it burns again"); is(p.G.ranked, false, "but this run stays unranked");
+  p.click(p.D.waitBtn); p.wait(500); p.click(p.D.leaveBtn); p.wait(500); p.begin(); is(p.G.ranked, true, "the next one counts again");
+});
+test("settings are kept, and a damaged one is as if nothing was set", (ok, is) => {
+  const p = makePage(), now = (q) => [q.Settings.music, q.Settings.effects, q.Settings.fuse].join(); is(now(p), "1,1,usual", "at first"); p.Settings.set("music", 0.5); p.Settings.set("effects", 0); p.Settings.set("fuse", "long"); is(now(makePage({ storage: p.storage })), "0.5,0,long", "after a reload");
+  for (const bad of ["{", "null", "5", '{"music":7,"effects":"1","fuse":"short"}', '{"music":-1,"effects":null}']) is(now(makePage({ storage: { kanjiDuelSettings: bad } })), "1,1,usual", bad);
+});
+test("the end of a run warns when nothing is kept", (ok, is) => {
+  const lose = (p) => { p.begin(); while (p.G.scene === "duel") { p.wrong(); p.goOn(); } p.wait(3000); return p.D.msgBody.textContent; };
+  ok(!lose(makePage()).includes("not keeping"), "all is well"); ok(lose(makePage({ blocked: true })).includes("not keeping your progress. Save it to a file (in the progress book)"), "blocked"); ok(lose(makePage({ storage: { kanjiDuelProgress: '{"v":99,"kanji":{}}' } })).includes("newer Kanji Duel"), "a newer save");
+});
+test("screens where nothing happens are drawn 30 times a second, a duel as often as the display can", (ok, is) => {
+  const p = makePage(); let n = 0; const back = p.World.back, count = (ms) => { n = 0; p.wait(ms); return n; }; p.World.back = (...a) => { n++; return back(...a); };
+  p.wait(2000); is(count(2000), 50, "title: every second frame of 20 ms"); p.click(p.D.startBtn); is(count(1200), 60, "a new screen in full"); p.wait(1000); is(count(2000), 50, "then calmly"); p.face(); is(count(2000), 100, "a question"); p.click(p.D.waitBtn); p.wait(2000); is(count(2000), 50, "a break");
+  p.click(p.D.resumeBtn); p.wait(500); p.click(p.button(false)); p.wait(1500); is(p.G.scene, "lesson", "a lesson"); is(count(1000), 50, "its fuse burns smoothly"); p.click(p.D.holdBtn); p.wait(2000); is(count(2000), 50, "it waits"); p.goOn(); is(count(1000), 50, "and on");
+});
 test("two fingers: one resting since the last question answers nothing, one that slides off takes its choice back", (ok, is) => {
   for (const rest of [true, false]) {
     const p = makePage(), down = (id, b) => p.fire(b, "pointerdown", { pointerId: id, isPrimary: id === 1 }), up = (id, b, at = b) => p.fire(b, "pointerup", { pointerId: id, clientX: at }); p.begin();

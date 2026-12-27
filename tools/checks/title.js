@@ -5,7 +5,7 @@ module.exports = ({ open, check, sleep, jobs, sizes }) => {
   const master = `(() => { const day = today(); KANJI.forEach((x, i) => { Progress.kanji[x.k] = { level: 4, right: 9, wrong: 1, seen: i, due: day, miss: "" }; }); Progress.count = 9999; G.best = 188; LEVEL_IDS.forEach((id) => { for (let i = 0; i < 10; i++) Progress.rank(id, { miss: 10 + i, ms: 754300 + i, at: Date.UTC(2026, 8, 20 + i) }); }); Title.refresh(); })()`;
   const missSome = `(() => { KANJI.forEach((x, i) => { if (i % 9 === 0) { Progress.kanji[x.k].miss = "meaning"; Progress.kanji[x.k].level = 0; } }); Title.refresh(); })()`;
   const helpers = `
-    window.ends = () => document.getAnimations().every((a) => a.playState !== 'running' || a.effect.getTiming().iterations === Infinity);
+    window.ends = () => document.getAnimations().every((a) => a.playState !== 'running' || a.effect.getTiming().iterations === Infinity || a.animationName === 'calls');
     window.rect = (e) => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; };
     window.words = (e) => { const r = document.createRange(); r.selectNodeContents(e); return rect(r); };
     window.low = () => document.getElementById('app').getBoundingClientRect().bottom;

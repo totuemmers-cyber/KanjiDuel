@@ -119,7 +119,7 @@ const hiragana = (s) => s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.cha
 const isKanji = (c) => /[一-鿿]/.test(c), all = (text, re) => [...text.matchAll(re)].map((m) => m[1]);
 function readJMdict() {
   /* Irregular readings (ik) count: 保つ is also read もつ. Search-only ones (sk) do not. */
-  const asked = new Map(), other = {}, common = {}, basic = new Set();
+  const asked = new Map(), other = {}, common = {}, basic = new Set(), daily = new Set();
   for (const e of out) for (const [word, reading] of e.w) asked.set(word, [...(asked.get(word) || []), reading]);
   /* how common a word is: 1 to 4, from the newspaper ranks (nf01 to nf48) and the lists of basic words (ichi1 …) */
   const worth = (marks) => Math.max(0, ...marks.map((m) => (/^nf/.test(m) ? (49 - m.slice(2)) / 24 + 1 : /1$/.test(m) ? 2 : 1))) + (marks.includes("ichi1") ? 1 : 0);
@@ -128,7 +128,7 @@ function readJMdict() {
       .map((r) => ({ r: all(r, /<reb>(.*?)</g)[0], only: all(r, /<re_restr>(.*?)</g) }));
     for (const el of all(entry, /<k_ele>([\s\S]*?)<\/k_ele>/g)) {
       const word = all(el, /<keb>(.*?)</g)[0], marks = all(el, /<ke_pri>(.*?)</g), w = worth(marks);
-      if (marks.includes("ichi1")) for (const c of word) basic.add(c);
+      if (marks.includes("ichi1")) for (const c of word) { basic.add(c); if (marks.some((m) => /^nf0[1-4]$/.test(m))) daily.add(c); }
       if (w) for (const c of new Set(word)) if (isKanji(c)) (common[c] = common[c] || []).push(w);
       if (!asked.has(word)) continue;
       for (const { r, only } of kana) if (!only.length || only.includes(word)) other[word] = [...(other[word] || []), r];
@@ -144,7 +144,7 @@ function readJMdict() {
   for (const c of Object.keys(common)) common[c] = Math.round(common[c].sort((a, b) => b - a).slice(0, 10).reduce((s, n) => s + n, 0) * 10) / 10;
   const mine = Object.fromEntries(out.filter((e) => common[e.k]).map((e) => [e.k, common[e.k]]));
   return { other: Object.fromEntries(Object.entries(other).sort(([a], [b]) => (a < b ? -1 : 1))), common: mine,
-    basic: out.map((e) => e.k).filter((k) => basic.has(k)).join("") };
+    basic: out.map((e) => e.k).filter((k) => basic.has(k)).join(""), daily: out.map((e) => e.k).filter((k) => daily.has(k)).join("") };
 }
 if (fs.existsSync(cache)) fs.writeFileSync(kept, JSON.stringify(readJMdict()).replace(/(\],|\d,)(?=")/g, "$1\n") + "\n");
 else console.log("JMdict is not in Nihongo Explorer's .content-cache: using tools/kanji/jmdict.json, which does not know words added since.");
@@ -153,7 +153,8 @@ const jmdict = JSON.parse(fs.readFileSync(kept, "utf8"));
 /* ---- f: 1 frequent, 2 ordinary, 3 rare, among the kanji of the same level ----
    Three measures, each as a rank within the level: common words in JMdict; words in Nihongo Explorer's JLPT vocabulary,
    where an easier level counts more; its example sentences. A kanji outside the Jōyō list is rare, unless a word
-   among the 10,000 basic ones (JMdict's mark ichi1) or several of the sentences are written with it (嘘 噂 叩 貰). */
+   among the 10,000 basic ones (JMdict's mark ichi1) or several of the sentences are written with it (嘘 噂 叩 貰).
+   And none is rare that stands in a basic word among the 2,000 most common ones (nf01 to nf04), be it the only one: 研究, 秋. */
 const SHARES = { n5: [0.5, 1], n4: [0.45, 0.95], n3: [0.4, 0.9], n2: [0.35, 0.85], n1: [0.3, 0.8] };       // up to here 1, up to here 2
 const OFTEN = 3;                                                                                       // sentences that make a kanji outside the list ordinary
 const words5 = new Map(), sentences = new Map();
@@ -174,6 +175,7 @@ for (const l of LEVELS) {
   list.sort((a, b) => score.get(a) - score.get(b));
   list.forEach((e, i) => { e.f = i < SHARES[l][0] * list.length ? 1 : i < SHARES[l][1] * list.length ? 2 : 3; });
   for (const e of list) if (!inList(e)) e.f = jmdict.basic.includes(e.k) || (sentences.get(e.k) || 0) >= OFTEN ? Math.min(e.f, 2) : 3;
+  for (const e of list) if (jmdict.daily.includes(e.k)) e.f = Math.min(e.f, 2);
 }
 
 out.sort((a, b) => LEVELS.indexOf(a.lvl) - LEVELS.indexOf(b.lvl));

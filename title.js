@@ -110,6 +110,9 @@ function scoreNodes(id, { run, place }, change = 0) {
 }
 
 /* ---------------- Progress book ---------------- */
+/* a warning when what the player learns is not kept, else ""; where: the place of "Save to file" */
+const notKept = (where) => (Progress.newer ? "Your progress comes from a newer Kanji Duel. Close the game and open it again to update it; until then nothing new is saved."
+  : Store.ok ? "" : `This browser is not keeping your progress. Save it to a file (${where}) before you close the game.`);
 const Book = {
   open: false, level: null,       // whose missed kanji are listed; null = of all levels
   FIRST: 12, PAGE: 48, FILE: "kanji-duel-progress.json",
@@ -158,8 +161,7 @@ const Book = {
       fill(wide, bar); fill(under, wide); fill(body, row, under);
       return body;
     }));
-    const warning = Progress.newer ? "Your progress comes from a newer Kanji Duel. Close the game and open it again to update it; until then nothing new is saved."
-      : Store.ok ? "" : "This browser is not keeping your progress. Save it to a file (below) before you close the game.";
+    const warning = notKept("below");
     fill(this.counts, ...(warning ? [node("p", "warning", warning)] : []), table, node("p", "wayLine", "Tap a level or a number to see its kanji."));
   },
 
