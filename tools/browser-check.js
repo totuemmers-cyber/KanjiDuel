@@ -13,6 +13,14 @@ if (typeof WebSocket === "undefined") {          // Node 20 has it behind a flag
   const r = spawnSync(process.execPath, ["--experimental-websocket", "--no-warnings", ...process.argv.slice(1)], { stdio: "inherit" });
   process.exit(r.status === null ? 1 : r.status);
 }
+/* A misspelt name or a part that does not exist would run nothing, and nothing has no failures: it is refused. */
+const flags = process.argv.slice(2).filter((a) => a.startsWith("--")), flag = (name) => (flags.find((a) => a.startsWith(name + "=")) || "").slice(name.length + 1);
+const known = fs.readdirSync(path.join(__dirname, "checks")).map((f) => f.replace(/\.js$/, "")), only = flag("--only");
+const [part, parts] = (flag("--part") || "1/1").split("/").map(Number);
+const wrong = flags.find((a) => !/^--(only|part)=/.test(a)) ? `Unknown option ${flags.find((a) => !/^--(only|part)=/.test(a))}: there are --only= and --part=.`
+  : only && !known.includes(only) || flags.some((a) => a === "--only=") ? `No checks called "${only}": there are ${known.join(", ")}.`
+  : !(Number.isInteger(part) && Number.isInteger(parts) && part >= 1 && part <= parts) ? `--part=${flag("--part")} is no part: write it like --part=1/2.` : "";
+if (wrong) { console.error(wrong); process.exit(1); }
 const folder = process.argv.slice(2).find((a) => !a.startsWith("--")), shots = folder && path.resolve(folder);
 if (shots) fs.mkdirSync(shots, { recursive: true });
 const browserPath = [process.env.CHROME, "C:/Program Files/Google/Chrome/Application/chrome.exe",
@@ -122,12 +130,12 @@ async function main() {
   const sizes = { "ipad": [1180, 820], "ipad-mini": [1133, 744], "ipad-13": [1366, 1024], "ipad-upright": [820, 1180], "ipad-split-half": [590, 820],
     "ipad-slide-over": [375, 820], "phone": [844, 390], "phone-small": [667, 375], "phone-upright": [390, 844], "laptop": [1536, 730] };
 
-  const jobs = [], only = (process.argv.find((a) => a.startsWith("--only=")) || "").slice(7);
-  for (const f of fs.readdirSync(path.join(__dirname, "checks"))) if (!only || f === only + ".js") require(path.join(__dirname, "checks", f))({ open, check, sleep, jobs, sizes });
+  const jobs = [];
+  for (const f of known) if (!only || f === only) require(path.join(__dirname, "checks", f + ".js"))({ open, check, sleep, jobs, sizes });
 
   // a few pages at a time: enough to be quick, few enough to keep the clocks honest
-  const [part, parts] = (process.argv.find((a) => a.startsWith("--part=")) || "--part=1/1").slice(7).split("/").map(Number);
   const queue = jobs.filter((_, i) => i % parts === part - 1);
+  check("there is something to check", queue.length, `${jobs.length} checks, none of them in part ${part} of ${parts}`);
   await Promise.all(Array.from({ length: 6 }, async () => {
     while (queue.length) await run(queue.shift());
   }));

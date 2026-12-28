@@ -25,6 +25,10 @@ function makeWorker() {
   return { site, store, inside, send, ask, go: () => ask("", { mode: "navigate" }) };
 }
 const release = (n) => html.replace(/\?v=\d+/g, "?v=" + n);
+/* What is live is what was pushed: origin/main, as this copy saw it last. null without git or without that branch. */
+const LIVE = "origin/main";
+const git = (...a) => { try { return require("child_process").execFileSync("git", a, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }); } catch (e) { return null; } };
+const changedSince = (...files) => (git("diff", "--name-only", LIVE, "--", ...files) || "").split("\n").filter(Boolean);
 
 test("the worker finds every file of the game in index.html", (ok, is) => {
   const { filesOf, numberOf } = makeWorker().inside, files = filesOf(html).map((f) => f.split("?")[0]);
@@ -36,6 +40,16 @@ test("the worker finds every file of the game in index.html", (ok, is) => {
   ok(filesOf(html).filter((f) => /\.(js|css)/.test(f)).every((f) => /\?v=\d+$/.test(f)), "a script or style without a number");
   // styles must not load anything the worker cannot know of
   for (const f of files.filter((f) => f.endsWith(".css"))) ok(!/url\(\s*["']?(?!data:|["']?data:|#)|@import/.test(read(f)), `${f} loads another file`);
+});
+/* Players keep every numbered file of a release, and every recording of a bank: one that changes under the same
+     number never reaches them. Before a push this compares with what is live; a copy that cannot tell passes. */
+test("what differs from the live release has a new release number, a changed recording a new bank number", (ok) => {
+  const live = git("show", LIVE + ":index.html"); if (live === null) return;
+  const { filesOf, numberOf } = makeWorker().inside, bankOf = (js) => Number((/const BANK = (\d+)/.exec(js || "") || [])[1]);
+  const files = changedSince(...new Set(["index.html", ...filesOf(html), ...filesOf(live)].map((f) => f.split("?")[0])));
+  ok(!files.length || numberOf(html) > numberOf(live), `${files.slice(0, 4).join(", ")}${files.length > 4 ? " and " + (files.length - 4) + " more" : ""} changed, the release number is still ${numberOf(live)}: raise every ?v= in index.html`);
+  const bank = changedSince("music/bank");
+  ok(!bank.length || bankOf(read("music/engine.js")) > bankOf(git("show", LIVE + ":music/engine.js")), `${bank[0]} changed: raise BANK in music/engine.js`);
 });
 test("the manifest and its icons are complete", (ok, is) => {
   const m = JSON.parse(read("manifest.webmanifest"));

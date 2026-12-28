@@ -1,7 +1,7 @@
 /* Echoes: the small slip beside a question, on every screen, with one finger and with two. */
 "use strict";
 const kit = `
-  window.ask = (k, kind, a, b) => { const real = Picker.next, x = kanjiOf.get(k); Picker.next = () => ({ x, kind, word: kind === "reading" ? readingWord(x) : null }); startRound(); Picker.next = real;
+  window.ask = (k, kind, a, b) => { const real = Picker.next, x = kanjiOf.get(k); Picker.next = () => ({ x, kind, word: kind === "reading" ? readingWord(x) : null }); G.reviewLeft = 0; startRound(); Picker.next = real;
     G.timerActive = false; if (a) showEcho(makeEcho(kind, kanjiOf.get(a), kanjiOf.get(b))); };
   // the widest words an echo can have, in the type it uses
   window.widest = (n) => { const c = document.createElement("canvas").getContext("2d"); c.font = "700 20px Bahnschrift, 'Arial Narrow', sans-serif"; const w = new Map(KANJI.filter((x) => echoWord(x).length <= ECHO_LETTERS).map((x) => [x.k, c.measureText(echoWord(x)).width])); return [...w.keys()].sort((a, b) => w.get(b) - w.get(a)).slice(0, n); };

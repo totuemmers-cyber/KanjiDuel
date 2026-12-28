@@ -34,7 +34,9 @@ const DAILY = 15;             // kanji to get right in a day; a usual run brings
 const RECOVERED = 4;          // from this level on a kanji missed before counts like one never missed
 const LEVEL_IDS = ["n5", "n4", "n3", "n2", "n1"];
 /* Raise it whenever the save gets something new: a tab or a Home Screen app that still runs an older release would
-   write the save without it. An older release does not touch a newer save. 3: since there are high scores. */
+   write the save without it. An older release does not touch a newer save. 3: since there are high scores.
+   The turn of a kanji's words (word) came later without a new number: an older release drops it, and then the
+   right answers tell it again, as they did before. */
 const SAVE_VERSION = 3;
 /* High scores: the best finished runs up to each level, { miss: mistakes, ms: time with a question open and what
    echoes changed about it, at: when, cut: echoes hit, of: echoes met }; the last two only where there were echoes.
@@ -49,7 +51,8 @@ const kanjiIn = new Map(LEVEL_IDS.map((id) => [id, KANJI.filter((x) => x.lvl ===
 const Progress = {
   KEY: "kanjiDuelProgress",
   count: 0,               // answers given so far; orders "last seen"
-  kanji: {},              // kanji -> { level, right, wrong, seen, day: of the last answer, due: day, miss: "" or the kind of question missed last }
+  kanji: {},              // kanji -> { level, right, wrong, seen, day: of the last answer, due: day, miss: "" or the kind of question missed last,
+                          //            word: how many of its words have had their turn in a reading question, once one was asked }
   best: 0,                // the longest streak ever; in the save, so that a copy brings it back
   streak: 0,              // right answers in a row now; game.js keeps it, a reset in another tab ends it
   scores: noScores(),     // level climbed to -> its high scores, the best first; in the save as well
@@ -130,7 +133,9 @@ const Progress = {
     if (!correct) {                     // back to where this kind of question is asked first
       e.wrong++; e.miss = kind; e.due = day;
       e.level = Math.min(e.level, ASKED.indexOf(kind));
+      if (kind === "reading") e.word = wordTurn(e);                 // this word stays until it is right
     } else {
+      if (kind === "reading" && !e.miss) e.word = wordTurn(e) + 1;  // right on a day of its own: the other word is next. Put right just now, it comes once more
       e.right++;
       if (e.miss) { e.miss = ""; e.level = Math.max(1, e.level); e.due = day + 1; }     // put right: that counts from tomorrow on
       else if (due || (e.level === 1 && day > e.day)) {     // right on a second day is known, also before its day
@@ -201,6 +206,7 @@ function readSave(text) {
     if (!v || typeof v.level !== "number" || !/^\p{Script=Han}$/u.test(k)) continue;
     kanji[k] = { level: Math.min(TOP_LEVEL, whole(v.level)), right: whole(v.right), wrong: whole(v.wrong), seen: whole(v.seen),
       day: whole(v.day), due: whole(v.due), miss: ASKED.includes(v.miss) ? v.miss : "" };
+    if (Number.isInteger(v.word) && v.word >= 0) kanji[k].word = v.word;
   }
   if (entries.length && !Object.keys(kanji).length) return null;      // something else with a list of kanji
   if (!(saved.v >= 2)) giveDays(Object.values(kanji));
@@ -275,8 +281,10 @@ const Picker = {
     const due = open.filter((x) => Progress.isDue(x.k, day)), fresh = open.filter((x) => !entry(x));
     const pace = this.quota * Math.min(1, (this.turn + 1) / RUN_LENGTH), met = this.newOnes();
     /* in the order of the queue. The first enemy warms up with those that sit, the
-       last one asks for those missed last; in between they take turns, so that a run is not all hard ones. */
-    const hard = place === 4 || (place > 0 && this.turn % 2 === 0);
+       last one asks for those missed last; in between they take turns, so that a run is not all hard ones.
+       Where the run climbs, the first enemy is the only one whose own level is the lowest: there its second question
+       is for one that was missed, which else could wait for many runs behind all that sit. */
+    const hard = place === 4 || (place > 0 ? this.turn % 2 === 0 : levels.length > 1 && this.turn % 2 === 1);
     const wait = (x) => Progress.queue(x) + (!!entry(x).miss === hard ? 0 : 1e6);
     /* The enemy's own level first, then the next ones, as soon as there is nothing left to do in it: */
     for (const stage of levels) {
@@ -311,12 +319,15 @@ function readingWords(x) {
   }
   return fairWords.get(x);
 }
-/* The one to ask now, or null. From one reading question to the next there are two right answers, so it changes with
-   every second one: both words get their turn, and a missed one is asked until it is right. */
+/* The one to ask now, or null. Two words take turns. A word stays until it was right on a day of its own: a missed one
+   is asked until it is right, and the same one once more the next day. */
 function readingWord(x) {
-  const words = readingWords(x), e = Progress.kanji[x.k];
-  return words.length ? words[((e ? e.right >> 1 : 0) + 1) % words.length] : null;
+  const words = readingWords(x);
+  return words.length ? words[wordTurn(Progress.kanji[x.k]) % words.length] : null;
 }
+/* How many words of a kanji have had their turn. Before the first reading question is answered, and in saves from
+   before this was counted, the right answers tell: there are two from one reading question to the next. */
+function wordTurn(e) { return e ? (Number.isInteger(e.word) ? e.word : (e.right >> 1) + 1) : 1; }
 /* What to ask about this kanji: what was missed last, else what its level says. */
 function question(x) {
   const e = Progress.kanji[x.k], word = readingWord(x);

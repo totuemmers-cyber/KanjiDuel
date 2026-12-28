@@ -14,7 +14,7 @@ A browser-based 2D turn-based dueling game, inspired by classics like *Internati
 - Tap an answer to strike, or press **1–3**. **Enter** or **Space** goes on, **P** pauses. A fuse burning around the slip is your timer.
 - **Pause** (the ⏸ diamond, or P) also works in the middle of a question: the kanji is covered and the fuse stands still. From there you can leave for the title screen; what you learned is kept. The game pauses by itself when you switch away, and the fuse of an answer stands still until you are back.
 - **Settings and help:** the **?** diamond, on the title and in a break, opens the volumes of music and effects, the fuse (usual, twice as long or none), and a short guide to everything below. Only runs with the usual fuse from start to end count for the high scores; the others have no echoes, which change nothing but the time.
-- **After every answer** the options and the solution stay for a moment, with a **Pause** button whose fuse burns down. Leave it and the duel goes on by itself, or tap to go on at once; press Pause and everything stays, with readings and example words, until you continue.
+- **After every answer** the options stay for a moment with the right one marked, and a **Pause** button whose fuse burns down. Leave it and the duel goes on by itself, or tap to go on at once; press Pause and the kanji comes up with its readings and example words, until you continue. Nothing else is written over the fight.
 - **After a miss** the game shows the kanji with its readings, two example words and the kanji you mixed it up with. That stays longer, and if your time ran out it waits for you. At the end of a run you get a list of everything you missed.
 - **Title theme:** 門前, *Before the Gate*, a calm piece of three minutes for flute, koto, cello, horn and strings. Browsers allow no sound before the first tap or key press: until then the ♪ button glows, and any tap starts the music from its first note.
 - **Background music:** twenty-four songs, one for each N1 boss. The boss waiting at the end of your run decides which one you hear from the first duel on, and it grows with every level: more notes, a faster tempo, and at first more instruments and drums too. It is played live from recordings of real instruments. The ♪ button below the enemy's bar mutes everything and is remembered.
@@ -26,7 +26,7 @@ A browser-based 2D turn-based dueling game, inspired by classics like *Internati
 
 ## How it chooses kanji
 
-- **Three questions.** A kanji first comes as itself: what does it mean? Once you know that, the game asks how one of its words is read (今週 → こんしゅう), and later which kanji belongs to a meaning. Where a kanji has two example words, they take turns.
+- **Three questions.** A kanji first comes as itself: what does it mean? Once you know that, the game asks how one of its words is read (今週 → こんしゅう), and later which kanji belongs to a meaning. Where a kanji has two example words, they take turns; a word you missed is asked until it is right, and once more the next day.
 - **Due days.** After a right answer a kanji rests for a day (in a level you knew before the game, four to twelve days at once), then about 3, 7, 16, 35, 90 and 180 days, and at last a year. What is due comes first, then a few new kanji, the common ones before the rare ones. The more is due, the fewer new ones come, from five a run down to one; while 30 or more kanji of a level are due, it brings none. So the queue stays short: in simulations somebody who plays one run a day reaches the day's goal on about nine days of ten.
 - **Missed kanji** return a few questions later, in the same form, and again the next day; one not put right comes back in the next run.
 - **Known** means right on two different days.
@@ -70,7 +70,7 @@ You start with 100 vigor and recover +25 between victories.
 
 ## Files
 
-- `index.html` — the markup. Raise every `?v=` number with every release, all to the same number: the offline copy depends on it.
+- `index.html` — the markup. Raise every `?v=` number with every release, all to the same number: the offline copy depends on it. The tests fail when a file of the game differs from what is live (`origin/main`) under the same number.
 - `kanji.js` — the kanji data. Generated, do not edit.
 - `learn.js` — progress, due days, the choice of kanji, question and wrong answers, echoes.
 - `settings.js` — the volumes and the fuse, kept in the browser, apart from the progress.

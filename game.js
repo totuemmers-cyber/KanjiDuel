@@ -133,7 +133,7 @@ const D = {
   msg: byId("msgScreen"), msgStamp: byId("msgStamp"), msgTitle: byId("msgTitle"), msgSub: byId("msgSub"),
   msgBody: byId("msgBody"), msgBtn: byId("msgBtn"), homeBtn: byId("homeBtn"),
   waitBtn: byId("waitBtn"), waitScreen: byId("waitScreen"), waitTitle: byId("waitTitle"), waitText: byId("waitText"), resumeBtn: byId("resumeBtn"), leaveBtn: byId("leaveBtn"),
-  quiz: byId("quiz"), echo: byId("echo"), ask: byId("ask"), askCopy: byId("askCopy"), kanjiChar: byId("kanjiChar"), reading: byId("reading"), answers: byId("answers"),
+  quiz: byId("quiz"), echo: byId("echo"), ask: byId("ask"), askCopy: byId("askCopy"), kanjiChar: byId("kanjiChar"), answers: byId("answers"),
   lessonKanji: byId("lessonKanji"), lessonMeaning: byId("lessonMeaning"), lessonReadings: byId("lessonReadings"),
   lessonWords: byId("lessonWords"), lessonPicked: byId("lessonPicked"), lessonBtn: byId("lessonBtn"),
   pauseBtn: byId("pauseBtn"), pauseFuse: byId("pauseFuse"), holdBtn: byId("holdBtn"), holdFuse: byId("holdFuse"), holdText: byId("holdText"),
@@ -426,8 +426,9 @@ function startRound() {
   const q = G.question = Picker.next(cfg.levels, G.enemyIndex);
   G.current = q.x;
   D.roundLevel.textContent = q.x.lvl.toUpperCase();
+  // before the slip is filled: its text is measured there, and while a lesson is up the slip has no width
+  D.quiz.classList.remove("hidden", "teaching", "done", "won", "hurry", "held");
   fillSlip(q);
-  D.reading.innerHTML = "";
   const options = buildAnswers(q, [q.x.lvl], cfg.alike);
   fill(D.answers, ...options.map((option, i) => {
     const b = node("button", "answer");
@@ -443,7 +444,6 @@ function startRound() {
   }));
   lightFuse();
   showEcho(G.ranked ? Echoes.next(q, options, G.enemyHits) : null);      // echoes change the time, and that counts for nothing then
-  D.quiz.classList.remove("hidden", "teaching", "done", "won", "hurry", "held");
   replay(D.quiz, "thrown");
   sayQuestion();
   // timer
@@ -565,35 +565,22 @@ function setStreak(n) {
 /* for the reset in the progress book */
 function forgetStreak() { G.best = G.streak = 0; Store.set(BEST_KEY, "0"); Store.set(STREAK_KEY, "0"); G.echoTold = false; Store.set(ECHO_KEY, ""); }
 
-/* The strip after a right answer: first what was asked, then the rest about the kanji. */
-function stripNodes(target) {
-  const { kind, word } = G.question;
-  const w = word || target.w.find((w) => w[0] !== target.k) || target.w[0];   // 今週 says more than 今
-  const example = en("", "example"), readings = en("", "readings"), gloss = en(target.m, "gloss"), kanji = ja(target.k, "stripKanji");
-  fill(example, ja(w[0], "word"), ja(` ${w[1]}`, "kana"), en(` ${w[2]}`));
-  fill(readings, ...readingNodes(target));
-  const next = node("span", "next");
-  next.setAttribute("aria-hidden", "true");
-  fill(next, ja("続"), en("NEXT"));
-  return [...(kind === "reading" ? [example, kanji, readings, gloss] : kind === "kanji" ? [gloss, kanji, readings, example] : [readings, gloss, example]), next];
-}
-
+/* Nothing is written on the screen: the marked answer says it, and Pause brings readings and words for as long as wanted. */
 function resolveCorrect(target, first) {
   G.right++;
   setStreak(G.streak + 1);
   Audio0.correct();
   D.quiz.classList.add("won");
-  fill(D.reading, ...stripNodes(target));
-  D.reading.classList.toggle("long", D.reading.textContent.length > 56);
   const { kind, word } = G.question;
   say("Correct. ", ...(kind === "reading" ? [ja(`${word[0]}、${word[1]}`), `, ${word[2]}. `] : []), ja(`${target.k}、${readingText(target)}`), `, ${target.m}.`);
   player.trigger("attack");
+  // counted at once: on a page that stalls, a tap may be handled before the blow below is shown, and it goes by this
+  G.enemyHits = Math.max(0, G.enemyHits - 1);
   // impact mid-swing
   later(PACE.impact, () => {
-    enemy.trigger("hit");
+    if (enemy.state !== "defeat") enemy.trigger("hit");      // after such a tap it is falling already
     Audio0.blow();
     shake = 10;
-    G.enemyHits = Math.max(0, G.enemyHits - 1);
     updateHpBars();
     showFlash(G.enemyHits <= 0 ? "撃破！" : "命中！", "R", "#8ff0b4");
   });

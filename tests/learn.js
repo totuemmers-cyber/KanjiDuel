@@ -122,7 +122,9 @@ test("reading questions take turns with the example words, and a missed one is a
   for (const right of [2, 3, 4, 5]) {
     P.kanji["学"] = entry({ level: 4, right, day: p.today() - 16, due: p.today() }); const word = p.question(x).word;
     for (let i = 0; i < 3; i++) { P.record("学", false, "reading"); is(p.question(x).word, word, `${right} right, missed ${i + 1} times`); }
-    P.record("学", true, "reading"); p.day(1); const next = p.question(x); is(next.kind, "reading", "again tomorrow"); P.record("学", true, "reading"); p.day(8); P.record("学", true, "kanji");
+    P.record("学", true, "reading"); p.day(1); const next = p.question(x); is(next.kind, "reading", "again tomorrow"); is(next.word, word, `${right} right: the same word again the next day`);
+    P.record("学", false, "reading"); is(p.question(x).word, word, `${right} right: missed again the next day, still the same word`); P.record("学", true, "reading"); p.day(2); is(p.question(x).word, word, `${right} right: and the day after`);
+    P.record("学", true, "reading"); p.day(9); P.record("学", true, "kanji");
     const later = p.question(x); is(later.kind, "reading", "after the kanji"); ok(next.word !== later.word, `${right} right: both words come after it`); p.day(0);
   }
 });
@@ -241,6 +243,14 @@ test("the first enemy warms up, the last one asks for what was missed", (ok, is)
   const p = page(), P = p.Progress; p.of("n5").slice(0, 40).forEach((x, i) => { P.kanji[x.k] = entry({ level: i % 2, wrong: 1, due: p.today(), miss: i % 2 ? "" : "meaning" }); });
   const missed = (place) => { p.Picker.startRun(["n5"]); return Array.from({ length: 6 }, () => p.Picker.next(p.climb("n5")[place], place).x.k).filter((k) => P.status(k) === "missed").length; };
   is([0, 2, 4].map(missed).join(), "0,3,6", "missed ones among six");
+});
+test("a missed kanji of a lower level comes back in the next run, though only the first enemy has that level for its own", (ok, is) => {
+  const p = page(), P = p.Progress, n5 = p.of("n5"), lost = n5[19].k;
+  n5.slice(0, 19).forEach((x) => { P.kanji[x.k] = entry({ level: 2, wrong: 1, day: p.today() - 3, due: p.today() }); });       // many that sit are waiting too
+  P.kanji[lost] = entry({ level: 0, right: 0, wrong: 1, day: p.today() - 1, due: p.today() - 1, miss: "meaning" });
+  p.Picker.startRun(p.upTo("n3")); const way = p.climb("n3"), asked = [0, 1, 2].map(() => { const q = p.Picker.next(way[0], 0); P.record(q.x.k, true, q.kind); return q.x.k; });
+  ok(asked[0] !== lost, "the run still begins with one that sits"); is(asked[1], lost, "then the missed one: " + asked.join(""));
+  is(P.status(asked[2]), "known", "and one that sits again");
 });
 test("a high ceiling: the own level gets most of the run, the others stay fresh, nothing piles up", (ok) => {
   const p = page(), knows = (x) => x.lvl !== "n2", share = {}; let most = 0;

@@ -237,7 +237,7 @@ button:focus-visible{outline:4px solid #fff; outline-offset:3px;}
 }
 #quiz.thrown .wake{animation:wake .38s ease-out;}
 @keyframes wake{0%{opacity:0;}30%{opacity:.9; clip-path:polygon(0 0,100% 47%,12% 30%,78% 52%,8% 58%,92% 60%,0 100%);}100%{opacity:0; clip-path:polygon(0 40%,60% 49%,12% 48%,48% 52%,8% 53%,52% 55%,0 60%);}}
-#quiz.thrown .answer{animation:rise .16s ease-out both;}
+#quiz.thrown .answer{animation:rise .16s ease-out;}      /* no fill: held at its last frame it would keep a pressed slab from sinking */
 @keyframes rise{0%{translate:0 14px;}100%{translate:0 0;}}
 
 /* right: the sword goes through the slip; both halves stay readable */
@@ -289,7 +289,7 @@ button:focus-visible{outline:4px solid #fff; outline-offset:3px;}
 @keyframes echoOut{0%,70%{opacity:1;}100%{opacity:0;}}
 /* answered, covered, or little time left: the question alone matters */
 #quiz.done #echo, #quiz.held #echo, #quiz.hurry #echo:not(.told){visibility:hidden; opacity:0; pointer-events:none;}
-#quiz:not(.done) .strip{pointer-events:none;}      /* still empty; an echo may lie under it */
+#quiz:not(.done) .strip{pointer-events:none;}      /* empty; an echo may lie under it */
 
 /* answers: lacquer slabs, cut on the slant; a press pushes them into the floor */
 .answers{display:flex; gap:2.2vw; flex-wrap:wrap; justify-content:center; width:100%; padding:0 8px;}
@@ -342,8 +342,9 @@ button:focus-visible{outline:4px solid #fff; outline-offset:3px;}
   .echoBtn:disabled .key{visibility:hidden;}
 }
 
-/* after a right answer: readings, meaning, a word, on a strip of the same paper */
-.strip{position:relative; width:100%; display:flex; justify-content:center;}
+/* the room between slip and answers; the Pause button stands above it. Nothing is written here after an answer:
+   Pause shows readings and words for as long as they are wanted. */
+.strip{position:relative; width:100%; display:flex; justify-content:center; min-height:calc(2.1*clamp(16px,calc(var(--vh,1vh)*2.4),22px));}
 #quiz.teaching .strip{display:none;}
 
 /* Pause: a gold slab where the talisman hung; the fuse shows how long the answer stays */
@@ -367,26 +368,8 @@ button:focus-visible{outline:4px solid #fff; outline-offset:3px;}
 .pause:disabled{background:#d8c8a4; color:#5d4f3c; border-color:#8d7a5c; box-shadow:none; cursor:default;}
 .pause:disabled .fuse{display:none;}
 
-.reading{
-  min-height:2.1em; max-width:100%; padding:.25em 1.3em; text-align:center; position:relative;
-  background:linear-gradient(180deg,#fffaf0,#f7f0e1); color:var(--q-ink); border-left:7px solid var(--q-jade); border-right:7px solid var(--q-jade);
-  font-size:clamp(16px,calc(var(--vh,1vh)*2.4),22px); font-weight:700; line-height:1.6; box-shadow:0 6px 16px rgba(0,0,0,.5);
-  animation:unroll .24s ease-out both;
-}
-@keyframes unroll{0%{clip-path:inset(0 50%);}100%{clip-path:inset(-30px -12px);}}
-.reading:empty{visibility:hidden; animation:none;}
-.reading > * + *{margin-left:.9em;}
-.reading .example, .reading .stripKanji, .reading .next{display:inline-block;}     /* a second line starts with the whole word */
-.reading .example{font-weight:400;}
-#quiz[data-kind=reading] .example{font-weight:700;}
-.reading .stripKanji{font-size:1.25em; line-height:1;}
-.reading .kana, .askedWord .kana{color:#9c2114;}
-/* a tap goes on: the mark says so */
-.reading .next{
-  padding:.12em .6em; background:var(--q-jade); color:#fffaf0; font:700 max(12px,.72em)/1.3 var(--font-display); letter-spacing:.1em; transform:skewX(-9deg); vertical-align:.12em;
-}
-.reading .next [lang=ja]{font-family:var(--font-ja); margin-right:.4em;}
-#quiz.won{cursor:pointer;}
+.askedWord .kana{color:#9c2114;}
+#quiz.won{cursor:pointer;}      /* a tap goes on */
 .sep{opacity:.5;}
 .one{white-space:nowrap;}
 
@@ -527,10 +510,7 @@ button:focus-visible{outline:4px solid #fff; outline-offset:3px;}
 /* ---------- Low screens: phones held sideways ---------- */
 @media (max-height:500px){
   .btn{padding:calc(var(--vh,1vh)*1.6) 40px; font-size:18px;}
-  .reading .next{position:absolute; right:-5px; top:-17px; margin:0;}      /* no room for it in the line */
-  .reading{font-size:15px; padding:.25em .8em; max-width:none; margin:0 -3vw;}       /* a second line would push the slip into the bars */
-  .reading > * + *{margin-left:.55em;}
-  .reading.long{font-size:13px;}
+  .strip{min-height:31.5px;}
   #pauseBtn{bottom:calc(100% + calc(var(--vh,1vh)*1.2) + var(--cw)*.45); margin-bottom:-24px;}
   #quiz{gap:calc(var(--vh,1vh)*1.2); --cw:calc(var(--vh,1vh)*25);}
   #quiz.done #kanjiCard{translate:0 calc(var(--cw)*-.9);}
@@ -559,19 +539,17 @@ button:focus-visible{outline:4px solid #fff; outline-offset:3px;}
 @media (max-width:679px) and (orientation:portrait){
   #quiz{--cw:min(calc(var(--vh,1vh)*20),168px);}
   #kanjiCard{transform-origin:50% 100%; transition:scale .15s ease-out;}
-  #quiz.done #kanjiCard{translate:none; scale:.78;}      /* the fighters stand above it here: it makes room for a second line of readings */
+  #quiz.done #kanjiCard{translate:none; scale:.78;}      /* the fighters stand above it here: it only shrinks */
   #flash{top:19%;}
   .answers{gap:14px;}
-  .reading{font-size:16px; line-height:1.45; padding:.2em .7em;}     /* long readings stay clear of the card */
-  .reading > * + *{margin-left:.6em;}
-  .reading .next{position:absolute; right:-5px; top:-17px; margin:0;}
+  .strip{min-height:33.6px;}
   .answer{flex:1 1 100%; max-width:420px; min-height:48px; padding:calc(var(--vh,1vh)*1.2) 12px; font-size:21px;}
   #quiz[data-kind=kanji] .answer{font-size:33px; padding-top:0; padding-bottom:0;}
   .mark{right:0; top:-14px;}
   #quiz.teaching #lesson{padding:calc(var(--vh,1vh)*1.6) 18px; gap:calc(var(--vh,1vh)*1.2) 18px;}
   #lessonKanji{font-size:min(calc(var(--vh,1vh)*12),96px);}
   #lessonBtn, .lessonBtns .pause{padding-left:14px; padding-right:14px; font-size:15px;}
-  /* no room above the readings: the card moves aside for the button */
+  /* no room above the card: it moves aside for the button */
   #quiz.won #kanjiCard{translate:calc(var(--cw)*-.44) 0;}
   #quiz.won:not([data-kind=meaning]) #kanjiCard{translate:calc(var(--cw)*-.5) 0; scale:.7;}
   #kanjiCard{transition:scale .15s ease-out, translate .15s ease-out;}

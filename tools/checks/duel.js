@@ -3,8 +3,11 @@
 /* Runs in the page: puts up a question of the wanted kind, and finds contents that do not fit. */
 const kit = `
   window.quest = (x, kind) => ({ x, kind, word: kind === "reading" ? readingWord(x) : null });
-  window.ask = (k, kind) => { const real = Picker.next; Picker.next = () => quest(kanjiOf.get(k), kind); startRound(); Picker.next = real; };
+  // the countdown of the answer before is ended: it would put up a question of its own
+  window.ask = (k, kind) => { const real = Picker.next; Picker.next = () => quest(kanjiOf.get(k), kind); G.reviewLeft = 0; startRound(); Picker.next = real; };
   window.KINDS = ["meaning", "reading", "kanji"];
+  // the word of this blow at its largest. The word of the blow before has ended and still counts as an animation: it is passed over
+  window.hitWord = () => document.getAnimations().some((a) => a.effect.target === D.flash && a.playState === "running" && a.currentTime > 240);
   window.within = (e, f, by = 0) => { const a = e.getBoundingClientRect(), b = f.getBoundingClientRect(); return a.left >= b.left + by && a.right <= b.right - by && a.top >= b.top + by && a.bottom <= b.bottom - by; };
   window.longest = (n, of) => KANJI.filter((x) => of(x)).sort((a, b) => of(b).length - of(a).length).slice(0, n);
   window.still = () => { const s = document.createElement("style"); s.textContent = "*{transition:none!important;animation:none!important}"; document.head.append(s); return s; };
@@ -59,7 +62,7 @@ module.exports = ({ open: openPage, check, sleep, jobs, sizes }) => {
       await want(kind + ": card or answers cut off, or a fighter covered", "inside('#kanjiCard') && inside('#answers') && !over(box('#kanjiCard'), box('#answers')) && [.27, .73].every((x) => Math.abs(W * x - W / 2) - 40 * FIGHTER_SCALE > (box('#kanjiCard').r - box('#kanjiCard').l) / 2 || box('#kanjiCard').t > GROUND - 15)");
       await p.shot(pic);
       await p.answer(true); await sleep(900);
-      await want(kind + ": the answer is not all there", "inside('#reading') && inside('#kanjiCard') && !['#kanjiCard','#reading','#answers','#muteBtn'].some((s) => over(box('#pauseBtn'), box(s))) && !over(box('#kanjiCard'), box('#roundBanner')) && !over(box('#reading'), box('#kanjiCard'))");
+      await want(kind + ": the answer is not all there", "inside('#kanjiCard') && !['#kanjiCard','#answers','#muteBtn'].some((s) => over(box('#pauseBtn'), box(s))) && !over(box('#kanjiCard'), box('#roundBanner')) && !over(box('#kanjiCard'), box('#answers'))");
       await p.shot(pic + "-hit");
       if (pic.endsWith("a")) {
         await p.eval(`G.playerHp = 100; ask("${k}", "${kind}")`); await p.answer(false); await p.until("G.scene==='lesson'"); await sleep(450);
@@ -76,23 +79,14 @@ module.exports = ({ open: openPage, check, sleep, jobs, sizes }) => {
     const left = await p.eval("G.timeLeft"); await p.click("#resumeBtn"); await sleep(100);
     await want("the question does not come back", `G.scene === 'duel' && G.timerActive && G.timeLeft <= ${left} && G.timeLeft > ${left} - 1 && shown('#kanjiChar') && shown('.answer .meaning')`);
     await p.eval("G.playerHp = 100; G.enemyHits = 3; ask('六', 'meaning')");
-    await p.answer(true); await sleep(520);          // the word is at its largest, the talisman has moved
+    await p.answer(true); await p.until("hitWord()");      // the word is at its largest, the talisman has moved
     await want("hit word cut off or on top of something", "D.flash.classList.contains('show') && inside('#flash') && !['#kanjiCard','#muteBtn','#enemyTag .hpbar','#roundBanner'].some((s) => over(box('#flash'), box(s)))");
     await want("talisman hides the blow", "inside('#kanjiCard') && (box('#kanjiCard').b < GROUND - 75 * FIGHTER_SCALE || box('#kanjiCard').t > GROUND - 15) && !over(box('#kanjiCard'), box('#roundBanner'))");
-    await want("reading cut off", "inside('#reading') && !over(box('#reading'), box('#answers'))");
     await p.shot(name + "-3b-hit");
     await p.until("document.getAnimations().every((a) => a.playState !== 'running' || a.effect.target.id !== 'kanjiCard')");     // it has landed
-    await p.eval("G.reviewLeft = G.reviewMax = 60");      // the next check takes its time
-    const tight = await p.eval(`(() => { const was = G.question, calm = still(), out = [];       // the longest strips push the talisman up
-      for (const kind of KINDS) { D.quiz.setAttribute("data-kind", kind); for (const t of KANJI) {
-        G.question = quest(t, kind); if (kind === "reading" && !G.question.word) continue;
-        fill(D.reading, ...stripNodes(t)); D.reading.classList.toggle("long", D.reading.textContent.length > 56);
-        const c = box("#kanjiCard"); if (over(c, box("#roundBanner")) || over(c, box("#reading")) || !(c.b < GROUND - 75 * FIGHTER_SCALE || c.t > GROUND - 15)) out.push(kind + " " + t.k);
-      } }
-      G.question = was; D.quiz.setAttribute("data-kind", was.kind); fill(D.reading, ...stripNodes(was.x)); calm.remove(); return out.slice(0, 12).join(", "); })()`);
-    if (tight) bad.push("no room for the strip of " + tight);
+    await p.eval("G.reviewLeft = G.reviewMax = 60");      // the next checks take their time
     await sleep(700);
-    await want("Pause cut off or on top of something", "inside('#pauseBtn') && hits('#pauseBtn') && box('#pauseBtn').b - box('#pauseBtn').t >= 44 && !['#kanjiCard','#reading','#answers','#flash','#muteBtn'].some((s) => over(box('#pauseBtn'), box(s)))");
+    await want("Pause cut off or on top of something", "inside('#pauseBtn') && hits('#pauseBtn') && box('#pauseBtn').b - box('#pauseBtn').t >= 44 && !['#kanjiCard','#answers','#flash','#muteBtn'].some((s) => over(box('#pauseBtn'), box(s)))");
     await want("Pause covers a fighter", "box('#pauseBtn').t > GROUND || [.27, .73].every((x) => Math.abs(W * x - W / 2) - 40 * FIGHTER_SCALE > (box('#pauseBtn').r - box('#pauseBtn').l) / 2)");
     await p.click("#pauseBtn"); await sleep(3300);
     await want("the paused answer is not all there", "G.scene === 'lesson' && inside('#lesson') && inside('#lessonBtn') && !over(box('#lesson'), box('#answers')) && [1,2,3].every((n) => inside(`.answer:nth-child(${n})`))");
@@ -156,9 +150,10 @@ module.exports = ({ open: openPage, check, sleep, jobs, sizes }) => {
   jobs.push(async () => {
     const p = await open(1180, 820); await p.begin();
     await p.answer(true); await sleep(300);
-    const read = await p.eval("({ c: contrast('#reading'), size: parseFloat(getComputedStyle(D.reading).fontSize), t: D.reading.textContent })");
-    check("the reading is easy to read", read.c >= 7 && read.size >= 16 && read.t, JSON.stringify(read));
-    await p.shot("reading");
+    check("a right answer writes nothing over the fight", await p.eval("!document.querySelector('#reading, .reading') && D.quiz.classList.contains('won') && shown('#pauseBtn')"));
+    const sunk = await p.eval("(() => { const top = (b) => b.getBoundingClientRect().top, all = [...D.answers.children]; return top(all.find((b) => b.classList.contains('picked'))) - top(all.find((b) => !b.classList.contains('picked'))); })()");
+    check("the chosen answer is pressed into the floor", Math.abs(sunk - 6) < 0.6, sunk + " px lower than the others");
+    await p.shot("right");
     await p.answer(false); await p.until("G.scene==='lesson'");
     const low = await p.eval("['#lessonMeaning','#lessonReadings','#lessonWords','#lessonPicked','.answer.correct','.answer.wrong'].map((s) => [s, contrast(s)]).filter((x) => x[1] < 4.5)");
     check("the lesson has enough contrast", !low.length, JSON.stringify(low));
@@ -230,7 +225,7 @@ module.exports = ({ open: openPage, check, sleep, jobs, sizes }) => {
     const p = await open(w, h), bad = []; await p.begin();
     for (const [k, kind] of [["六", "meaning"], ["末", "reading"], ["枚", "kanji"]]) {
       await p.eval(`G.enemyHits = 3; ask("${k}", "${kind}"); D.answers.children[1].querySelector(".meaning").textContent = "elephant / phenomenon"; ''`); await p.answer(true);
-      await p.until("(document.getAnimations().find((a) => a.effect.target === D.flash) || {}).currentTime > 240");      // the word is at its largest
+      await p.until("hitWord()");      // the word is at its largest
       const on = await p.eval("[...['#kanjiCard','#muteBtn','#enemyTag .hpbar','#roundBanner'].filter((s) => over(box('#flash'), box(s))), ...(inside('#flash') ? [] : ['the edge'])].join()"); if (on) bad.push(kind + " on " + on); await p.shot(`upright-${w}-${kind}`);
     }
     check(`the hit word leaves the slip free ${w}x${h}`, !bad.length, bad.join("; "));
@@ -239,7 +234,7 @@ module.exports = ({ open: openPage, check, sleep, jobs, sizes }) => {
     const p = await open(w, h, { calm: true }), bad = []; await p.begin();
     for (const [k, kind] of [["六", "meaning"], ["末", "reading"], ["枚", "kanji"]]) {
       await p.eval(`G.enemyHits = 3; ask("${k}", "${kind}")`); await p.answer(true); await sleep(400);
-      if (!(await p.eval("inside('#kanjiCard') && hits('#pauseBtn') && !['#kanjiCard','#reading','#answers'].some((s) => over(box('#pauseBtn'), box(s)))"))) bad.push(kind);
+      if (!(await p.eval("inside('#kanjiCard') && hits('#pauseBtn') && !['#kanjiCard','#answers'].some((s) => over(box('#pauseBtn'), box(s)))"))) bad.push(kind);
     }
     check(`reduced motion: Pause leaves the kanji free ${w}x${h}`, !bad.length, bad.join());
   });

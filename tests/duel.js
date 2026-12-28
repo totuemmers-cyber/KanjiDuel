@@ -64,14 +64,27 @@ test("the countdown runs its time, then counts as a miss", (ok, is) => {
   ok(p.D.answers.children.every((b) => mark(b) === (b.option.right ? "right" : "")), "only the right answer is marked");
   ok(p.D.lessonPicked.textContent.includes("Time ran out"), "the lesson says why");
 });
-test("a right answer shows reading, meaning and a word", (ok, is) => {
-  const p = makePage(); p.begin(); const x = p.G.current;
-  p.click(p.button(true)); p.wait(200);
-  const t = p.D.reading.textContent;
-  ok([...x.kun, ...x.on].every((r) => t.includes(r.replace(".", ""))) && t.includes(x.m) && t.includes(x.w[0][0]), t);
+test("a right answer marks the answers, counts at once and goes on by itself", (ok, is) => {
+  const p = makePage(); p.begin(); const hits = p.G.enemyHits;
+  p.click(p.button(true)); is(p.G.enemyHits, hits - 1, "the hit counts at once"); is(p.D.enemyHp.style.width, "100%", "the bar waits for the blow");
+  p.wait(300); ok(p.D.enemyHp.style.width !== "100%", "then it drops"); is(p.G.enemyHits, hits - 1, "and it counted once");
   ok(p.D.answers.children.every((b) => mark(b) === (b.option.right ? "right" : "") && b.disabled), "marks");
-  p.wait(p.PACE.right); is(p.G.scene, "resolving", "the first time ever it stays a little longer"); ok(p.PACE.first >= 3800, "about four seconds");
-  p.wait(p.PACE.first - p.PACE.right); is(p.G.scene, "duel", "goes on by itself"); is(p.D.reading.textContent, "", "cleared for the next kanji");
+  ok(!/id="reading"/.test(read("index.html")), "no strip of readings: Pause shows them");
+  p.wait(p.PACE.right - 100); is(p.G.scene, "resolving", "the first time ever it stays a little longer"); ok(p.PACE.first >= 3800, "about four seconds");
+  p.wait(p.PACE.first - p.PACE.right); is(p.G.scene, "duel", "goes on by itself");
+});
+test("a tap that is handled before the blow is shown still finds the enemy beaten", (ok, is) => {
+  const p = makePage(); p.begin(); p.G.enemyHits = 1; p.click(p.button(true));
+  p.G.readyAt = 0; p.click(p.D.app);          // a page that stalled: the tap comes first, the blow after it
+  is(p.enemy.state, "defeat", "it falls"); p.wait(300); is(p.enemy.state, "defeat", "and the late blow does not raise it again"); ok(p.G.scene !== "duel", "no further question");
+  p.wait(3000); is(p.G.scene, "intro", "then the next enemy"); is(p.G.enemyIndex, 1, "the second one");
+});
+test("the slip is measured while it is there, also for the question after a lesson", (ok, is) => {
+  const p = makePage(); p.begin(); const hidden = [];
+  Object.defineProperty(p.D.kanjiChar, "clientWidth", { get() { hidden.push(p.D.quiz.classList.contains("teaching") || p.D.quiz.classList.contains("hidden")); return 100; } });
+  p.wrong(); ok(p.D.quiz.classList.contains("teaching"), "the lesson is up"); p.goOn(); is(p.G.scene, "duel", "the next question");
+  is(hidden.join(), "false", "measured once, with the lesson gone");
+  p.right(); is(hidden.join(), "false,false", "and after a right answer");
 });
 test("Pause keeps the answer after a hit, until the player goes on", (ok, is) => {
   const p = makePage(); p.begin(); const x = p.G.current; p.click(p.button(true));
@@ -144,12 +157,12 @@ test("reading: the word on the slip, kana to choose, two seconds more, and no re
   is(p.D.kanjiChar.textContent, word, "slip"); is(p.D.kanjiCopy.textContent, word, "its other half"); is(p.D.ask.textContent, p.D.askCopy.textContent, "label on both halves");
   ok(p.D.ask.textContent.includes("READING?"), "label"); is(p.G.timeMax, p.G.enemy.timer + 2, "time");
   ok(p.D.answers.children.every((b) => b.lang === "ja"), "answers in Japanese"); is(p.D.kanjiChar.children[0].lang, "ja", "language of the word");
-  const shown = [p.D.kanjiChar, p.D.kanjiCopy, p.D.ask, p.D.reading, p.D.lessonMeaning, p.D.lessonWords].map((e) => e.textContent).join(" ");
+  const shown = [p.D.kanjiChar, p.D.kanjiCopy, p.D.ask, p.D.lessonMeaning, p.D.lessonWords].map((e) => e.textContent).join(" ");
   ok(!shown.includes(kana), "the reading is not on the screen: " + shown);
   const said = p.D.status.children.map((e) => e.textContent); ok(!said.join("").includes(word), "a screen reader would speak the word: " + said); is(p.D.kanjiChar.attrs["aria-hidden"], "true", "slip hidden from it");
   is(said.filter((t) => t === kana).length, 1, "the right answer is only said as one of the three");
-  p.click(p.button(true)); p.wait(300); const strip = p.D.reading.textContent;
-  ok(strip.startsWith(`${word} ${kana} ${meaning}`) && strip.includes("末") && strip.includes("end"), strip);
+  p.click(p.button(true)); p.wait(500); p.click(p.D.pauseBtn); is(p.G.scene, "lesson", "Pause after the right answer");
+  ok(p.D.lessonMeaning.textContent.startsWith(word + kana + meaning) && p.D.lessonMeaning.textContent.includes("end"), p.D.lessonMeaning.textContent); is(p.D.lessonKanji.textContent, "末", "its kanji"); ok(p.D.lessonPicked.textContent.includes("right"), "says it was right");
 });
 test("a missed reading: whose reading was chosen, the word first in the lesson and in the study list", (ok, is) => {
   const p = makePage(); p.begin(); ask(p, "末", "reading"); const [word, kana, meaning] = p.G.question.word, b = p.button(false); p.wrong();
@@ -163,7 +176,7 @@ test("kanji: the meaning with a first reading on the slip, kanji to choose", (ok
   ok(p.D.kanjiChar.textContent.replace(/\s/g, "") === "counterforflatitemsマイ", p.D.kanjiChar.textContent); is(p.D.kanjiCopy.textContent, p.D.kanjiChar.textContent, "both halves");
   is(p.D.kanjiChar.children[0].lang, "en", "English"); is(p.G.timeMax, p.G.enemy.timer + 1, "time"); ok(p.D.answers.children.every((b) => /^[一-鿿]$/.test(b.option.text) && b.lang === "ja"), "kanji on the buttons");
   const b = p.button(false); p.wrong(); is(p.D.lessonPicked.textContent, `You chose ${b.option.x.k} — that is ${b.option.x.m}`, "the choice"); p.goOn();
-  p.click(p.button(true)); p.wait(300); ok(p.D.reading.textContent.startsWith("counter for flat items枚"), p.D.reading.textContent);
+  p.click(p.button(true)); p.wait(500); p.click(p.D.pauseBtn); is(p.D.lessonKanji.textContent, "枚", "Pause shows the kanji"); is(p.D.lessonMeaning.textContent, "counter for flat items", "and its meaning");
 });
 test("every slip can be written: no kanji is without contents or without end", (ok) => {
   const p = makePage(); p.begin();
@@ -190,7 +203,7 @@ test("keys: 1–3 answer, P pauses, Space and Enter go on but never restart a du
 test("after a right answer a tap goes on, but not at once and not on a control", (ok, is) => {
   const p = makePage(); p.begin(); const x = p.G.current; p.click(p.button(true)); p.wait(100); p.click(p.D.answers); is(p.G.current, x, "a double tap");
   p.wait(400); p.click(p.D.muteBtn); is(p.G.scene, "resolving", "sound"); p.click(p.D.pauseBtn); is(p.G.scene, "lesson", "Pause pauses"); p.wait(500); p.click(p.D.app); p.wait(500);
-  p.click(p.button(true)); p.wait(500); ok(p.D.reading.textContent.includes("NEXT"), "it says so"); p.click(p.D.reading); is(p.G.scene, "duel", "the paper strip"); is(p.G.enemyHits, 1, "both blows count"); p.wait(500);
+  p.click(p.button(true)); p.wait(500); p.click(p.D.quiz); is(p.G.scene, "duel", "a tap beside the answers"); is(p.G.enemyHits, 1, "both blows count"); p.wait(500);
   p.click(p.button(false)); p.wait(600); p.click(p.D.answers); is(p.G.scene, "resolving", "not after a miss"); p.wait(600); is(p.G.scene, "lesson", "the lesson comes");
 });
 test("a break in a question: covered, no time lost, the same question again", (ok, is) => {
