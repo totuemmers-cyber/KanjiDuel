@@ -15,6 +15,8 @@ const Help = {
     body.tabIndex = 0; body.scrollTop = 0;
     body.focus({ preventScroll: true });                  // arrow keys scroll at once
   },
+  /* In a break the ? stands where the pause diamond stood: the second tap of a double tap must not open the page. */
+  press() { if (G.scene !== "waiting" || ready()) this.show(); },
   hide() {
     if (!this.open) return;
     this.open = false;
@@ -111,7 +113,7 @@ const Help = {
     ];
   },
 };
-document.getElementById("helpBtn").addEventListener("click", () => Help.show());
+document.getElementById("helpBtn").addEventListener("click", (e) => { if (!heard(e)) Help.press(); });
 document.getElementById("helpCloseBtn").addEventListener("click", () => Help.hide());
 /* game.js turns the sound on or off in the same click, a moment later */
 document.getElementById("muteBtn").addEventListener("click", () => { if (Help.open) setTimeout(() => Help.showMuted(), 0); });

@@ -85,6 +85,7 @@ const G = {
   echo: null,            // the echo beside this question, see Echoes in learn.js
   echoTold: false,       // the player has read what an echo is
   ranked: true,          // every question of this run had the usual fuse: only then it counts for the high scores
+  score: null,           // { run, place } among the high scores, once the last enemy is beaten
   longest: 0,            // the longest streak reached in this run
   missed: new Map(),     // kanji missed in this run, in order
   missedWords: new Map(),         // and the word, where its reading was missed
@@ -305,8 +306,9 @@ function later(ms, step) {
   const run = G.run;
   setTimeout(() => { if (run === G.run) step(); }, ms);
 }
+let turns = 0;           // counts the screens, so that a finger from an earlier one presses nothing
 function enter(scene) {
-  G.scene = scene; G.readyAt = performance.now() + TAP_GUARD;
+  turns++; G.scene = scene; G.readyAt = performance.now() + TAP_GUARD;
   D.app.setAttribute("data-scene", scene);         // duel.css shows the pause diamond by it
 }
 const ready = () => performance.now() >= G.readyAt;
@@ -321,12 +323,13 @@ function startGame() {
   G.timerActive = false;
   G.reviewLeft = 0;
   G.playerHp = G.playerMaxHp;
-  G.asked = 0; G.right = 0; G.time = 0; G.longest = 0; G.ranked = true;
+  G.asked = 0; G.right = 0; G.time = 0; G.longest = 0; G.ranked = true; G.score = null;
   G.missed = new Map(); G.missedWords = new Map(); G.mended = new Set();
   Echoes.startRun();
   G.road = Roads.current;
   G.before = { met: Progress.met(upTo(G.road)), known: Progress.known(upTo(G.road)), best: G.best };
   Picker.startRun(upTo(G.road));
+  readStreak();
   player.trigger("idle");
   D.title.classList.add("hidden");
   const way = climb(G.road);
@@ -548,12 +551,15 @@ function onAnswer(picked) {
   const was = Progress.status(target.k);
   Progress.record(target.k, correct, G.question.kind);
   Echoes.answered(target.k, correct);
+  readStreak();
   if (correct && was === "missed") G.mended.add(target.k);
   if (correct) resolveCorrect(target, was === "new");
   else resolveWrong(target, picked);
 }
 function timeout() { onAnswer(null); }
 
+/* Another tab may have gone on with the streak, or ended it. What could not be saved lives only here. */
+function readStreak() { if (!Store.failed.has(STREAK_KEY)) G.streak = stored(STREAK_KEY); }
 function setStreak(n) {
   G.streak = n;
   Store.set(STREAK_KEY, String(n));
@@ -576,6 +582,7 @@ function resolveCorrect(target, first) {
   player.trigger("attack");
   // counted at once: on a page that stalls, a tap may be handled before the blow below is shown, and it goes by this
   G.enemyHits = Math.max(0, G.enemyHits - 1);
+  if (G.enemyHits <= 0 && G.enemyIndex + 1 >= G.lineup.length) rankRun();      // the run is won, even if the page is closed now
   // impact mid-swing
   later(PACE.impact, () => {
     if (enemy.state !== "defeat") enemy.trigger("hit");      // after such a tap it is falling already
@@ -725,12 +732,17 @@ function runSummary(ending, ...score) {
   return body;
 }
 
+/* only a finished run counts, and only with the usual fuse; once */
+function rankRun() {
+  if (G.ranked && !G.score) G.score = Progress.addScore(G.road, G.asked - G.right, Math.max(0, G.time + Echoes.change), Echoes);
+  return G.score;
+}
+
 function victory() {
   enter("victory");
   player.trigger("win");
   Audio0.win(); Music.stop(4);
-  // only a finished run counts, and only with the usual fuse
-  const score = G.ranked ? scoreNodes(G.road, Progress.addScore(G.road, G.asked - G.right, Math.max(0, G.time + Echoes.change), Echoes), Echoes.change)
+  const score = G.ranked ? scoreNodes(G.road, rankRun(), Echoes.change)
     : [node("p", "scoreLine", "Not ranked: only runs with the usual fuse count for the high scores.")];
   showMessage({ kind: "victory", stamp: "勝利", title: "天下無双", sub: "VICTORY · UNRIVALLED", button: ["再", "DUEL AGAIN"],
     body: runSummary(node("p", "", G.road === "n5"
@@ -755,70 +767,99 @@ function onMessageButton() {
   else if (G.scene === "gameover" || G.scene === "victory") startGame();
 }
 D.startBtn.addEventListener("click", onStart);
-D.msgBtn.addEventListener("click", onMessageButton);
-D.homeBtn.addEventListener("click", () => { if (ready() && (G.scene === "gameover" || G.scene === "victory")) toTitle(); });
-D.pauseBtn.addEventListener("click", pauseReview);
-D.holdBtn.addEventListener("click", pauseReview);
-D.waitBtn.addEventListener("click", () => { if (ready()) hold(); });
-D.resumeBtn.addEventListener("click", resume);
-D.leaveBtn.addEventListener("click", () => { if (G.scene === "waiting" && ready()) toTitle(); });
 D.answers.addEventListener("pointerdown", () => { G.pressedAt = performance.now(); });
+/* What each button does. A click that follows a lifted finger which was heard already (below) does nothing more. */
+const TAPS = {}; let lifted = -1e4;
+const heard = (e) => e.detail !== 0 && performance.now() - lifted < 600;
+function onTap(id, act) { TAPS[id] = act; byId(id).addEventListener("click", (e) => { if (!heard(e)) act(e); }); }
+onTap("msgBtn", onMessageButton);
+onTap("homeBtn", () => { if (ready() && (G.scene === "gameover" || G.scene === "victory")) toTitle(); });
+onTap("pauseBtn", pauseReview);
+onTap("holdBtn", pauseReview);
+onTap("waitBtn", () => { if (ready()) hold(); });
+onTap("resumeBtn", resume);
+onTap("leaveBtn", () => { if (G.scene === "waiting" && ready()) toTitle(); });
 /* Two hands: a browser sends no click while a second finger is down, so then the lifted finger itself counts.
    It has to lift from the button it came down on: sliding off takes the choice back, as with one finger.
    A click that comes all the same finds the question answered. An echo counts as soon as it is touched: the
-   finger on the answer may lift first, and that ends the question. */
+   finger on the answer may lift first, and that ends the question.
+   The other buttons, and a tap anywhere to go on, count the same way, if the screen is still the one the
+   finger came down on and the finger has not been dragged. */
 const fingers = new Map(); let together = false;
+const DRAG = 10;         // px a finger may wander in a tap
+const tapState = () => [turns, G.scene, G.readyAt, Help.open, Book.open].join();
+function tapOf(e) {
+  if (!e || !e.closest) return null;
+  for (const id in TAPS) { const b = e.closest("#" + id); if (b) return b; }
+  return (G.scene === "resolving" || G.scene === "lesson") && e.closest("#app") ? D.app : null;
+}
 D.app.addEventListener("pointerdown", (e) => {
   if (e.isPrimary) { fingers.clear(); together = false; }        // the first finger: nothing older can still be down
-  const on = (what) => (e.target && e.target.closest ? e.target.closest(what) : null), echo = on(".echoBtn");
-  fingers.set(e.pointerId, on(".answer"));
+  lifted = -1e4;
+  const on = (what) => (e.target && e.target.closest ? e.target.closest(what) : null), echo = on(".echoBtn"), answer = on(".answer");
+  fingers.set(e.pointerId, answer && G.scene === "duel" ? answer : { b: tapOf(e.target), state: tapState(), x: e.clientX, y: e.clientY });
   if (fingers.size > 1) together = true;
   if (echo) onEcho(echo.option);
 });
 D.app.addEventListener("pointerup", (e) => {
-  const b = fingers.get(e.pointerId); fingers.delete(e.pointerId);
-  if (!b || !together) return;
+  const f = fingers.get(e.pointerId); fingers.delete(e.pointerId);
+  if (!f || !together) return;
   const at = document.elementFromPoint(e.clientX, e.clientY);       // e.target stays the button that was pressed
-  if (at && at.closest(".answer") === b) onAnswer(b.option);
+  if (f.option) { if (at && at.closest(".answer") === f) onAnswer(f.option); return; }
+  const b = f.b; if (b || tapOf(at)) lifted = performance.now();
+  if (!b) return;
+  if (b.disabled || f.state !== tapState() || Math.hypot(e.clientX - f.x, e.clientY - f.y) > DRAG || tapOf(at) !== b) return;
+  if (b === D.app) onSkip(e); else TAPS[b.id]({ detail: 1, target: b });
 });
 D.app.addEventListener("pointercancel", (e) => { fingers.delete(e.pointerId); });
 /* After a right answer, and in a paused lesson, a tap anywhere goes on; while the fuse of a lesson burns
    only Continue does, as a tap may have meant Pause. */
-D.app.addEventListener("click", (e) => {
+function onSkip(e) {
   const on = (id) => !!(e.target && e.target.closest && e.target.closest(id));
   if (on("#muteBtn") || on("#pauseBtn") || on("#holdBtn")) return;
   if (G.scene === "resolving" && G.reviewLeft && ready()) goOn();
   else if (on("#lessonBtn") || !G.reviewLeft) endLesson();
-});
+}
+D.app.addEventListener("click", (e) => { if (!heard(e)) onSkip(e); });
+TAPS.lessonBtn = onSkip;
+TAPS.helpBtn = () => Help.press();      // help.js hears its click itself
 
 function showMuted() {
   D.muteBtn.classList.toggle("off", Audio0.muted);
   D.muteBtn.setAttribute("aria-pressed", String(Audio0.muted));
   D.muteBtn.classList.toggle("calls", G.scene === "title" && Audio0.waiting());
 }
-D.muteBtn.addEventListener("click", (e) => {
+onTap("muteBtn", (e) => {
   if (e.detail) D.muteBtn.blur();                  // clicked, not pressed with a key: the next Space is for the duel
   // on the title this very tap may be the one that lets the music begin: then it must not mute it
   if (G.scene === "title" && !Audio0.muted && performance.now() - Audio0.woken < 400) { showMuted(); return; }
   Audio0.muted = !Audio0.muted;
   Music.mute(Audio0.muted);
   Store.set(MUTE_KEY, Audio0.muted ? "1" : "0");
-  showMuted();
+  showMuted(); if (Help.open) Help.showMuted();
 });
 
+/* Where a key gives no Latin letter or digit (Japanese input, Cyrillic, the digits of AZERTY), its place on the keyboard counts. */
+const KEY_PLACES = { Digit1: "1", Digit2: "2", Digit3: "3", Numpad1: "1", Numpad2: "2", Numpad3: "3", KeyP: "p" };
+function keyOf(e) {
+  const t = e.target || {};
+  if (/^[a-z0-9]$/i.test(e.key) || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable) return e.key;
+  return KEY_PLACES[e.code] || e.key;
+}
 /* 1–3 answer; ← and → answer an echo; P pauses, also in a question; Enter or Space goes on */
 document.addEventListener("keydown", (e) => {
   const go = e.key === "Enter" || e.key === " ", onButton = !!e.target && e.target.tagName === "BUTTON";
   if (e.repeat && go && onButton) e.preventDefault();       // a held key would press every button that comes up
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || Help.open) return;      // the help page has its own keys, also in a break
-  if (G.scene === "duel" && /^[1-3]$/.test(e.key)) {
-    const b = D.answers.children[Number(e.key) - 1];
+  const key = keyOf(e);
+  if (G.scene === "duel" && /^[1-3]$/.test(key)) {
+    const b = D.answers.children[Number(key) - 1];
     if (b) onAnswer(b.option);
-  } else if (G.scene === "duel" && G.echo && /^Arrow(Left|Right)$/.test(e.key)) {
-    onEcho(G.echo.options[e.key === "ArrowLeft" ? 0 : 1]);
-  } else if (G.scene === "waiting" && /^(p|Escape)$/i.test(e.key)) {
+  } else if (G.scene === "duel" && G.echo && /^Arrow(Left|Right)$/.test(key)) {
+    onEcho(G.echo.options[key === "ArrowLeft" ? 0 : 1]);
+  } else if (G.scene === "waiting" && /^(p|Escape)$/i.test(key)) {
     resume();
-  } else if (/^p$/i.test(e.key)) {
+  } else if (/^p$/i.test(key)) {
     if (G.scene === "duel") hold();
     else if (G.reviewLeft) pauseReview(); else endLesson();
   } else if (Book.open) { /* the book has its own keys */

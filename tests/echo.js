@@ -37,6 +37,33 @@ test("an echo is a kanji answered right some questions ago, with one fitting but
   }
   ok([...forms].every((f) => /^(meaning|reading) enja$|^kanji jaen$/.test(f)) && forms.size === 3, [...forms].join());
 });
+/* the pair an echo would show, had these kanji been answered right long enough ago */
+function pairOf(p, q, list) {
+  p.Echoes.startRun(); p.Picker.startRun(); list.forEach((x, i) => { p.Picker.asked.set(x.k, i); p.Echoes.answered(x.k, true); }); p.Picker.turn = list.length + 5;
+  return p.Echoes.pair({ x: q, kind: "meaning", word: null }, [{ x: q }]);
+}
+/* kanji of a level that fit on the slip and mean nothing like those already chosen */
+function apart(p, level, n, chosen = []) {
+  const got = [];
+  for (const x of p.KANJI) if (got.length < n && x.lvl === level && p.echoWord(x).length <= 12 && ![...chosen, ...got].some((y) => y === x || p.sameMeaning(x, y))) got.push(x);
+  return got;
+}
+test("the kanji beside an echo is of the same level where there is one, else of another", (ok, is) => {
+  const p = makePage({ seed: 7 }), [q, a, b] = apart(p, "n5", 3), [c, d] = apart(p, "n4", 2, [q, a, b]);
+  for (let i = 0; i < 30; i++) { const [x, y] = pairOf(p, q, [a, c, b, d]); is(x.lvl, y.lvl, `${x.k} beside ${y.k}`); }
+  const two = pairOf(p, q, [a, c]); ok(two && two.includes(a) && two.includes(c), "no other of its level: one of another level");
+  for (let i = 0; i < 10; i++) ok(!!pairOf(p, q, [a, b, c]), "three of two levels always give a pair");
+  is(pairOf(p, q, [a]), null, "one alone gives none");
+});
+test("a meaning keeps its hint in brackets on an echo, or stays out when that is too long", (ok, is) => {
+  const p = makePage(), head = (x) => x.m.split("/")[0].trim(), hinted = p.KANJI.filter((x) => head(x).includes("("));
+  for (const x of p.KANJI) is(p.echoWord(x), head(x), x.k);
+  const [q, a] = apart(p, "n5", 2), free = (x) => !p.sameMeaning(q, x) && !p.sameMeaning(a, x);
+  const short = hinted.find((x) => head(x).length <= 12 && free(x)), long = hinted.find((x) => head(x).length > 12 && head(x).replace(/\(.*?\)/, "").trim().length <= 12 && free(x));
+  ok(short && long, "the data has both kinds");
+  ok(pairOf(p, q, [a, short]), `${short.k} ${short.m} fits`); is(p.makeEcho("meaning", short, a).text, head(short), "with its hint");
+  is(pairOf(p, q, [a, long]), null, `${long.k} ${long.m} is too long with its hint`);
+});
 test("right takes three seconds off, wrong adds three, ignoring it costs nothing, and only the time changes", (ok, is) => {
   for (const [right, change] of [[true, -3], [false, 3], [null, 0]]) {
     const p = learner(); firstEcho(p); const saved = p.Progress.text(), asked = p.G.asked;

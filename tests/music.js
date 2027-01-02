@@ -213,4 +213,9 @@ test("the music steps back for right and wrong, whatever else happens to it", as
   for (const f of ["correct", "wrong"]) { moves.length = 0; Audio0[f](); ok(moves.length === 2 && moves[0][0] < 0.5 && moves[0][1] === 10 && moves[1][0] === 1 && moves[1][1] > 10.3 && moves[1][1] < 11, `${f}: ${JSON.stringify(moves)}`); }
   moves.length = 0; Music.mute(true); Music.duck(0.5); is(moves[0][0], 0, "muted"); is(moves[2][0], 1, "only its own knob comes back"); is(moves.length, 3, "moves");
 });
+test("the music does not step back for effects that are turned off", async (ok, is) => {
+  const { p, load } = await withEffects(), { Music, Audio0 } = p, ducked = []; await load(); Music.duck = (s) => ducked.push(s);
+  const at = (v) => { Audio0.setVolume(v); ducked.length = 0; Audio0.correct(); Audio0.wrong(); Audio0.blow(); Audio0.blow(true); Audio0.gong(); return ducked.join(); };
+  is(at(0), "", "at volume 0"); is(at(0.1), "0.5,0.6,0.4,0.4,0.8", "turned up a little"); is(at(0), "", "off again");
+});
 };

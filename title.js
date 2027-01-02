@@ -353,7 +353,7 @@ const Shelf = {
   card: false, from: 0,                      // the card is open; how far the book was scrolled
   FILTERS: [["", "All"], ...Book.STATES, ["due", "Next up"]],
   SAYS: {
-    "": "Tap a kanji for its readings and words.", known: "Right on two different days.", learning: "Right once. A second day makes them known.",
+    "": "Tap a kanji for its readings and words.", known: "Right on two different days.", learning: "Not known yet. Right on another day makes them known.",
     missed: "Wrong last time. They return until you get them right.", new: "Not met yet. Your runs bring the common ones first.", due: "Your next runs ask for these first.",
   },
   NONE: { known: "None yet. A kanji is known when you got it right on two different days.", learning: "None. What you get right for the first time is listed here.", missed: "None. Everything you missed is put right.", new: "None. You have met them all!", due: "None. Your runs bring new kanji, or the weakest ones." },
@@ -466,7 +466,7 @@ const Shelf = {
     fill(byId("sheetWords"), ...x.w.map(wordNode));
     const name = Book.STATES.find(([id]) => id === state)[1], head = node("p", "sheetName"), facts = node("p", "facts"), wait = e ? e.due - day : 0;
     const what = { meaning: "its meaning", reading: "its reading", kanji: "the kanji for its meaning" }[e && e.miss] || "it";
-    const text = { new: "You have not met it yet.", learning: "Get it right on a second day and it is known.", known: "Right on two different days.", missed: `Last time you missed ${what}. It comes back until you get it right.` }[state];
+    const text = { new: "You have not met it yet.", learning: "Get it right on another day and it is known.", known: "Right on two different days.", missed: `Last time you missed ${what}. It comes back until you get it right.` }[state];
     fill(head, node("i", "chip is-" + state), node("b", "", name + ". "), en(text));
     const fact = (label, value) => { const s = en("", "fact"); fill(s, en(label + " "), node("b", "", value)); return s; };
     if (e) fill(facts, fact("Right", String(e.right)), fact("Wrong", String(e.wrong)), fact("Comes back", Progress.isDue(x.k, day) ? "soon" : wait === 1 ? "tomorrow" : `in ${wait} days`));

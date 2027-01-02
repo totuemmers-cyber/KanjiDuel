@@ -25,6 +25,10 @@ test("from a break: the question stays covered, its fuse stands still, and closi
     p.click(p.D.resumeBtn); is(p.G.scene, "waiting", "a double tap does not continue"); p.wait(500); p.click(p.D.resumeBtn); is(p.G.scene, "duel", "Continue"); p.wait(500); ok(p.G.timeLeft < left, "the fuse burns again");
   }
 });
+test("a double tap on the pause diamond does not open the page that takes its place", (ok, is) => {
+  const p = makePage(); p.begin(); p.click(p.D.waitBtn); is(p.G.scene, "waiting", "the break"); help(p); ok(!p.Help.open, "the second tap");
+  p.wait(500); help(p); ok(p.Help.open, "a tap of its own");
+});
 test("the page opens only on the title and in a break", (ok, is) => {
   const p = makePage(), tryIt = (where) => { p.Help.show(); ok(!p.Help.open, where); };
   p.Book.show(); tryIt("over the book"); p.Book.hide(); p.click(p.D.startBtn); tryIt("intro"); p.face(); is(p.G.scene, "duel", "the duel"); tryIt("duel"); p.wrong(); is(p.G.scene, "lesson", "the lesson"); tryIt("lesson");

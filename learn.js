@@ -36,7 +36,8 @@ const LEVEL_IDS = ["n5", "n4", "n3", "n2", "n1"];
 /* Raise it whenever the save gets something new: a tab or a Home Screen app that still runs an older release would
    write the save without it. An older release does not touch a newer save. 3: since there are high scores.
    The turn of a kanji's words (word) came later without a new number: an older release drops it, and then the
-   right answers tell it again, as they did before. */
+   right answers tell it again, as they did before. So did the mark of a kanji got right and then missed on one day
+   (counted): without it that kanji no longer counts for the day's goal, as before. */
 const SAVE_VERSION = 3;
 /* High scores: the best finished runs up to each level, { miss: mistakes, ms: time with a question open and what
    echoes changed about it, at: when, cut: echoes hit, of: echoes met }; the last two only where there were echoes.
@@ -52,7 +53,8 @@ const Progress = {
   KEY: "kanjiDuelProgress",
   count: 0,               // answers given so far; orders "last seen"
   kanji: {},              // kanji -> { level, right, wrong, seen, day: of the last answer, due: day, miss: "" or the kind of question missed last,
-                          //            word: how many of its words have had their turn in a reading question, once one was asked }
+                          //            word: how many of its words have had their turn in a reading question, once one was asked,
+                          //            counted: the day it was got right, where a later miss or a merged save hides that }
   best: 0,                // the longest streak ever; in the save, so that a copy brings it back
   streak: 0,              // right answers in a row now; game.js keeps it, a reset in another tab ends it
   scores: noScores(),     // level climbed to -> its high scores, the best first; in the save as well
@@ -74,14 +76,16 @@ const Progress = {
     if (saved.reset > this.reset) { this.reset = saved.reset; this.count = this.best = this.streak = 0; this.kanji = {}; this.scores = noScores(); }      // erased in another tab
     this.merge(saved);
   },
-  /* Adds a save to this one and never takes anything away: of each kanji the entry with more answers wins,
-     and the high scores of both are ranked together. */
-  merge(saved) {
-    const done = { added: 0, updated: 0, runs: 0 };
+  /* Adds a save to this one and never takes anything away: of each kanji the entry with more answers wins, unless
+     `wins` says otherwise (see restore), and the high scores of both are ranked together. A kanji got right today
+     in either save counts for today. */
+  merge(saved, wins = moreAnswers) {
+    const done = { added: 0, updated: 0, runs: 0 }, day = today();
     this.count = Math.max(this.count, saved.count); this.best = Math.max(this.best, saved.best);
     for (const [k, e] of Object.entries(saved.kanji)) {
-      const mine = this.kanji[k];
-      if (mine && mine.right + mine.wrong >= e.right + e.wrong) continue;
+      const mine = this.kanji[k], kept = mine && !wins(e, mine) ? mine : e;
+      if (mine && !countedOn(kept, day) && countedOn(kept === e ? mine : e, day)) kept.counted = day;
+      if (kept === mine) continue;
       this.kanji[k] = e;
       if (mine) done.updated++; else done.added++;
     }
@@ -115,27 +119,29 @@ const Progress = {
     this.reset = Math.max(Clock.now(), this.reset + 1); this.count = this.best = this.streak = 0; this.kanji = {}; this.scores = noScores();
     this.save();
   },
-  /* A saved text, from a file or pasted -> { added, updated, runs }; throws an Error whose message is for the player. */
+  /* A saved text, from a file or pasted -> { added, updated, runs }; throws an Error whose message is for the player.
+     It may come from another history, so of each kanji the better learned entry wins, see betterLearned. */
   restore(text) {
     const saved = readSave(String(text).replace(/^\uFEFF/, ""));
     if (!saved) throw new Error("This is not a Kanji Duel save.");
     this.sync();
     if (saved === "newer" || this.newer) throw new Error(FROM_NEWER);
-    const done = this.merge(saved);
+    const done = this.merge(saved, betterLearned);
     this.save();
     return done;
   },
 
   record(k, correct, kind = "meaning") {
     this.sync();
-    const day = today(), due = !this.kanji[k] || this.isDue(k, day);
+    const day = today(), due = !this.kanji[k] || this.isDue(k, day), counted = !!this.kanji[k] && countedOn(this.kanji[k], day);
     const e = this.kanji[k] || (this.kanji[k] = { level: 0, right: 0, wrong: 0, seen: 0, day, due: day, miss: "" });
+    if (counted && !correct) e.counted = day; else delete e.counted;      // what counted for today still does
     if (!correct) {                     // back to where this kind of question is asked first
       e.wrong++; e.miss = kind; e.due = day;
       e.level = Math.min(e.level, ASKED.indexOf(kind));
       if (kind === "reading") e.word = wordTurn(e);                 // this word stays until it is right
     } else {
-      if (kind === "reading" && !e.miss) e.word = wordTurn(e) + 1;  // right on a day of its own: the other word is next. Put right just now, it comes once more
+      if (kind === "reading" && !e.miss) e.word = wordTurn(e) + (due ? 1 : 0);  // right on a day of its own: the other word is next. Put right just now, or right again before its day, it comes once more
       e.right++;
       if (e.miss) { e.miss = ""; e.level = Math.max(1, e.level); e.due = day + 1; }     // put right: that counts from tomorrow on
       else if (due || (e.level === 1 && day > e.day)) {     // right on a second day is known, also before its day
@@ -181,9 +187,9 @@ const Progress = {
   },
   /* What a day asks for: DAILY kanji got right, whichever they are, or fewer when fewer are waiting. A longer queue
      is never shown as a number: nobody could finish it, and it would only discourage.
-     -> { done: kanji right today, left: still to go today, waiting: all whose day has come } */
+     -> { done: kanji right today, also when missed later that day, left: still to go today, waiting: all whose day has come } */
   daily(level) {
-    const day = today(), waiting = this.summary(level).due, done = Object.values(this.kanji).filter((e) => e.day === day && !e.miss).length;
+    const day = today(), waiting = this.summary(level).due, done = Object.values(this.kanji).filter((e) => countedOn(e, day)).length;
     return { done, left: Math.min(waiting, Math.max(0, DAILY - done)), waiting };
   },
   /* the longest waiting first, with a start for common ones */
@@ -193,6 +199,17 @@ const Progress = {
   /* the kanji missed last and not yet put right, the latest first */
   missed(level) { return this.of(level).filter((x) => this.status(x.k) === "missed").sort((a, b) => this.kanji[b.k].seen - this.kanji[a.k].seen); },
 };
+
+/* Was this kanji got right on that day? A miss after that takes nothing back. */
+const countedOn = (e, day) => (e.day === day && !e.miss) || e.counted === day;
+
+/* Does entry e of a kanji take the place of `mine`? Between tabs, which share one history, more answers do. */
+const moreAnswers = (e, mine) => e.right + e.wrong > mine.right + mine.wrong;
+/* For a restored save. Where one entry goes on from the other, with no fewer right and no fewer wrong answers,
+   that one wins: an old copy undoes nothing, also not a later miss. Else, where one has more right and the other
+   more wrong answers, the higher level wins, then more answers, then what is here stays. So a few misses in a
+   fresh Home Screen app do not outweigh a kanji known for days. */
+const betterLearned = (e, mine) => ((e.right - mine.right) * (e.wrong - mine.wrong) < 0 && e.level !== mine.level ? e.level > mine.level : moreAnswers(e, mine));
 
 /* A saved text -> { count, best, reset, scores, kanji } with every entry in order, null when it is none, "newer" when it
    comes from a later version. Kanji this version does not have stay in: another one may know them. */
@@ -207,6 +224,7 @@ function readSave(text) {
     kanji[k] = { level: Math.min(TOP_LEVEL, whole(v.level)), right: whole(v.right), wrong: whole(v.wrong), seen: whole(v.seen),
       day: whole(v.day), due: whole(v.due), miss: ASKED.includes(v.miss) ? v.miss : "" };
     if (Number.isInteger(v.word) && v.word >= 0) kanji[k].word = v.word;
+    if (Number.isInteger(v.counted) && v.counted > 0) kanji[k].counted = v.counted;
   }
   if (entries.length && !Object.keys(kanji).length) return null;      // something else with a list of kanji
   if (!(saved.v >= 2)) giveDays(Object.values(kanji));
@@ -338,6 +356,16 @@ function question(x) {
 
 /* ---------------- Wrong answers ---------------- */
 const glosses = new Map(KANJI.map((x) => [x, x.m.replace(/\(.*?\)/g, "").split("/").map((s) => s.trim())]));
+/* For comparing only: "ties" is "tie" and "tiny bits" is "tiny bit", where the data knows the singular. These look
+   like plurals but mean something else. Endings like -ed and -ing stay: "cramped" is no "cramp". */
+const NO_PLURALS = new Set("news glasses spectacles arms customs means savings greens goods rights scales rapids times manners morals remains ruins tears clothes drawers contents".split(" "));
+const lastWord = (g) => g.slice(g.lastIndexOf(" ") + 1), endWords = new Set([...glosses.values()].flat().map(lastWord));
+function singular(w) {
+  if (NO_PLURALS.has(w) || !/[^s]s$/.test(w)) return w;
+  const tries = [w.slice(0, -1), /ies$/.test(w) ? w.slice(0, -3) + "y" : "", /(s|x|z|ch|sh|o)es$/.test(w) ? w.slice(0, -2) : ""];
+  return tries.find((t) => t.length > 2 && endWords.has(t)) || w;
+}
+const stems = new Map([...glosses].map(([x, list]) => [x, list.map((g) => { const w = lastWord(g); return g.slice(0, g.length - w.length) + singular(w); })]));
 const parts = new Map(KANJI.map((x) => [x, Array.from(x.p)]));
 /* kanji -> all kanji that share a group with it; built once, as there are more than a thousand groups */
 const closeTo = new Map();
@@ -345,7 +373,8 @@ for (const group of CLOSE_MEANINGS) for (const k of group) closeTo.set(k, (close
 
 /* True when b's meaning could also be right for a. */
 function sameMeaning(a, b) {
-  return glosses.get(a).some((g) => glosses.get(b).includes(g)) || (closeTo.get(a.k) || "").includes(b.k);
+  const other = stems.get(b);
+  return stems.get(a).some((g) => other.includes(g)) || (closeTo.get(a.k) || "").includes(b.k);
 }
 function looksAlike(a, b) {
   return parts.get(b).some((p) => parts.get(a).includes(p));
@@ -418,7 +447,10 @@ const ECHO_SECONDS = 3;              // off the time for a right one, on top of 
 const ECHOES_OF = [0, 1, 1, 1, 2];   // how many each of the five enemies brings: the same in every run, as runs are compared
 const ECHO_AFTER = 3;                // a kanji comes back after so many questions at the earliest
 const ECHO_LETTERS = 12;             // longer meanings do not fit on the small slip
-const echoWord = (x) => glosses.get(x)[0];
+/* The first meaning, with its hint: "second" alone would not say that 秒 means time. With a hint too long for the
+   slip the kanji has no echoes. */
+const echoWords = new Map(KANJI.map((x) => [x, x.m.match(/^(?:[^/(]|\(.*?\))*/)[0].trim()]));
+const echoWord = (x) => echoWords.get(x);
 
 const Echoes = {
   owed: 0, of: 0, cut: 0, wrong: 0,  // still to come, met, hit, answered wrong
@@ -439,13 +471,14 @@ const Echoes = {
     this.owed--; this.of++; this.used.add(pair[0].k);
     return makeEcho(q.kind, ...pair);
   },
-  /* the kanji that comes back and the one beside it: nothing that stands in the question or could help with it */
+  /* the kanji that comes back and the one beside it: nothing that stands in the question or could help with it.
+     The one beside it is of the same level where there is one: near meanings of other levels are less often known. */
   pair(q, options) {
     const now = Picker.turn - 1, there = new Set(options.flatMap((o) => [o.x.k, ...(o.word ? inWord(o.word[0]) : [])]));
     const free = shuffle([...this.struck].filter((k) => now - Picker.asked.get(k) >= ECHO_AFTER && !there.has(k)).map((k) => kanjiOf.get(k))
       .filter((x) => echoWord(x).length <= ECHO_LETTERS && !options.some((o) => sameMeaning(o.x, x))));
     for (const x of [...free.filter((x) => !this.used.has(x.k)), ...free.filter((x) => this.used.has(x.k))]) {
-      const other = free.find((y) => y !== x && !sameMeaning(x, y));
+      const fits = (y) => y !== x && !sameMeaning(x, y), other = free.find((y) => y.lvl === x.lvl && fits(y)) || free.find(fits);
       if (other) return [x, other];
     }
     return null;

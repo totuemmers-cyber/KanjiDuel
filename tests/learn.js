@@ -44,6 +44,18 @@ test("meaning and kanji questions: one right answer, never two, look-alikes only
   }
   ok(few < asked / 100, `${few} of ${asked} questions with too few look-alikes`);     // now and then two look-alikes mean the same
 });
+test("a plural counts as its singular when meanings are compared, but only where it means the same", (ok, is) => {
+  const p = page(); ok(p.sameMeaning(p.get("結"), p.get("絆")) && p.sameMeaning(p.get("絆"), p.get("結")), "結 tie and 絆 ties");
+  /* made-up kanji, so that no group of close meanings decides */
+  const pairs = [["tie / join", "bond / ties", 1], ["tiny bit", "tiny bits", 1], ["box", "boxes", 1], ["dish", "dishes", 1], ["berry", "berries", 1], ["house", "houses", 1], ["wave", "waves (sea)", 1],
+    ["new", "news"], ["glass", "glasses"], ["even", "evening"], ["green", "greens"], ["scale", "scales"], ["rapid", "rapids"], ["good", "goods"], ["cramp", "cramped"], ["wick", "wicked"]];
+  const list = pairs.flatMap(([a, b], i) => [a, b].map((m, j) => ({ k: String.fromCharCode(0x4e00 + 2 * i + j), m, p: "", lvl: "n5", w: [], on: [], kun: [] })));
+  const L = new Function("window", "KANJI", "CLOSE_MEANINGS", read("learn.js") + ";return { sameMeaning, echoWord };")({}, list, []);
+  pairs.forEach(([a, b, same], i) => {
+    const [x, y] = list.slice(2 * i); is(L.sameMeaning(x, y) + " " + L.sameMeaning(y, x), `${!!same} ${!!same}`, `${a} and ${b}`);
+    is(L.echoWord(y), b.split("/")[0].trim(), "what is shown stays");
+  });
+});
 test("no kanji always shows the same three buttons", (ok) => {
   const p = page();
   for (const level of LEVELS) for (const x of p.of(level)) for (const alike of [1, 2]) {
@@ -126,6 +138,12 @@ test("reading questions take turns with the example words, and a missed one is a
     P.record("学", false, "reading"); is(p.question(x).word, word, `${right} right: missed again the next day, still the same word`); P.record("学", true, "reading"); p.day(2); is(p.question(x).word, word, `${right} right: and the day after`);
     P.record("学", true, "reading"); p.day(9); P.record("学", true, "kanji");
     const later = p.question(x); is(later.kind, "reading", "after the kanji"); ok(next.word !== later.word, `${right} right: both words come after it`); p.day(0);
+    P.kanji["学"] = entry({ level: 4, right, day: p.today() - 16, due: p.today() });
+    P.record("学", false, "reading"); P.record("学", true, "reading"); P.record("学", true, "reading"); P.record("学", true, "reading");
+    p.day(1); is(p.question(x).word, word, `${right} right: right again on the day it was put right, still the same word tomorrow`); p.day(0);
+    P.kanji["学"] = entry({ level: 4, right, day: p.today() - 1, due: p.today() + 5 });
+    P.record("学", true, "reading"); P.record("学", true, "reading"); is(p.readingWord(x), word, `${right} right: right before its day`);
+    p.day(5); P.record("学", true, "reading"); ok(p.readingWord(x) !== word, `${right} right: the other word after its day`); p.day(0);
   }
 });
 test("the day changes at four in the morning", (ok, is) => {
@@ -189,6 +207,24 @@ test("a day asks for 15 kanji at most, whatever is waiting, and any kanji got ri
   P.record(n5[70].k, true); is(all(), "3,12,58", "a new one counts as well"); P.record(p.of("n4")[0].k, true); is(all(), "4,11,58", "and one of another level");
   n5.slice(2, 13).forEach((x) => P.record(x.k, true)); is(all(), "15,0,47", "done, though more are waiting"); p.day(1); is(P.daily("n5").done, 0, "a new day"); is(P.daily("n5").left, 15, "a new goal");
   n5.forEach((x) => { P.kanji[x.k] = entry({ level: 2, day: p.today() - 1, due: p.today() + 5 }); }); P.kanji[n5[3].k].due = p.today(); is(P.daily("n5").left, 1, "less is waiting: less to do");
+});
+test("a kanji counted today stays counted, also when missed later, after a reload and in a merged save", (ok, is) => {
+  const p = page(), P = p.Progress, n5 = p.of("n5"), done = (q = p) => q.Progress.daily("n5").done, k = n5[0].k;
+  n5.slice(0, 30).forEach((x) => { P.kanji[x.k] = entry({ level: 2, right: 2, day: p.today() - 9, due: p.today() }); });
+  n5.slice(0, 15).forEach((x) => P.record(x.k, true)); ok(!("counted" in P.kanji[k]), "nothing more to keep for a usual answer");
+  P.record(k, false); P.record(k, false); is(done() + " " + P.daily("n5").left, "15 0", "missed later: the goal stays done"); is(P.status(k), "missed", "the kanji itself is missed");
+  is(done(page({ storage: p.storage })), 15, "after a reload"); is(JSON.parse(P.text()).v, 3, "the same version");
+  const copy = P.text(); P.record(k, true); is(done(), 15, "put right: still once"); P.record(k, false);
+  const b = page(); b.Progress.restore(copy); is(done(b), 15, "restored");
+  /* the entry that loses in a merge was the one counted today */
+  const save = (e) => JSON.stringify({ v: 3, count: 20, kanji: { 日: entry(e) } }), before = { level: 5, right: 9, wrong: 1, day: p.today() - 9, due: p.today() + 9 }, now = { level: 1, right: 1, wrong: 2, day: p.today(), due: p.today() + 1 };
+  const c = page(); c.Progress.restore(save(now)); is(c.Progress.restore(save(before)).updated, 1, "the older entry wins"); is(done(c), 1, "and counts for today"); is(done(page({ storage: c.storage })), 1, "also after a reload");
+  const d = page(); d.Progress.restore(save(before)); is(d.Progress.restore(save(now)).updated, 0, "the older entry stays"); is(done(d), 1, "and counts for today too");
+  const e = page(); e.Progress.restore(save({ ...before, level: 0, day: p.today(), miss: "meaning" })); e.Progress.merge({ count: 0, best: 0, scores: { n5: [], n4: [], n3: [], n2: [], n1: [] }, kanji: { 日: entry(now) } }); is(done(e), 1, "merged");
+  const f = page(); f.Progress.record("日", true); f.storage[KEY] = save({ level: 0, right: 1, wrong: 1, day: p.today(), due: p.today(), miss: "meaning" }); f.Progress.sync(); is(f.Progress.status("日") + done(f), "missed1", "from another tab");
+  p.day(1); is(done(), 0, "a new day"); P.record(k, false); is(done(), 0, "a miss on the new day"); ok(!("counted" in P.kanji[k]), "yesterday's mark is gone");
+  P.erase(); is(done(), 0, "erased"); P.restore(copy); p.day(0); is(done(), 15, "back again"); P.erase(); is(done() + done(page({ storage: p.storage })), 0, "erased for good");
+  P.record(k, false); is(done(), 0, "a new kanji missed does not count");
 });
 test("next up: what the coming runs ask for first, a day's worth at most", (ok, is) => {
   const p = page(), P = p.Progress, n3 = p.of("n3"); n3.slice(0, 50).forEach((x, i) => { P.kanji[x.k] = entry({ level: 2, wrong: 1, day: p.today() - 60, due: p.today() - i }); });
@@ -372,6 +408,34 @@ test("a restored save is added, never deletes, and nonsense is refused", (ok, is
   const before = b.storage[KEY];
   for (const bad of ["", "hello", "[1]", "{}", undefined]) { let m = ""; try { b.Progress.restore(bad); } catch (e) { m = e.message; } ok(/not a Kanji Duel save/.test(m), `${bad}: ${m}`); }
   is(b.storage[KEY], before, "after nonsense");
+});
+test("restoring keeps the better learned entry, and an old copy undoes no later progress", (ok, is) => {
+  const a = page(); for (const day of [0, 1, 4]) { a.day(day); a.Progress.record("日", true); } const copy = a.Progress.text();
+  const b = page(); b.day(5); b.Progress.record("日", false); b.Progress.record("日", false); b.Progress.record("日", true);
+  is(b.Progress.restore(copy).updated, 1, "three days beat three answers on one"); is(b.Progress.kanji["日"].level, 3, "the higher level"); is(b.Progress.daily().done, 1, "today's answer still counts");
+  const c = page(); c.day(5); c.Progress.record("日", false); c.Progress.record("日", false); c.Progress.record("日", true);
+  is(a.Progress.restore(c.Progress.text()).updated, 0, "the other way round too");
+  a.day(11); a.Progress.record("日", false); a.Progress.record("日", true); is(a.Progress.kanji["日"].level, 1, "fallen back");
+  const later = a.Progress.text(); is(a.Progress.restore(copy).updated, 0, "an old copy does not undo a later miss"); is(a.Progress.text(), later, "nothing changed");
+  const d = page(); d.day(11); d.Progress.restore(copy); is(d.Progress.restore(later).updated, 1, "a later copy of the same history wins, lower level or not");
+  /* neither goes on from the other: level, then answers, then what is here */
+  const save = (e) => JSON.stringify({ v: 3, count: 20, kanji: { 日: entry(e) } }), won = (mine, theirs) => { const p = page(); p.Progress.restore(save(mine)); return p.Progress.restore(save(theirs)).updated; };
+  is(won({ level: 2, right: 5, wrong: 1 }, { level: 3, right: 4, wrong: 6 }), 1, "higher level first"); is(won({ level: 2, right: 5, wrong: 1 }, { level: 2, right: 4, wrong: 3 }), 1, "then more answers");
+  is(won({ level: 2, right: 5, wrong: 1 }, { level: 2, right: 4, wrong: 2 }), 0, "then what is here");
+  /* tabs share one history: there more answers decide */
+  const t = page({ storage: { [KEY]: save({ level: 3, right: 3 }) } }); t.storage[KEY] = save({ level: 1, right: 1, wrong: 3 }); t.Progress.sync(); is(t.Progress.kanji["日"].level, 1, "between tabs");
+});
+test("settings changed in another tab are followed and not written over", (ok, is) => {
+  const S = "kanjiDuelSettings", now = (q) => [q.Settings.music, q.Settings.effects, q.Settings.fuse].join(), tell = (q, key = S) => q.win.handlers.storage.forEach((f) => f({ key }));
+  const storage = {}, a = page({ storage }), b = page({ storage });
+  a.Settings.set("music", 0.5); b.Settings.set("fuse", "long"); is(now(b), "0.5,1,long", "read before writing"); is(now(page({ storage })), "0.5,1,long", "both kept");
+  a.Settings.set("effects", 0.25); tell(b); is(now(b), "0.5,0.25,long", "followed at once"); is(b.Audio0.volume, 0.25, "and heard");
+  storage[S] = "{"; tell(b); is(now(b), "0.5,0.25,long", "damaged text changes nothing"); delete storage[S]; tell(b, null); b.Settings.set("fuse", "none"); is(now(b), "0.5,0.25,none", "nor an emptied store");
+  const c = page({ blocked: true }); c.Settings.set("music", 0.5); tell(c); c.Settings.set("fuse", "long"); is(now(c), "0.5,1,long", "blocked storage");
+  const store = b.win.localStorage, set = store.setItem; store.setItem = () => { throw new Error("QuotaExceededError"); };
+  b.Settings.set("music", 0); tell(b); b.Settings.set("effects", 1); is(now(b), "0,1,none", "a write that failed");
+  store.setItem = set; b.Settings.set("fuse", "usual"); is(now(page({ storage })), "0,1,usual", "saved once there is room");
+  const alone = new Function("window", read("settings.js") + ";return Settings;")({}); is(alone.fuse, "usual", "loads where there are no events");
 });
 test("the longest streak is part of the save: the longer one wins, a reset forgets it", (ok, is) => {
   const a = page(); a.Progress.record("日", true); a.G.best = 42; const copy = a.Progress.text(); is(JSON.parse(copy).best, 42, "in the save");

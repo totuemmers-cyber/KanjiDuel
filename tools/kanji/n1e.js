@@ -114,7 +114,7 @@ const OWN = {
   椒: own("-", "ショウ", "木叔", "胡椒|こしょう|pepper", "山椒|さんしょう|Japanese pepper"),
   跨: own("また.ぐ またが.る", "コ", "足夸", "跨ぐ|またぐ|to step over", "跨る|またがる|to straddle; to span"),
   縋: own("すが.る", "ツイ", "糸追", "縋る|すがる|to cling to", "縋り付く|すがりつく|to cling tightly to"),
-  碌: own("-", "ロク", "石录", "碌に|ろくに|hardly, not properly", "碌でもない|ろくでもない|good-for-nothing"),
+  碌: own("-", "ロク", "石录", "碌に|ろくに|(not) properly; (not) well", "碌でもない|ろくでもない|good-for-nothing"),
   忽: own("たちま.ち", "コツ", "勿心", "忽ち|たちまち|in an instant", "忽然|こつぜん|all of a sudden"),
   尤: own("もっと.も", "ユウ", "尤", "尤も|もっとも|reasonable; however", "尤もらしい|もっともらしい|plausible"),
   窄: own("すぼ.む すぼ.める", "サク", "穴乍", "狭窄|きょうさく|narrowing, stenosis", "窄める|すぼめる|to make narrower"),

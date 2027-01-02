@@ -27,7 +27,7 @@ const fs = require("fs"), path = require("path"), zlib = require("zlib");
 const root = path.join(__dirname, ".."), args = process.argv.slice(2);
 const opt = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : null);
 const source = path.resolve(opt("--from") || path.join(root, "..", "Nihongo-Explorer")), only = opt("--check");
-const FILES = ["n5-n4", "n3", "n2", "n1a", "n1b", "n1c", "n1d", "n1e", "words", "parts"], LEVELS = ["n5", "n4", "n3", "n2", "n1"];
+const FILES = ["n5-n4", "n3", "n2", "n1a", "n1b", "n1c", "n1d", "n1e", "words", "parts", "close"], LEVELS = ["n5", "n4", "n3", "n2", "n1"];
 const LONGEST = 22;                 // characters that fit on an answer button
 /* The same component comes as different characters, some of them only as code points: 飴 ⻞, 館 食. First = the one kept. */
 const SAME_PART = ("犭⺨ 食⻞飠 竹⺮ 金釒 阝⻖⻏ 示礻 衣衤 辶⻌ 艹⺾ 月⺼ 小⺌ 羊⺷ 爪爫 心㣺 王玉 日曰 西覀 厶ム 彐ヨ彑 乂メ 攵攴 母毋 臼旧 廾廿 己已巳 "

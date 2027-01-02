@@ -10,11 +10,14 @@ function makeWorker() {
     keys: async () => [...store.keys()], has: async (n) => store.has(n), delete: async (n) => store.delete(n),
     open: async (n) => { if (!store.has(n)) store.set(n, new Map()); const c = store.get(n); return { match: async (r) => (c.has(url(r)) ? c.get(url(r)).clone() : undefined), put: async (r, a) => void c.set(url(r), a) }; },
   };
-  const fetch = async (r) => {
+  /* site.kept: the browser's own cache, which answers unless the server is asked for */
+  const fetch = async (r, how = {}) => {
     const f = url(r).slice(AT.length); site.asked.push(f);
     if (!site.up) throw new TypeError("offline");
     if (site.silent) return new Promise(() => {});
-    const a = new Response(f === "" ? site.html : "content of " + f, { status: f === site.missing ? 404 : 200, headers: site.times ? site.times(f) : {} });
+    let headers = site.times ? site.times(f) : {};
+    if (site.kept) { if (site.kept.has(f) && !["no-cache", "reload", "no-store"].includes(how.cache)) headers = site.kept.get(f); else site.kept.set(f, headers); }
+    const a = new Response(f === "" ? site.html : "content of " + f, { status: f === site.missing ? 404 : 200, headers });
     return Object.defineProperty(a, "type", { value: site.type || "basic" });
   };
   let calls = 0;
@@ -84,6 +87,14 @@ test("a file of the release before is not taken for a new one, and nothing block
   // a server that keeps the time of each file: held up for a quarter of an hour, no longer
   now = T + 16 * MIN; is(await text(w), release(22), "a quarter of an hour later");
   let n = 23; for (const times of [() => ({}), () => ({ Date: date(T) }), (f) => (f ? {} : { Date: date(T), "Last-Modified": date(T) }), (f) => ({ "Last-Modified": date(f ? T - 1440 * MIN : T) }), () => ({ Date: "?", "Last-Modified": "?" })]) { w.site.times = times; w.site.html = release(n); is(await text(w), release(n), `times left out, ${n}`); n++; }
+});
+test("an old file that was refused does not come back later from the browser's own cache", async (ok, is) => {
+  const text = async (w) => { const r = await w.go(); await r.rest(); return r.answer.text(); }, MIN = 60000, T = Date.parse("2026-01-01T12:00:00Z"), date = (t) => new Date(t).toUTCString();
+  const w = makeWorker(); w.site.html = release(20); await w.send("install"); w.site.html = release(21); w.site.kept = new Map();
+  let now = T + 8 * MIN, old = "game.js?v=21"; w.site.times = (f) => ({ Date: date(now), "Last-Modified": date(f === old ? T - 1440 * MIN : T) });
+  is(await text(w), release(20), "refused after eight minutes");
+  now = T + 16 * MIN; old = null; is(await text(w), release(21), "taken after sixteen");
+  is(w.store.get("kanji-duel-v21").get(AT + "game.js?v=21").headers.get("Last-Modified"), date(T), "the time of the file that was stored");
 });
 /* offline.js alone, with a cache, a server and songs that note who reads them */
 function makeCopy({ store = new Map(), v = 9, effects = ["koto"], line = {}, songs = { title: ["koto"], raijin: ["koto", "taiko"] }, register = async () => {} } = {}) {

@@ -308,6 +308,8 @@ module.exports = { words: {
   慧: ["慧眼|けいがん|keen insight, sharp eye"],
   錨: ["錨|いかり|anchor", "錨泊|びょうはく|lying at anchor"],
   粟: ["粟|あわ|millet", "粟粒|あわつぶ|grain of millet"],
+  卯: ["卯年|うどし|year of the Hare", "卯月|うづき|April (old calendar)"],
+  傍: ["傍観|ぼうかん|standing by; looking on", "傍ら|かたわら|side"],
 
   /* ---- all levels: words that fit the readings shown, no phrase, not the same word twice ---- */
   起: ["起きる|おきる|to get up", "起こす|おこす|to wake someone; to raise"],

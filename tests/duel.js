@@ -35,6 +35,14 @@ test("a finished run is ranked by mistakes and by the time with a question open,
   ok(p.D.msgBody.textContent.includes("New high score N5: 1 mistake in 0:"), p.D.msgBody.textContent); ok(p.doc.getElementById("status").textContent.includes("New high score"), "read out"); ok(!p.doc.getElementById("status").textContent.includes("Place"), "without the table");
   p.wait(500); p.click(p.D.msgBtn); is(p.G.time, 0, "the next run starts at zero"); p.face(); while (p.G.scene !== "gameover") { p.wrong(); p.goOn(); } is(p.Progress.scores.n5.length, 1, "a lost run");
 });
+test("the high score is kept from the last hit on, once in a run", (ok, is) => {
+  const p = makePage(), last = () => { p.G.enemyIndex = p.G.lineup.length - 1; p.G.enemyHits = 1; p.click(p.button(true)); }; p.begin();
+  p.G.enemyHits = 1; p.right(); p.wait(3000); p.face(); is(p.Progress.scores.n5.length, 0, "not after the first enemy");
+  last(); is(p.G.scene, "resolving", "before the end screen"); is(makePage({ storage: p.storage }).Progress.scores.n5.length, 1, "kept if the page is closed now");
+  p.wait(8000); is(p.G.scene, "victory", "end"); is(p.Progress.scores.n5.length, 1, "once"); ok(p.D.msgBody.textContent.includes("New high score"), p.D.msgBody.textContent);
+  p.face(); p.face(); p.wait(1000); last(); p.wait(8000); is(p.Progress.scores.n5.length, 2, "the next run has its own");
+  p.face(); p.face(); p.G.ranked = false; last(); is(p.Progress.scores.n5.length, 2, "an unranked run has none");
+});
 test("hits, time, damage and look-alikes are those of the table in README.md", (ok, is) => {
   const table = { n5: [3, 9, 15, 0], n4: [3, 8.5, 18, 1], n3: [4, 8, 21, 1], n2: [4, 7.5, 24, 2], n1: [5, 7, 28, 2] }, more = { steady: [0, 0], quick: [-1, -3], heavy: [1, 4] }, seen = new Set();
   for (let seed = 1; seed < 40; seed++) makePage({ seed: seed * 7919 }).G.lineup.forEach((e, i) => {
@@ -147,8 +155,17 @@ test("the record is kept under its old name", (ok, is) => {
 test("two tabs: a shorter streak never takes the place of the record, and a reset ends both", (ok, is) => {
   const find = (e, text) => (e.tagName === "BUTTON" && e.textContent === text ? e : e.children.map((c) => find(c, text)).find(Boolean));
   const storage = { kanjiDuelBest: "5" }, a = makePage({ storage }), b = makePage({ storage }); a.begin(); b.begin();
-  a.G.streak = 14; a.right(); is(storage.kanjiDuelBest, "15", "record of the first tab"); b.G.streak = 5; b.right(); is(storage.kanjiDuelBest, "15", "after 6 in the other"); is(b.G.best, 15, "which knows it now");
+  storage.kanjiDuelStreak = "14"; a.right(); is(storage.kanjiDuelBest, "15", "record of the first tab"); storage.kanjiDuelStreak = "5"; b.right(); is(storage.kanjiDuelBest, "15", "after 6 in the other"); is(b.G.best, 15, "which knows it now");
   a.toTitle(); a.Book.show(); ["Reset all progress", "Erase everything"].forEach((t) => a.click(find(a.Book.over, t))); is(storage.kanjiDuelBest, "0", "erased"); b.right(); is(b.G.streak, 1, "streak of the other tab after a reset"); is(b.G.best, 1, "its record"); is(makePage({ storage }).G.best, 1, "after a reload");
+});
+test("two tabs share one streak; where it cannot be saved each keeps its own", (ok, is) => {
+  const storage = {}, a = makePage({ storage }), b = makePage({ storage }); a.begin(); a.G.enemyHits = 9; a.right(); a.right();
+  b.begin(); is(b.G.streak, 2, "taken over at the start"); is(b.D.streakNum.textContent, "2", "and shown"); b.G.enemyHits = 9;
+  a.right(); b.right(); is(b.G.streak + storage.kanjiDuelStreak, "44", "counts on from the other tab");
+  a.wrong(); b.right(); is(b.G.streak, 1, "a miss in the other tab");
+  const c = makePage({ blocked: true }); c.begin(); c.right(); c.right(); is(c.G.streak, 2, "blocked storage"); c.toTitle(); c.wait(500); c.begin(); c.right(); is(c.G.streak, 3, "in the next run");
+  const d = makePage({ storage: { kanjiDuelStreak: "3" } }), store = d.win.localStorage; d.begin(); store.setItem = () => { throw new Error("QuotaExceededError"); };
+  d.right(); d.right(); is(d.G.streak, 5, "full storage"); d.toTitle(); d.wait(500); d.begin(); is(d.G.streak, 5, "in the next run as well");
 });
 
 /* --- the three questions --- */
@@ -387,5 +404,33 @@ test("two fingers: one resting since the last question answers nothing, one that
   }
   const p = makePage(), down = (id, b) => p.fire(b, "pointerdown", { pointerId: id, isPrimary: id === 1 }); p.begin(); down(1, p.button(true)); down(2, p.button(true)); p.fire(p.button(true), "pointerup", { pointerId: 2 }); p.wait(5000);
   const b = p.button(true); down(3, b); p.fire(b, "pointerup", { pointerId: 3 }); is(p.G.right, 2, "with the first finger still down, another one answers the next question");
+});
+test("two fingers: the other buttons and a tap to go on work as well, once", (ok, is) => {
+  const p = makePage(), { D, G } = p, help = p.doc.getElementById("helpBtn"); D.muteBtn.blur = () => {};
+  const down = (id, b) => p.fire(b, "pointerdown", { pointerId: id, isPrimary: id === 1 }), up = (id, b, at = b) => p.fire(b, "pointerup", { pointerId: id, clientX: at });
+  const tap = (b, at = b) => { down(2, b); up(2, b, at); }, then = (b, scene, what) => { tap(b); is(G.scene, scene, what); p.wait(500); };
+  p.click(D.startBtn); p.wait(500); down(1, D.muteBtn); up(1, D.muteBtn); is(p.Audio0.muted, false, "one finger waits for its click");
+  down(1, D.app); tap(D.muteBtn); is(p.Audio0.muted, true, "♪"); p.click(D.muteBtn); is(p.Audio0.muted, true, "a click after it does not switch back");
+  tap(D.msgBtn, D.app); is(G.scene, "intro", "slid off"); then(D.msgBtn, "duel", "Face him"); then(D.waitBtn, "waiting", "the pause diamond");
+  tap(help); ok(p.Help.open, "?"); tap(D.muteBtn); ok(!p.doc.getElementById("helpBody").textContent.includes("All sound is off"), "♪ on that page"); p.Help.hide(); p.wait(500);
+  then(D.resumeBtn, "duel", "Continue");
+  down(2, D.muteBtn); p.click(p.button(true)); p.wait(500); up(2, D.muteBtn); is(p.Audio0.muted, false, "came down before the answer");
+  tap(D.app); p.click(D.app); is(G.scene, "duel", "a tap anywhere goes on"); p.wait(500);
+  p.click(p.button(true)); p.wait(500); then(D.pauseBtn, "lesson", "Pause"); tap(D.holdBtn); is(G.scene, "lesson", "a button switched off"); then(D.lessonBtn, "duel", "Continue in the lesson");
+  p.wrong(); tap(D.quiz); is(G.scene, "lesson", "not beside the buttons while its fuse burns"); tap(D.holdBtn); is(G.reviewLeft, 0, "Pause in the lesson"); p.wait(500);
+  p.doc.elementFromPoint = () => D.quiz; p.fire(D.quiz, "pointerdown", { pointerId: 2, clientX: 100, clientY: 100 }); p.fire(D.quiz, "pointerup", { pointerId: 2, clientX: 100, clientY: 160 });
+  is(G.scene, "lesson", "a drag"); p.doc.elementFromPoint = (x) => x;
+  D.lessonBtn.disabled = true; tap(D.lessonBtn); is(G.scene, "lesson", "switched off"); D.lessonBtn.disabled = false;
+  then(D.quiz, "duel", "a tap anywhere ends a paused lesson");
+  G.playerHp = 1; p.wrong(); then(D.lessonBtn, "gameover", "to the end"); then(D.homeBtn, "title", "Title");
+  p.click(D.startBtn); p.wait(500); then(D.msgBtn, "duel", "again"); then(D.waitBtn, "waiting", "a break"); then(D.leaveBtn, "title", "Leave");
+});
+test("keys work with Japanese input, other alphabets and AZERTY", (ok, is) => {
+  const p = makePage(), press = (key, code, more = {}, target = { tagName: "BODY" }) => p.fire(target, "keydown", { key, code, ...more }), n = () => p.D.answers.children.indexOf(p.button(true)) + 1;
+  p.begin(); p.G.enemyHits = 9;
+  press("l", "KeyP"); press("Process", "KeyP", { ctrlKey: true }); press("з", "KeyP", { metaKey: true }); press("з", "KeyP", { altKey: true }); press("Process", "KeyP", {}, { tagName: "TEXTAREA" }); press("&", "Digit1", {}, { tagName: "INPUT" });
+  is(p.G.scene, "duel", "another Latin letter, shortcuts of the system and typing are left alone");
+  for (const key of ["Process", "з"]) { press(key, "KeyP"); is(p.G.scene, "waiting", key + " pauses"); p.wait(500); press(key, "KeyP"); is(p.G.scene, "duel", key + " goes on"); p.wait(500); }
+  press("Process", "Digit" + n()); is(p.G.right, 1, "Japanese input"); p.wait(5000); press("é", "Digit" + n()); is(p.G.right, 2, "AZERTY"); p.wait(5000); press("Process", "Numpad" + n()); is(p.G.right, 3, "the number pad");
 });
 };

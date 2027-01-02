@@ -37,7 +37,8 @@ async function freshIndex() {
   if (!whole(r)) throw new Error("no index.html");
   return { html: await r.text(), answer: r };
 }
-/* Puts a release on the device. After a broken attempt it goes on with what is missing. */
+/* Puts a release on the device. After a broken attempt it goes on with what is missing. Numbered files are asked of
+   the server too: the browser's own cache may hold an old one that was refused before, and keep it past that quarter of an hour. */
 async function save({ html, answer }) {
   const number = numberOf(html); if (!number) throw new Error("not a release");
   const cache = await caches.open("kanji-duel-v" + number), before = await cache.match(HOME);
@@ -45,7 +46,7 @@ async function save({ html, answer }) {
   await Promise.all(filesOf(html).map(async (f) => {
     const numbered = f.includes("?v="), url = new URL(f, HOME).href;
     if (numbered && (await cache.match(url))) return;
-    const r = await fetch(url, { cache: numbered ? "default" : "no-cache" });
+    const r = await fetch(url, { cache: "no-cache" });
     if (!whole(r) || (numbered && mixed(answer, r))) throw new Error("no " + f);
     await cache.put(url, r);
   }));

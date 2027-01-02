@@ -57,6 +57,15 @@ module.exports = ({ open: openPage, check, sleep, jobs, sizes }) => {
     await p.touch("touchEnd", {}); await sleep(120); check("a resting finger does not answer the next question", await p.eval(`G.asked === ${before} + 1 && G.scene === 'duel' && G.missed.size === 0`), await p.eval("[G.asked, G.scene, clicks].join()"));
     await p.eval(`G.asked = ${asked} + 1`); [echo, answer] = await spots();
     await p.touch("touchStart", { 1: answer }); await p.touch("touchEnd", {}); await sleep(120); check("one finger answers as before", await p.eval(`G.asked === ${asked} + 2 && G.scene === 'resolving'`), await p.eval("[G.asked, G.scene, clicks].join()"));
+    // with a thumb resting, the other buttons work as well
+    await p.until("G.scene === 'duel' && ready()"); await spots(); await p.eval("G.timeLeft = G.timeMax = 60");
+    const tap = async (s) => { await p.touch("touchStart", { 1: "#roundBanner", 2: s }); await p.touch("touchEnd", { 2: s }); await sleep(150); return p.eval("G.scene"); };
+    await p.touch("touchStart", { 1: "#roundBanner" }); const seen = [];
+    seen.push(await tap("#waitBtn")); await p.until("ready()"); seen.push(await tap("#resumeBtn")); await p.until("ready()");
+    const muted = await p.eval("Audio0.muted"); await tap("#muteBtn"); seen.push(await p.eval("Audio0.muted") !== muted); await tap("#muteBtn");
+    await tap(`.answer:nth-child(${await p.eval("[...D.answers.children].findIndex((b) => b.option.right) + 1")})`); await p.until("ready()");
+    seen.push(await tap("#pauseBtn")); await p.until("ready()"); await tap("#lessonBtn"); seen.push(await p.eval("G.scene")); await p.touch("touchEnd", {});
+    check("two fingers: pause, continue, mute and the lesson work, once", seen.join() === "waiting,duel,true,lesson,duel" && await p.eval("Audio0.muted") === muted, seen.join());
     await p.until("G.scene === 'duel' && ready()"); await spots(); await p.eval("G.timeLeft = G.timeMax; G.timerActive = true"); const n = await p.eval("Echoes.cut + Echoes.wrong"); await p.key("ArrowRight", "ArrowRight", 39); check("an arrow key answers the echo", await p.eval(`Echoes.cut + Echoes.wrong === ${n} + 1 && G.scene === 'duel'`));
   });
   jobs.push(async () => {

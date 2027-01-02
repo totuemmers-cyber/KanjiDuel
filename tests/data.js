@@ -64,6 +64,6 @@ test("a component is written the same in every kanji", (ok) => {
 });
 test("only kanji with the same meaning are kept out of each other's answers", (ok) => {
   for (const pair of ["鮭鯛", "鯖鰯", "燕鶯", "狼狸", "桃梅", "腕脇", "豆芋", "茸苔"]) ok(!close(...pair), `${pair} are no synonyms`);
-  for (const pair of ["会社", "終止", "誹謗", "仇敵", "逢会", "洩漏", "庇護"]) ok(close(...pair), `${pair} mean the same`);
+  for (const pair of ["会社", "終止", "誹謗", "仇敵", "逢会", "洩漏", "庇護", "結絆", "怯臆", "服衣", "買購", "代替", "書記", "中央", "暗闇"]) ok(close(...pair), `${pair} mean the same`);
 });
 };

@@ -97,9 +97,11 @@ const Audio0 = {
     }
     return true;
   },
+  /* the music steps back for an effect, unless the effects are turned off */
+  duck(seconds) { if (this.volume > 0) Music.duck(seconds); },
   select() { this.recorded(EFFECTS.click) || this.tone(520, 0.08, "triangle", 0.12); },
   /* the sword lands, on the enemy or on the player; the music steps back a little longer for it */
-  blow(onPlayer = false) { if (this.recorded(onPlayer ? EFFECTS.hurt : EFFECTS.blow)) Music.duck(0.4); else { this.slash(); this.hit(); } },
+  blow(onPlayer = false) { if (this.recorded(onPlayer ? EFFECTS.hurt : EFFECTS.blow)) this.duck(0.4); else { this.slash(); this.hit(); } },
   slash() { this.noise(0.18, 0.3); this.tone(900, 0.16, "sawtooth", 0.08, 200); },
   hit() { this.noise(0.12, 0.35); this.tone(140, 0.22, "square", 0.18, 60); },
   /* one stroke on a small bell */
@@ -107,11 +109,11 @@ const Audio0 = {
   /* a low growl of two notes that rub against each other; its overtones carry it on small speakers */
   growl(dur, gain, delay = 0) { for (const f of [165, 175]) this.tone(f, dur, "sawtooth", gain, f * 0.92, delay); this.tone(495, dur * 0.8, "square", gain * 0.45, 455, delay); },
   /* As in a Japanese quiz show: ping-pong, clear and rising, against two dull growls. The music steps back for both. */
-  correct() { this.bell(880, 0.3, 0.18); this.bell(1319, 0.5, 0.19, 0.11); Music.duck(0.5); },
-  wrong() { this.growl(0.13, 0.3); this.growl(0.34, 0.32, 0.17); Music.duck(0.6); },
+  correct() { this.bell(880, 0.3, 0.18); this.bell(1319, 0.5, 0.19, 0.11); this.duck(0.5); },
+  wrong() { this.growl(0.13, 0.3); this.growl(0.34, 0.32, 0.17); this.duck(0.6); },
   /* an echo: light, so that it does not cover the question */
   echo(right) { if (right) { this.bell(1760, 0.22, 0.09); this.bell(2349, 0.3, 0.08, 0.07); } else this.growl(0.16, 0.16); },
   win() { const n = [523, 659, 784, 1046]; n.forEach((f, i) => this.tone(f, 0.4, "triangle", 0.15, null, i * 0.12)); },
   lose() { const n = [392, 330, 262, 196]; n.forEach((f, i) => this.tone(f, 0.45, "sine", 0.16, null, i * 0.16)); },
-  gong() { if (this.recorded(EFFECTS.gong)) Music.duck(0.8); else { this.tone(98, 1.4, "sine", 0.22, 70); this.tone(196, 1.0, "sine", 0.1); } },
+  gong() { if (this.recorded(EFFECTS.gong)) this.duck(0.8); else { this.tone(98, 1.4, "sine", 0.22, 70); this.tone(196, 1.0, "sine", 0.1); } },
 };
